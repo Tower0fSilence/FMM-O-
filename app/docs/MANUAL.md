@@ -61,10 +61,13 @@ next key replaces it.
   OCTOBER 32TH (DV-77/SM57), KITTEN SLAYER (Rockdriver/e606),
   KAIJU TAMER, WORLD COLLIDER (V30/SM57), BIG BUBBA (mixed speakers).
   Switching crossfades; levels are matched across cabs.
-- **ALGO** is the solo level. **PRESET** transposes the fundamental by
-  semitone. **OCT− / OCT+** cycle the chord structure down/up at the same
-  fundamental; the solo pitch does not move.
-- **HOME** resets the transpose, the structure and the fundamental — back to E5.
+- **PRESET** knob selects the chord timbre (electric guitar, electric bass
+  guitar, pad profiles — the FX button does the same). **ALGO** stages the
+  next chord structure; it engages on the next left-key press. **OCT− /
+  OCT+** change the structure immediately, at the same fundamental; the
+  solo pitch never moves. There is no transpose or solo-level knob any
+  more — the left keys give every fundamental.
+- **HOME** resets the structure and the fundamental — back to E5.
 - **SAVE** stores the panel; the button stays lit while there are unsaved
   changes. **MASTER** is the volume.
 

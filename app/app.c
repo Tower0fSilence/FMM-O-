@@ -7,23 +7,24 @@
  *    A chord sustains until the next change.
  *  - RIGHT keys (12..26): solo notes from a fixed base (B3). Also sustain
  *    until changed; there are no releases in this instrument.
- * The sections are separate instruments: chord changes (incl. transpose
- * and structure) never retune or reset the solo, and vice versa.
+ * The sections are separate instruments: chord changes (incl. structure)
+ * never retune or reset the solo, and vice versa.
  * Instruments: FX button = chord timbre (guitar/bass/pad), SEL button =
  * solo timbre (7 voices), ENV button = sub-bass f/2 <-> f/4, LFO button =
  * solo octave up, GLO button = growl vowel (a new solo key also advances
  * it while GROWL is active), EDIT = cabinet (as SELECT).
  * Knobs: K1 GAIN, K2 DETUNE, K3 TREM, K4 AIR, SELECT = cabinet IR,
- * ALGO = solo level, PRESET = fundamental transpose semitone, OCT± =
- * chord structure down/up, HOME = reset transpose+structure+fundamental.
+ * PRESET knob = chord timbre (like FX), ALGO knob = next structure
+ * (staged, engages on the next left key), OCT± = structure now,
+ * HOME = reset structure+fundamental. No transpose/solo-level knobs.
  * Sound lives in engine/drone.c. Part of the unity build (device/unity.c,
  * host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 
-#define SET_MAGIC 0x464D4F39u            /* "FMO9" */
+#define SET_MAGIC 0x464D4F41u            /* "FMOA" */
 typedef struct {
     uint32_t magic;
-    uint8_t gain, detune, trem, sub_vol, solo_vol;   /* panel values 0..127 (K4 = SUB level) */
+    uint8_t gain, detune, trem, sub_vol;   /* panel values 0..127 (K4 = SUB level) */
     uint8_t cab, fund;                     /* fund: left-key fundamental 0..11 */
     uint8_t solo_key;                    /* right-key index from the fixed solo base, 0..28 */
     uint8_t chord_inst, solo_inst;       /* timbre indices (engine tables) */
@@ -32,8 +33,8 @@ typedef struct {
     uint8_t growl_vowel;                 /* growl vowel shaper: 0..4 (AH EH EE OH OO) */
     uint8_t rev;                         /* granular reverb level: 0 off, 1 subtle (default), 2 more, 3 big */
     uint8_t fb_idx;                      /* feedback fade time index: 30/60/120/240/480 s (default 30 s) */
-    int8_t transpose;                    /* chord root transpose, semitones -12..12 */
-    int8_t struct_idx;                   /* chord structure (voicing) 0..11, OCT± (fundamental unaffected) */
+    int8_t struct_pend;                  /* staged structure (ALGO knob), engages on next left key */
+    int8_t struct_idx;                   /* engaged chord structure (voicing) 0..27 */
 } settings_t;
 static settings_t set;
 static uint8_t set_dirty;
@@ -61,7 +62,7 @@ static void apply_panel(void)
     p.rev_wet = REV_WET[set.rev];
     p.fb_time = FB_TIME[set.fb_idx];
     p.swell = 0.55f;                     /* fixed slow bow-like attack (feedback bloom) */
-    p.solo_vol = (float)set.solo_vol / 127.0f;
+    p.solo_vol = 0.75f;                /* fixed level: ALGO is the structure selector now */
     drone_params(&p);
     drone_set_fundamental(set.fund);
     drone_set_solo_key(set.solo_key);
@@ -70,7 +71,6 @@ static void apply_panel(void)
     drone_set_solo_inst(set.solo_inst);
     drone_set_growl_vowel(set.growl_vowel);   /* after solo key: restore, don't advance */
     drone_set_sub_div(set.sub_down);
-    drone_set_transpose(set.transpose);
     drone_set_structure(set.struct_idx);
     drone_set_cab(set.cab);
 }
@@ -78,23 +78,23 @@ static void apply_panel(void)
 static void settings_defaults(void)
 {
     set.magic = SET_MAGIC;
-    set.gain = 88; set.detune = 45; set.trem = 38; set.sub_vol = 64; set.solo_vol = 96;
+    set.gain = 88; set.detune = 45; set.trem = 38; set.sub_vol = 64;
     set.cab = 0; set.fund = 0;
     set.solo_key = 0;
     set.chord_inst = 0; set.solo_inst = 0;
     set.sub_down = 1; set.solo_oct = 0; set.growl_vowel = 0;
     set.rev = 1;   /* subtle granular reverb by default */
     set.fb_idx = 0;   /* feedback fades in/out over 30 s by default */
-    set.transpose = 0; set.struct_idx = 0;
+    set.struct_idx = 0; set.struct_pend = 0;
 }
 static void settings_load(void)
 {
     if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC
-        || set.gain > 127u || set.detune > 127u || set.trem > 127u || set.sub_vol > 127u || set.solo_vol > 127u
+        || set.gain > 127u || set.detune > 127u || set.trem > 127u || set.sub_vol > 127u
         || set.cab >= DRONE_NCAB || set.fund >= DRONE_NFUND
         || set.solo_key > 28u || set.chord_inst >= DRONE_NCHORD_INST || set.solo_inst >= DRONE_NSOLO_INST
         || set.sub_down < 1u || set.sub_down > 2u || set.solo_oct > 2u || set.growl_vowel >= DRONE_NVOWEL || set.rev > 3u || set.fb_idx > 4u
-        || set.transpose < -12 || set.transpose > 12 || set.struct_idx < 0 || set.struct_idx >= DRONE_NSTRUCT)
+        || set.struct_idx < 0 || set.struct_idx >= DRONE_NSTRUCT || set.struct_pend < 0 || set.struct_pend >= DRONE_NSTRUCT)
         settings_defaults();
 }
 
@@ -108,6 +108,14 @@ void app_init(void)
 
 /* ------------------------------------------------------------------- MIDI --- */
 static volatile uint32_t midi_last, midi_last_port, midi_count;
+static void engage_pending(void)   /* ALGO-staged structure engages on a left-key press */
+{
+    if (set.struct_pend != set.struct_idx) {
+        set.struct_idx = set.struct_pend;
+        drone_set_structure(set.struct_idx);
+    }
+}
+
 static void midi_in(void)
 {
     uint32_t pkt;
@@ -124,6 +132,7 @@ static void midi_in(void)
             if (d1 < 48u) {
                 set.fund = (uint8_t)clampi((int32_t)d1 - 36, 0, DRONE_NFUND - 1);
                 set_dirty = 1;
+                engage_pending();
                 drone_set_fundamental(set.fund);
                 anim_l_t = plat_ms();
             } else {
@@ -211,12 +220,14 @@ static void note_name(int32_t note, char *b)
     text_cat(b, o);
 }
 static void solo_text(char *t) { note_name((int32_t)(drone_solo_midi() + 0.5f), t); }
-static void chord_text(char *t)   /* fundamental name + structure suffix, e.g. "F#m9" */
+static void chord_text_ex(char *t, int32_t st)   /* fundamental name + structure suffix, e.g. "F#m9" */
 {
     t[0] = 0;
     text_cat(t, drone_fund_name[set.fund]);
-    text_cat(t, drone_struct_name[set.struct_idx]);
+    text_cat(t, drone_struct_name[st]);
 }
+static void chord_text(char *t) { chord_text_ex(t, set.struct_idx); }       /* engaged */
+static void chord_text_pend(char *t) { chord_text_ex(t, set.struct_pend); } /* ALGO-staged */
 
 static void speak(void)
 {
@@ -253,6 +264,7 @@ static void pick_fundamental(int32_t idx)   /* left keys: fundamental only, stru
     anim_l_t = plat_ms();
     set.fund = (uint8_t)(((idx % DRONE_NFUND) + DRONE_NFUND) % DRONE_NFUND);
     set_dirty = 1;
+    engage_pending();
     drone_set_fundamental(set.fund);
     chord_text(n);
     app_say(n, drone_struct_cat[set.struct_idx]);
@@ -271,9 +283,9 @@ static void pick_solo(int32_t key_idx)
     solo_text(n);
     app_say("SOLO", n);
 }
-static void cycle_chord_inst(void)
+static void cycle_chord_inst(int32_t d)
 {
-    set.chord_inst = (uint8_t)((set.chord_inst + 1) % DRONE_NCHORD_INST);
+    set.chord_inst = (uint8_t)(((set.chord_inst + d) % DRONE_NCHORD_INST + DRONE_NCHORD_INST) % DRONE_NCHORD_INST);
     set_dirty = 1;
     drone_set_chord_inst(set.chord_inst);
     app_say("CHORD INST", drone_chord_inst_name[set.chord_inst]);
@@ -315,22 +327,11 @@ static void cycle_cab(int32_t d)
     text_cat(n, drone_cab_name[set.cab]);
     app_say("CAB IR", n);
 }
-static void set_transpose(int32_t d)
-{
-    int32_t t = clampi((int32_t)set.transpose + d, -12, 12);
-    char n[12];
-    if (t == set.transpose)
-        return;
-    set.transpose = (int8_t)t;
-    set_dirty = 1;
-    drone_set_transpose((int)t);
-    int_text(t, n);
-    app_say("KEY", n);
-}
 static void cycle_structure(int32_t d)   /* OCT±: voicing only; fundamental and solo untouched */
 {
     char n[24];
     set.struct_idx = (int8_t)(((set.struct_idx + d) % DRONE_NSTRUCT + DRONE_NSTRUCT) % DRONE_NSTRUCT);
+    set.struct_pend = set.struct_idx;
     set_dirty = 1;
     drone_set_structure(set.struct_idx);
     anim_l_t = plat_ms();
@@ -368,7 +369,7 @@ static void input(void)
         if (!(btn & bit) || (ui.btn & bit))
             continue;
         if (k == B_FX)
-            cycle_chord_inst();
+            cycle_chord_inst(1);
         else if (k == B_SEL)
             cycle_solo_inst();
         else if (k == B_ENV)
@@ -407,10 +408,9 @@ static void input(void)
                 app_say("SAVE", "FAILED");
             }
         } else if (k == B_HOME) {
-            set.transpose = 0;
+            set.struct_pend = 0;
             set.struct_idx = 0;
             set_dirty = 1;
-            drone_set_transpose(0);
             drone_set_structure(0);
             pick_fundamental(0);
             app_say("RESET", "");
@@ -426,16 +426,16 @@ static void input(void)
             cycle_cab(e > 0 ? 1 : -1);
             continue;
         }
-        if (k == EN_PRESET) {
-            set_transpose(e > 0 ? 1 : -1);
+        if (k == EN_PRESET) {   /* chord timbre: electric guitar / bass / pad (like FX) */
+            cycle_chord_inst(e > 0 ? 1 : -1);
             continue;
         }
-        if (k == EN_ALGO) {
-            set.solo_vol = (uint8_t)clampi((int32_t)set.solo_vol + 2 * (e > 0 ? 1 : -1), 0, 127);
+        if (k == EN_ALGO) {   /* stage the next structure; engages on the next left key */
+            char n[24];
+            set.struct_pend = (int8_t)(((set.struct_pend + (e > 0 ? 1 : -1)) % DRONE_NSTRUCT + DRONE_NSTRUCT) % DRONE_NSTRUCT);
             set_dirty = 1;
-            apply_panel();
-            int_text(set.solo_vol, t);
-            app_say("SOLO VOL", t);
+            chord_text_pend(n);
+            app_say("NEXT", n);
             continue;
         }
         parp = (k == EN_K1) ? &set.gain : (k == EN_K2) ? &set.detune
@@ -451,7 +451,11 @@ static void input(void)
     ui.keys = keys;
     ui.btn = btn;
     plat_glow(1);
-    plat_leds(btn | (set_dirty ? 1u << B_SAVE : 0u), keys);
+    {   /* active-key illumination: left fundamental + right solo key stay lit */
+        uint32_t act = (1u << set.fund)
+                     | (set.solo_key <= 14 ? (1u << (DRONE_LEFT_KEYS + set.solo_key)) : 0u);
+        plat_leds(btn | (set_dirty ? 1u << B_SAVE : 0u), act);
+    }
 }
 
 void app_input_only(void) { input(); }
@@ -893,8 +897,6 @@ int app_expect(const char *what, int *got)
         *got = set.rev;
     else if (!strcmp(what, "fb"))
         *got = set.fb_idx;
-    else if (!strcmp(what, "solovol"))
-        *got = set.solo_vol;
     else if (!strcmp(what, "chordinst"))
         *got = set.chord_inst;
     else if (!strcmp(what, "soloinst"))
@@ -907,8 +909,8 @@ int app_expect(const char *what, int *got)
         *got = set.solo_key;
     else if (!strcmp(what, "vowel"))
         *got = set.growl_vowel;
-    else if (!strcmp(what, "transpose"))
-        *got = set.transpose;
+    else if (!strcmp(what, "pend"))
+        *got = set.struct_pend;
     else if (!strcmp(what, "struct"))
         *got = set.struct_idx;
     else if (!strcmp(what, "dirty"))

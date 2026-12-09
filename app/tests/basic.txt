@@ -167,3 +167,19 @@ expect solo 71
 tap OCT+
 wait 30
 expect struct 0
+# PRESET knob = chord timbre (like FX); ALGO stages the next structure,
+# which engages only when a left key is pressed
+turn PRESET 1
+wait 30
+expect chordinst 2
+turn ALGO 1
+wait 30
+expect pend 1
+expect struct 0
+key 3 down
+wait 50
+expect chord 3
+expect struct 1
+key 3 up
+wait 30
+expect struct 1

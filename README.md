@@ -118,9 +118,13 @@ sounds as F#m9. OCT+ steps up the list, OCT− steps down, wrapping around.
 | 27 | 7b9 | psychedelic — dominant flat nine |
 
 A sub sine always tracks the chord fundamental (f/2 or f/4, ENV button).
-PRESET transposes the fundamental by semitone (±12); OCT−/OCT+ cycle the
-chord structure at the same fundamental (the solo is untouched by all of
-this); HOME resets transpose, structure and fundamental — back to E5.
+The **PRESET knob** selects the chord timbre (electric guitar / electric
+bass / pad profiles, like the FX button). **OCT−/OCT+** cycle the chord
+structure at the same fundamental right away, while the **ALGO knob**
+stages the next structure, which engages on the next left-key press. (The
+solo is untouched by all of this.) HOME resets structure and fundamental
+— back to E5. There is no semitone-transpose or solo-level knob any more:
+the left keys give every fundamental, and the solo level is fixed.
 
 ### Generative evolution (chords held for minutes)
 
@@ -198,8 +202,8 @@ through the companion services); swapping the embedded set is a
 | SEQ button | feedback fade-in time: 30S → 60S → 120S → 240S → 480S (default 30S) |
 | K1 / K2 / K3 / K4 | GAIN (amp drive) · DETUNE (max ±12¢/side) · TREM (rate 0.02–0.8 Hz, depth 10%) · SUB (sub-bass oscillator level; default = half) |
 | SELECT knob | cabinet IR |
-| ALGO knob | solo level |
-| PRESET knob | chord transpose, semitone |
+| ALGO knob | stage next chord structure (engages on next left key) |
+| PRESET knob | chord timbre (guitar/bass/pad profiles) |
 | OCT− / OCT+ | cycle chord structure down/up (fundamental and solo unaffected) |
 | HOME | reset transposes, back to E5 |
 | SAVE | store the panel (lit while unsaved) |
