@@ -46,6 +46,14 @@ warning is about emulated audio pacing on the host, not measured silicon
 load, and it fluctuates with host load). Still measure real CPU headroom
 on hardware.
 
+A second, different warning — *"The sound drops out although the emulator
+has time to spare (load N%): this device's audio buffer is too small"* —
+is the emulator's host audio callback underrunning its small default
+(`interactive`) buffer, not firmware load. Open the page with
+`?mhz=240&latency=playback` (or click its "Use a larger audio buffer"
+button; it is remembered) to silence it; the only cost is a little more
+key latency in the emulator.
+
 ## 4. Native runner (optional)
 
 `fm1-live` (in the fm1-emu repo) runs a `.fwsc` natively with audio/MIDI
