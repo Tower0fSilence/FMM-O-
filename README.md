@@ -199,7 +199,7 @@ through the companion services); swapping the embedded set is a
 | --- | --- |
 | Left keys 0–11 | pick the fundamental, chromatic from E1 (structure unchanged, sustains) |
 | Right keys 12–26 | pick a solo note from its fixed base B3 (sustains) |
-| FX button | toggle FX page (all knobs: GAIN / DISTORTION / DETUNE / TREM / SOLO REV / CH.REV / SUB) |
+| FX button | cycle pages home → FX page → chord page (FX knobs: GAIN/DISTORTION/DETUNE/TREM/SOLO REV/CH.REV/SUB; chord-page knobs: CH.VOL/STRUCTURE/CH.INST/FUNDAMENTAL/SUB LVL/SUB DIV/SWELL) |
 | SEL button | cycle solo instrument (7 timbres) |
 | ENV button | sub-bass oscillator f/2 ↔ f/4 |
 | LFO button | solo octave up (0→1→2→0) |

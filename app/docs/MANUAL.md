@@ -35,10 +35,13 @@ next key replaces it.
 
 ## Instruments and sub-bass
 
-- **FX** toggles the **FX page**: there every knob is an FX control —
-  SELECT GAIN, ALGO DISTORTION, PRESET DETUNE, K1 TREM, K2 SOLO REV,
-  K3 CH.REV, K4 SUB (FX again returns home). Chord timbre is the PRESET
-  knob on the home page (9 profiles): electric guitar (pick
+- **FX** cycles the pages **home → FX → chord → home**. On the **FX page**
+  every knob is an FX control (SELECT GAIN, ALGO DISTORTION, PRESET
+  DETUNE, K1 TREM, K2 SOLO REV, K3 CH.REV, K4 SUB); on the **chord page**
+  every knob is a chord control (SELECT chord volume, ALGO structure,
+  PRESET chord timbre, K1 fundamental, K2 sub level, K3 sub f/2–f/4,
+  K4 swell/attack). Chord timbre on the home page is the PRESET knob
+  (9 profiles): electric guitar (pick
   transient, bright), electric bass guitar (dark, fundamental-heavy), pad
   (slow swell), plus SUNN GTR, FUZZ GTR, SHO PAD, ORG PAD, BLACK ONE and
   LIFE METAL (the last two from the official album releases).

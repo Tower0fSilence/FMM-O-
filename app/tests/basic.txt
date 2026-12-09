@@ -210,6 +210,8 @@ wait 30
 expect dist 86
 tap FX
 wait 30
+tap FX
+wait 30
 # FX page K2 = solo reverb level (separate from chord reverb on K3)
 expect srev 38
 tap FX
@@ -217,5 +219,18 @@ wait 30
 turn K2 1
 wait 30
 expect srev 40
+tap FX
+wait 30
+# chord page: FX button cycles home -> FX -> chord -> home; knobs are chord controls there
+turn K1 1
+wait 30
+expect chord 4
+turn ALGO 1
+wait 30
+expect struct 2
+expect pend 2
+turn K3 1
+wait 30
+expect subdiv 1
 tap FX
 wait 30

@@ -23,11 +23,11 @@
  * host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 
-#define SET_MAGIC 0x464D4F45u            /* "FMOE" */
+#define SET_MAGIC 0x464D4F46u            /* "FMOF" */
 typedef struct {
     uint32_t magic;
     uint8_t solo_vol, chord_vol, fb_knob, fb_den;   /* panel values 0..127 (home knobs) */
-    uint8_t gain, dist, detune, trem, srev_knob, sub_vol, rev_knob;   /* FX page */
+    uint8_t gain, dist, detune, trem, srev_knob, sub_vol, rev_knob, swell;   /* FX/chord pages */
     uint8_t cab, fund;                     /* fund: left-key fundamental 0..11 */
     uint8_t solo_key;                    /* right-key index from the fixed solo base, 0..28 */
     uint8_t chord_inst, solo_inst;       /* timbre indices (engine tables) */
@@ -42,7 +42,7 @@ typedef struct {
 static settings_t set;
 static uint8_t set_dirty;
 static uint32_t anim_l_t, anim_r_t;   /* last chord (L) / solo (R) change, for strum animation */
-static uint8_t page_fx, fx_hi;        /* FX page toggle + highlighted row */
+static uint8_t page_mode, fx_hi;    /* 0 home, 1 FX page, 2 chord page; + highlighted row */
 static volatile uint8_t panicked;
 
 static const char *const ENC_NAME[NE] = {"SELECT", "ALGO", "PRESET", "K1", "K2", "K3", "K4"};
@@ -69,7 +69,7 @@ static void apply_panel(void)
     p.rev_wet = (float)set.rev_knob / 127.0f * 0.4f;
     p.solo_rev = (float)set.srev_knob / 127.0f * 0.4f;
     p.fb_time = fb_time_of(set.fb_knob);
-    p.swell = 0.55f;                     /* fixed slow bow-like attack (feedback bloom) */
+    p.swell = (float)set.swell / 127.0f;   /* chord attack bloom (chord-page K4) */
     p.solo_vol = (float)set.solo_vol / 127.0f;   /* K1 knob */
     p.chord_vol = (float)set.chord_vol / 127.0f;
     p.fb_density = (float)set.fb_den / 127.0f;
@@ -90,7 +90,7 @@ static void settings_defaults(void)
 {
     set.magic = SET_MAGIC;
     set.solo_vol = 96; set.chord_vol = 127; set.fb_knob = 0; set.fb_den = 127;
-    set.gain = 88; set.dist = 88; set.detune = 45; set.trem = 38; set.srev_knob = 38; set.sub_vol = 64; set.rev_knob = 38;
+    set.gain = 88; set.dist = 88; set.detune = 45; set.trem = 38; set.srev_knob = 38; set.sub_vol = 64; set.rev_knob = 38; set.swell = 70;
     set.cab = 0; set.fund = 0;
     set.solo_key = 0;
     set.chord_inst = 0; set.solo_inst = 0;
@@ -102,7 +102,7 @@ static void settings_defaults(void)
 static void settings_load(void)
 {
     if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC
-        || set.solo_vol > 127u || set.chord_vol > 127u || set.fb_knob > 127u || set.fb_den > 127u || set.gain > 127u || set.dist > 127u || set.detune > 127u || set.trem > 127u || set.srev_knob > 127u || set.sub_vol > 127u || set.rev_knob > 127u
+        || set.solo_vol > 127u || set.chord_vol > 127u || set.fb_knob > 127u || set.fb_den > 127u || set.gain > 127u || set.dist > 127u || set.detune > 127u || set.trem > 127u || set.srev_knob > 127u || set.swell > 127u || set.sub_vol > 127u || set.rev_knob > 127u
         || set.cab >= DRONE_NCAB || set.fund >= DRONE_NFUND
         || set.solo_key > 28u || set.chord_inst >= DRONE_NCHORD_INST || set.solo_inst >= DRONE_NSOLO_INST
         || set.sub_down < 1u || set.sub_down > 2u || set.solo_oct > 2u || set.growl_vowel >= DRONE_NVOWEL || set.rev > 3u || set.fb_idx > 4u
@@ -368,6 +368,40 @@ static void fx_knob(int32_t k, int32_t e)   /* FX page: every encoder is an FX c
     app_say(FX_NAME[k], t);
 }
 
+static void chord_knob(int32_t k, int32_t e)   /* chord page: every encoder is a chord control */
+{
+    char t[24];
+    int32_t d = (e > 0 ? 1 : -1);
+    fx_hi = (uint8_t)k;
+    if (k == EN_SELECT) {   /* chord volume */
+        set.chord_vol = (uint8_t)clampi((int32_t)set.chord_vol + 2 * d, 0, 127);
+        set_dirty = 1;
+        apply_panel();
+        int_text(set.chord_vol, t);
+        app_say("CHORD VOL", t);
+    } else if (k == EN_ALGO) {   /* structure, immediate (like OCT±) */
+        cycle_structure(d);
+    } else if (k == EN_PRESET) {   /* chord timbre */
+        cycle_chord_inst(d);
+    } else if (k == EN_K1) {   /* fundamental (engages the staged structure, like a left key) */
+        pick_fundamental((int32_t)set.fund + d);
+    } else if (k == EN_K2) {   /* sub-bass level */
+        set.sub_vol = (uint8_t)clampi((int32_t)set.sub_vol + 2 * d, 0, 127);
+        set_dirty = 1;
+        apply_panel();
+        int_text(set.sub_vol, t);
+        app_say("SUB LVL", t);
+    } else if (k == EN_K3) {   /* sub divider f/2 <-> f/4 */
+        toggle_sub_div();
+    } else {   /* EN_K4: swell (chord attack bloom) */
+        set.swell = (uint8_t)clampi((int32_t)set.swell + 2 * d, 0, 127);
+        set_dirty = 1;
+        apply_panel();
+        int_text(set.swell, t);
+        app_say("SWELL", t);
+    }
+}
+
 static void input(void)
 {
     uint32_t keys = plat_keys(), btn = plat_buttons(), k;
@@ -397,10 +431,10 @@ static void input(void)
         uint32_t bit = 1u << k;
         if (!(btn & bit) || (ui.btn & bit))
             continue;
-        if (k == B_FX) {
-            page_fx = !page_fx;
+        if (k == B_FX) {   /* cycle pages: home -> FX -> chord -> home */
+            page_mode = (uint8_t)((page_mode + 1) % 3);
             ui.redraw = 1;
-            app_say(page_fx ? "FX PAGE" : "HOME PAGE", "");
+            app_say(page_mode == 1 ? "FX PAGE" : page_mode == 2 ? "CHORD PAGE" : "HOME PAGE", "");
         }
         else if (k == B_SEL)
             cycle_solo_inst(1);
@@ -455,8 +489,12 @@ static void input(void)
         if ((e = plat_enc((int)k)) == 0)
             continue;
         ui.redraw = 1;
-        if (page_fx) {   /* FX page: all knobs are FX controls */
+        if (page_mode == 1) {   /* FX page: all knobs are FX controls */
             fx_knob(k, e);
+            continue;
+        }
+        if (page_mode == 2) {   /* chord page: all knobs are chord controls */
+            chord_knob(k, e);
             continue;
         }
         if (k == EN_SELECT) {   /* chord volume (cabinet IR is the EDIT button now) */
@@ -847,7 +885,7 @@ static void draw(void)
     }
     cv_blit(0, 0);
 
-    if (page_fx) {   /* FX parameter list over the whole bands 2+3 area, in two
+    if (page_mode == 1) {   /* FX parameter list over the whole bands 2+3 area, in two
                       * canvas bands (a single 192-row canvas would be cut at
                       * CV_MAX=144 rows and leave stale home figures below) */
         static const char *const FX_ROW[7] = {"GAIN", "DISTORTION", "DETUNE", "TREM", "SOLO REV", "CH.REV", "SUB"};
@@ -861,6 +899,32 @@ static void draw(void)
                 text_cat(t2, FX_ROW[r]);
                 text_cat(t2, " ");
                 int_text(*vals[r], v);
+                text_cat(t2, v);
+                cv_text(24, 8 + (r - b * 4) * 22, &FONT_B, t2, (r == fx_hi) ? C_HI : C_WHITE);
+            }
+            cv_blit(0, 48 + b * 96);
+        }
+        return;
+    }
+
+    if (page_mode == 2) {   /* chord parameter list, same two-band layout as FX */
+        static const char *const CH_ROW[7] = {"CHORD VOL", "STRUCTURE", "CH.INST", "FUNDAMENTAL", "SUB LVL", "SUB DIV", "SWELL"};
+        int32_t r, b;
+        for (b = 0; b < 2; b++) {
+            cv_begin(240, 96, C_BLACK);
+            for (r = b * 4; r < b * 4 + 4 && r < 7; r++) {
+                char t2[28], v[16];
+                t2[0] = 0;
+                text_cat(t2, CH_ROW[r]);
+                text_cat(t2, " ");
+                v[0] = 0;
+                if (r == 0) int_text(set.chord_vol, v);
+                else if (r == 1) chord_text(v);
+                else if (r == 2) text_cat(v, drone_chord_inst_name[set.chord_inst]);
+                else if (r == 3) text_cat(v, drone_fund_name[set.fund]);
+                else if (r == 4) int_text(set.sub_vol, v);
+                else if (r == 5) text_cat(v, set.sub_down == 1 ? "F/2" : "F/4");
+                else int_text(set.swell, v);
                 text_cat(t2, v);
                 cv_text(24, 8 + (r - b * 4) * 22, &FONT_B, t2, (r == fx_hi) ? C_HI : C_WHITE);
             }
@@ -995,6 +1059,8 @@ int app_expect(const char *what, int *got)
         *got = set.dist;
     else if (!strcmp(what, "srev"))
         *got = set.srev_knob;
+    else if (!strcmp(what, "swell"))
+        *got = set.swell;
     else if (!strcmp(what, "struct"))
         *got = set.struct_idx;
     else if (!strcmp(what, "dirty"))
