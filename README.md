@@ -182,6 +182,11 @@ C:\Users\User\fm1\fmm-o\serve.cmd         http://localhost:8000/
 ./build.sh --release 0.1                  signed release package
 ```
 
+Test the real `.fwsc` package on the emulated chip
+([fm1-emu](https://github.com/joakimeriksson/fm1-emu)): see
+[`docs/TESTING.md`](docs/TESTING.md) — `python tools\build_fwsc_windows.py`
+builds the package on Windows, then open it in the browser emulator.
+
 Engine harness (stats per 250 ms, chord/cab/solo switches mid-render):
 
 ```text
