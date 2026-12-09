@@ -817,7 +817,7 @@ void drone_render(float *lr, uint32_t n)
                 bow_wobble_v[jj] = 0.04f * fm_sinf(bow_ph[jj] * 6.2831853f);   /* ±4 cents */
             }
             bow_noise_gain = 0.020f + 0.050f * (0.5f + 0.5f * fm_sinf(gen_ph_slow[0] * 6.2831853f + 1.57f));
-            solo_swell = 0.70f + 0.50f * (0.5f + 0.5f * fm_sinf(gen_ph_slow[0] * 6.2831853f + 1.3f));
+            solo_swell = 0.78f + 0.30f * fm_sinf(gen_ph_slow[1] * 6.2831853f) + 0.18f * fm_sinf(gen_ph_slow[2] * 6.2831853f + 0.7f);   /* solo volume breathing over 23 s + 37 s cycles */
             room_swell = 0.76f + 0.48f * (0.5f + 0.5f * fm_sinf(gen_ph_slow[1] * 6.2831853f));
         }
         gen_sub_mult = 0.92f + 0.16f * (0.5f + 0.5f * s2);
@@ -827,7 +827,7 @@ void drone_render(float *lr, uint32_t n)
     }
     c_solo_lp = lp_coeff(sp->lp_hz * atk_lp_jit * (1.0f + sa->bright * atk_hum_bright * atk_burst * atk_burst2));
     c_hp = lp_coeff(20.0f);
-    c_sag_a = lp_coeff(3.0f);      /* very slow AGC attack: no motorboating at sub/fundamental rates */
+    c_sag_a = lp_coeff(0.3f);      /* very slow AGC attack (~0.3 Hz): no motorboating; deep slow breathing instead */
     c_sag_r = lp_coeff(1.2f);      /* slow sag release: the amp breathes */
     c_env = tau_coeff(0.05f + 5.95f * par_tgt.swell * par_tgt.swell);
     c_morph = lp_coeff(0.35f);
@@ -1031,8 +1031,8 @@ void drone_render(float *lr, uint32_t n)
             sag += (a - sag) * ((a > sag) ? c_sag_a : c_sag_r);
             a = ys < 0.0f ? -ys : ys;
             sag_so += (a - sag_so) * ((a > sag_so) ? c_sag_a : c_sag_r);
-            yc *= 1.0f / (1.0f + 0.45f * sag);
-            ys *= 1.0f / (1.0f + 0.45f * sag_so);
+            yc *= 1.0f / (1.0f + 0.85f * sag);
+            ys *= 1.0f / (1.0f + 0.85f * sag_so);
             yc += sub_sine * sub_post;
             yc = soft_clip(yc * 1.6f + 0.045f * yc * yc) * 0.92f;
             ys = soft_clip(ys * 1.6f + 0.045f * ys * ys) * 0.92f;
