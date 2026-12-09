@@ -134,6 +134,41 @@ patience — a lead that swells slowly over the generative held chord,
 as in the *Pyroclasts* daily modal drones. Pair LIFE METAL chord with
 BLACK ONE solo (or vice versa) for the album's own layering.
 
+## 7. Chord structures by genre (the OCT± palette)
+
+Structures are four-note interval sets sounded above whichever fundamental
+the left keys select (root position, sub oscillator on the fundamental).
+The doom metal / doom jazz / gagaku rows follow sections 1–4 above; the
+tritone rows (5b5, mb5, 7b5) are the genre's signature ♭5 harmony. The
+rows below were added from genre research as characteristic interval
+abstractions — representatives of each style's harmony, not transcriptions
+of specific songs.
+
+- **Doom metal** — `m7b5` {0,3,6,10} half-diminished and `m#5` {0,3,8,12}
+  minor-augmented: harmonic-minor colours (♭6/♯5 area) that doom theory
+  centres on (doesitdoom.com, "The Four Intervals Of Doom").
+- **Death metal** — `dim` {0,3,6,9} diminished-seventh stack and `aug`
+  {0,4,8,12} augmented stack. Diminished arpeggios and augmented-fifth
+  chords are documented death-metal devices (deathmetal.org analysis of
+  Suffocation's "Pierced From Within"; Alex Webster on Cannibal Corpse's
+  diminished scale, Metal Maniacs; Hate Eternal's stacked tritones,
+  Premier Guitar).
+- **Fusion** — `quart` {0,5,10,15} pure stacked fourths (the quartal
+  harmony of McLaughlin-era fusion; jazzguitar.be quartal lesson) and
+  `m11` {0,3,10,17}.
+- **Prog-psych** — `7#9` {0,4,10,15} is the Hendrix chord: root, major
+  third, ♭7 and ♯9 over the root, as in "Purple Haze" (Fender, "What is
+  the 'Hendrix Chord'?"; Van der Bliek, Popular Music 2007). `maj#11`
+  {0,4,7,18} is the dreamy lydian ♯11 colour of psychedelic/prog harmony.
+- **Spiritual jazz** — `maj9#11` {0,4,11,18} and `sus2` {0,2,7,12}: the
+  modal, drone-pedal frameworks of Alice Coltrane's harp/piano harmony
+  ("Journey In Satchidananda", tamboura drone) and Pharoah Sanders,
+  after John Coltrane's modal period.
+- **Free jazz** — `wtone` {0,2,4,6} whole-tone symmetric stack and `clus`
+  {0,1,2,7} secundal tone cluster over a tonal-centre fifth: Cecil
+  Taylor's clusters and Ornette Coleman's pedal-centre harmolodics
+  (thejazzpianosite.com free-jazz lessons).
+
 ## Preset tables
 
 ### Solo (SEL button cycles, 0–17)

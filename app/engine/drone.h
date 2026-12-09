@@ -4,8 +4,9 @@
  * Split keyboard, two sections, separate instrument palettes:
  *  - CHORD (left keys): the 12 keys select the FUNDAMENTAL (chromatic,
  *    E1 + key index). The chord STRUCTURE (voicing intervals) stays the
- *    same; OCT-/OCT+ cycle it through the 14 structures (doom metal /
- *    doom jazz / gagaku). Every chord note follows the fundamental, so a
+ *    same; OCT-/OCT+ cycle it through the 26 structures (doom metal,
+ *    death metal, fusion, prog-psych, spiritual + free jazz, doom jazz,
+ *    gagaku). Every chord note follows the fundamental, so a
  *    left-key press transposes the whole stack and nothing else changes.
  *    9 profile timbres from 3 families (electric guitar, electric bass
  *    guitar, pad), plus a permanent sine sub-bass oscillator tracking the
@@ -34,7 +35,7 @@
 
 #define DRONE_SR 44100.0f
 #define DRONE_NFUND 12           /* fundamentals: E1 + 0..11 semitones */
-#define DRONE_NSTRUCT 14         /* structures (voicings), incl. tritones */
+#define DRONE_NSTRUCT 26         /* structures (voicings) by genre */
 #define DRONE_LEFT_KEYS 12u        /* keys 0..11 fundamentals, 12..26 solo */
 #define DRONE_NCAB 6
 #define DRONE_CAB_TAPS 512u

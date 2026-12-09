@@ -102,6 +102,18 @@ sounds as F#m9. OCT+ steps up the list, OCT− steps down, wrapping around.
 | 11 | -In | gagaku — in colour |
 | 12 | mb5 | doom metal — minor with ♭5 tritone |
 | 13 | 7b5 | doom metal — ♭5, ♭7, ♯11 tritone stack |
+| 14 | m7b5 | doom metal — half-diminished |
+| 15 | m#5 | doom metal — minor with ♯5 |
+| 16 | dim | death metal — diminished seventh stack |
+| 17 | aug | death metal — augmented stack |
+| 18 | quart | fusion — stacked fourths |
+| 19 | m11 | fusion — minor 11 |
+| 20 | 7#9 | prog-psych — the Hendrix chord |
+| 21 | maj#11 | prog-psych — lydian colour |
+| 22 | maj9#11 | spiritual jazz — lydian major (Coltrane harp colour) |
+| 23 | sus2 | spiritual jazz — open modal pedal |
+| 24 | wtone | free jazz — whole-tone stack |
+| 25 | clus | free jazz — tone cluster over the fifth |
 
 A sub sine always tracks the chord fundamental (f/2 or f/4, ENV button).
 PRESET transposes the fundamental by semitone (±12); OCT−/OCT+ cycle the
