@@ -18,7 +18,7 @@
  * host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 
-#define SET_MAGIC 0x464D4F35u            /* "FMO5" */
+#define SET_MAGIC 0x464D4F36u            /* "FMO6" */
 typedef struct {
     uint32_t magic;
     uint8_t gain, detune, trem, sub_vol, solo_vol;   /* panel values 0..127 (K4 = SUB level) */
@@ -28,6 +28,7 @@ typedef struct {
     uint8_t sub_down;                    /* sub-bass oscillator: 1 = f/2, 2 = f/4 */
     uint8_t solo_oct;                    /* extra octaves above the floor, 0..2 */
     uint8_t growl_vowel;                 /* growl vowel shaper: 0..4 (AH EH EE OH OO) */
+    uint8_t rev;                         /* granular reverb level: 0 off, 1 subtle (default), 2 more, 3 big */
     int8_t transpose;                    /* chord root transpose, semitones -12..12 */
     int8_t goct;                         /* global octave -1..1 */
 } settings_t;
@@ -37,6 +38,8 @@ static volatile uint8_t panicked;
 
 static const char *const ENC_NAME[NE] = {"SELECT", "ALGO", "PRESET", "K1", "K2", "K3", "K4"};
 static const char *const PAR_NAME[4] = {"GAIN", "DETUNE", "TREM", "SUB"};
+static const char *const REV_NAME[4] = {"OFF", "SUBTLE", "MORE", "BIG"};
+static const float REV_WET[4] = {0.0f, 0.12f, 0.24f, 0.40f};
 
 static int32_t clampi(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -49,6 +52,7 @@ static void apply_panel(void)
     p.trem_rate = (float)set.trem / 127.0f;
     p.trem_depth = 0.10f;                /* subtle by default: drone first, tremolo is the knob's rate */
     p.sub_vol = (float)set.sub_vol / 127.0f;
+    p.rev_wet = REV_WET[set.rev];
     p.swell = 0.55f;                     /* fixed slow bow-like attack (feedback bloom) */
     p.solo_vol = (float)set.solo_vol / 127.0f;
     drone_params(&p);
@@ -72,6 +76,7 @@ static void settings_defaults(void)
     set.solo_key = 0;
     set.chord_inst = 0; set.solo_inst = 0;
     set.sub_down = 1; set.solo_oct = 0; set.growl_vowel = 0;
+    set.rev = 1;   /* subtle granular reverb by default */
     set.transpose = 0; set.goct = 0;
 }
 static void settings_load(void)
@@ -80,7 +85,7 @@ static void settings_load(void)
         || set.gain > 127u || set.detune > 127u || set.trem > 127u || set.sub_vol > 127u || set.solo_vol > 127u
         || set.cab >= DRONE_NCAB || set.chord >= DRONE_NCHORD
         || set.solo_key > 28u || set.chord_inst >= DRONE_NCHORD_INST || set.solo_inst >= DRONE_NSOLO_INST
-        || set.sub_down < 1u || set.sub_down > 2u || set.solo_oct > 2u || set.growl_vowel >= DRONE_NVOWEL
+        || set.sub_down < 1u || set.sub_down > 2u || set.solo_oct > 2u || set.growl_vowel >= DRONE_NVOWEL || set.rev > 3u
         || set.transpose < -12 || set.transpose > 12 || set.goct < -1 || set.goct > 1)
         settings_defaults();
 }
@@ -208,6 +213,8 @@ static void speak(void)
         text_cat(t, drone_chord_cat[set.chord]);
         text_cat(t, ". CABINET ");
         text_cat(t, drone_cab_name[set.cab]);
+        text_cat(t, ". REVERB ");
+        text_cat(t, REV_NAME[set.rev]);
         text_cat(t, ". SOLO ");
         text_cat(t, drone_solo_inst_name[set.solo_inst]);
         if (set.solo_inst == DRONE_GROWL_INST) {
@@ -356,6 +363,12 @@ static void input(void)
         }
         else if (k == B_EDIT)
             cycle_cab(1);
+        else if (k == B_ARP) {
+            set.rev = (uint8_t)((set.rev + 1) % 4);
+            set_dirty = 1;
+            apply_panel();
+            app_say("REVERB", REV_NAME[set.rev]);
+        }
         else if (k == B_OCTDN)
             set_global_oct(-1);
         else if (k == B_OCTUP)
@@ -452,6 +465,8 @@ static void draw(void)
     }
     cv_text(10, 74, &FONT_XS, "CAB IR", C_GRAY);
     cv_text(70, 74, &FONT_XS, drone_cab_name[set.cab], C_WHITE);
+    cv_text(150, 74, &FONT_XS, "REV", C_GRAY);
+    cv_text(174, 74, &FONT_XS, REV_NAME[set.rev], C_HI);
     cv_text(10, 90, &FONT_XS, "CHORD", C_GRAY);
     cv_text(70, 90, &FONT_XS, drone_chord_inst_name[set.chord_inst], C_WHITE);
     cv_text(150, 90, &FONT_XS, "SUB", C_GRAY);
@@ -592,6 +607,8 @@ int app_expect(const char *what, int *got)
         *got = set.trem;
     else if (!strcmp(what, "subvol"))
         *got = set.sub_vol;
+    else if (!strcmp(what, "rev"))
+        *got = set.rev;
     else if (!strcmp(what, "solovol"))
         *got = set.solo_vol;
     else if (!strcmp(what, "chordinst"))

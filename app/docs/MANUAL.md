@@ -72,3 +72,4 @@ real measured cabinet IR convolution, 1024 taps), a 20 Hz highpass,
 slow stereo tremolo and two static feedback delays for room air, plus a
 subtle granular reverb on the chord section only (tiny detuned grains
 clouded from the chord itself — air and smear, no recognisable echo).
+The **ARP** button adjusts it: OFF, SUBTLE (the default), MORE, BIG.

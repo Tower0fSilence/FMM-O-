@@ -52,6 +52,7 @@ typedef struct {
     float trem_rate;   /* 0..1 -> 0.02..0.8 Hz (very slow swell only) */
     float trem_depth;  /* 0..1 */
     float sub_vol;     /* 0..1 sub-bass oscillator level (0.5 = half, the default) */
+    float rev_wet;     /* 0..0.4 granular reverb wet gain (0.12 = subtle, the default) */
     float swell;       /* 0..1 chord attack 0.05..6 s */
     float solo_vol;    /* 0..1 solo voice level into the amp */
 } drone_params_t;

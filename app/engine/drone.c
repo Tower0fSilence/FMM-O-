@@ -404,7 +404,7 @@ void drone_init(void)
     chord_env = CHORD_PROF[0].atk_start;
     pick_env = 0.0f;
     par.gain = 0.65f; par.detune = 0.35f; par.trem_rate = 0.30f;
-    par.trem_depth = 0.10f; par.sub_vol = 0.5f; par.swell = 0.35f; par.solo_vol = 0.75f;
+    par.trem_depth = 0.10f; par.sub_vol = 0.5f; par.rev_wet = 0.12f; par.swell = 0.35f; par.solo_vol = 0.75f;
     par_tgt = par;
     env_well = 0.0f; sag = 0.0f; spk_hp = 0.0f;
     trem_phase = 0.0f; air_lp_l = air_lp_r = 0.0f; air_w = 0;
@@ -623,6 +623,7 @@ void drone_render(float *lr, uint32_t n)
         par.trem_rate += (par_tgt.trem_rate - par.trem_rate) * 0.002f;
         par.trem_depth += (par_tgt.trem_depth - par.trem_depth) * 0.002f;
         par.sub_vol += (par_tgt.sub_vol - par.sub_vol) * 0.002f;
+        par.rev_wet += (par_tgt.rev_wet - par.rev_wet) * 0.002f;
         par.swell += (par_tgt.swell - par.swell) * 0.002f;
         par.solo_vol += (par_tgt.solo_vol - par.solo_vol) * 0.002f;
 
@@ -677,7 +678,7 @@ void drone_render(float *lr, uint32_t n)
             qi = qi < -32768 ? -32768 : qi > 32767 ? 32767 : qi;
             gran_buf[gran_wr] = (int16_t)qi;
             gran_wr = (gran_wr + 1u) & (GRAN_N - 1u);
-            if (++gran_spawn_t >= 160u) {
+            if (par.rev_wet > 0.001f && ++gran_spawn_t >= 160u) {
                 gran_spawn_t = 0;
                 gran_spawn();
             }
@@ -781,7 +782,7 @@ void drone_render(float *lr, uint32_t n)
                 frac = g->pos - (float)i0;
                 s0 = (float)gran_buf[i0 & (GRAN_N - 1u)];
                 s1 = (float)gran_buf[(i0 + 1u) & (GRAN_N - 1u)];
-                smp = (s0 + (s1 - s0) * frac) * (1.0f / 32768.0f) * env * 0.12f;
+                smp = (s0 + (s1 - s0) * frac) * (1.0f / 32768.0f) * env * par.rev_wet;
                 wet_l += smp * g->gl;
                 wet_r += smp * g->gr;
                 g->pos += g->rate;

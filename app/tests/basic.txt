@@ -72,6 +72,18 @@ expect subvol 64
 turn K4 1
 wait 30
 expect subvol 66
+# ARP cycles the granular reverb level: SUBTLE (1) -> MORE (2) -> BIG (3) -> OFF (0)
+expect rev 1
+tap ARP
+wait 30
+expect rev 2
+tap ARP
+tap ARP
+wait 30
+expect rev 0
+tap ARP
+wait 30
+expect rev 1
 # the drone is sounding on its own (always-on stack)
 wav drone.wav
 wait 200
@@ -104,4 +116,4 @@ expect hold <10
 expect aireff <30
 listen
 wait 100
-said FMM-O)))). CHORD Em DOOM METAL. CABINET OCTOBER 32TH. SOLO GROWL EH E5
+said FMM-O)))). CHORD Em DOOM METAL. CABINET OCTOBER 32TH. REVERB SUBTLE. SOLO GROWL EH E5
