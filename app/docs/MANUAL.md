@@ -49,7 +49,10 @@ next key replaces it.
   baritone saxophone, growl vocal, bassoon, lead keyboard, and the research
   presets SUNN BOW, PEDAL STK, TREM PICK, SLEEP LD, FUZZ DOOM, SLUDGE BS,
   AMP CELLO, DARKJAZZ, HICHIRIKI, RYUTEKI, ORGAN, BLACK ONE, LIFE METAL, SITAR — see
-  `docs/SOUND_PROFILES.md` for the evidence behind each. The growl is
+  `docs/SOUND_PROFILES.md` for the evidence behind each. Each preset plays
+  in its own register (bass-family presets an octave below the key base,
+  hichiriki/ryūteki an octave above); the screen note name always shows
+  the sounding pitch. The growl is
   noise plus a buzzing source through a vowel shaper (three formants):
   **GLO** cycles the vowel (AH, EH, EE, OH, OO — it morphs over ~1 s), and
   pressing a new solo key while GROWL is active moves to the next vowel.

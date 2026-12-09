@@ -53,7 +53,7 @@ expect subdiv 2
 tap LFO
 wait 30
 expect soloct 1
-expect solo 79
+expect solo 67
 # EDIT cycles the cabinet IR (COOKIE MONSTER -> OCTOBER 32TH); SELECT is chord volume now
 tap EDIT
 wait 30
@@ -63,7 +63,7 @@ tap OCT+
 wait 30
 expect struct 1
 expect chord 9
-expect solo 79
+expect solo 67
 # K1 is solo volume: default 96, two detents = +4
 turn K1 2
 wait 30
@@ -122,17 +122,17 @@ expect solovol 100
 # MIDI: below C3 picks a chord (36..47 -> chords 0..11), above moves the solo by absolute pitch
 midi 90 30 64
 wait 30
-expect solo 71
+expect solo 59
 midi 90 25 64
 wait 30
 expect chord 1
-expect solo 71
+expect solo 59
 # generative hold: the chord clock runs and air feedback has started building
 expect hold <10
 expect aireff <30
 listen
 wait 100
-said FMM-O))). CHORD Fm DOOM METAL. CABINET OCTOBER 32TH. REVERB SUBTLE. FEEDBACK FADE 30S. SOLO GROWL EH B4
+said FMM-O))). CHORD Fm DOOM METAL. CABINET OCTOBER 32TH. REVERB SUBTLE. FEEDBACK FADE 30S. SOLO GROWL EH B3
 # OCT+ walks the whole structure list (32, all genres) and wraps; fundamental/solo stay put
 tap OCT+
 tap OCT+
@@ -167,7 +167,7 @@ tap OCT+
 wait 30
 expect struct 31
 expect chord 1
-expect solo 71
+expect solo 59
 tap OCT+
 wait 30
 expect struct 0

@@ -253,6 +253,14 @@ of specific songs.
 | 19 | LIFE METAL | *Life Metal*/*Pyroclasts* (2019) (§6) | bright modal lead, tape clarity |
 | 20 | SITAR | sitar | bright pluck, javari buzz, sympathetic shimmer |
 
+**Ranges:** each solo preset plays in its own register via a per-instrument
+semitone offset on the fixed B3 key base (`SOLO_SEMI_OFF` in `drone.c`):
+bass-family presets (E.BASS, CELLO, BAR.SAX, GROWL, BASSOON, SLUDGE BS,
+AMP CELLO, DARKJAZZ) at −12, HICHIRIKI/RYUTEKI at +12, the rest at 0. The
+displayed solo note always reflects the sounding pitch. Chord timbres
+share the fundamental but differ independently in filter cutoff, drive,
+attack and sub weight (`CHORD_PROF`).
+
 ### Chord (FX button cycles, 0–6) — guitar/bass/pad families only
 
 | # | Preset | Basis | Character |

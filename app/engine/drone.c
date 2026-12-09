@@ -64,6 +64,13 @@ static const int8_t STRUCT_OFF[DRONE_NSTRUCT][4] = {
 static const int8_t CHORD_INST_OFF[DRONE_NCHORD_INST] = {0, -12, 0, 0, 0, 0, 0, 0, 0};
 static const float CHORD_GAIN[5] = {0.75f, 0.55f, 0.55f, 0.42f, 0.34f};
 static const float SOLO_GAIN[3] = {0.0f, 0.50f, 0.50f};   /* solo tones carry no sub octave (v0 silenced) */
+/* Each solo instrument plays in its own register: semitone offset on the
+ * fixed B3 key base (bass family down an octave, hichiriki/ryuteki up one). */
+static const int8_t SOLO_SEMI_OFF[DRONE_NSOLO_INST] = {
+    0, -12, -12, -12, -12, -12, 0,    /* E.GUITAR E.BASS CELLO BAR.SAX GROWL BASSOON KB LEAD */
+    0, 0, 0, 0, 0, -12, -12,         /* SUNN BOW PEDAL STK TREM PICK SLEEP LD FUZZ DOOM SLUDGE BS AMP CELLO */
+    -12, 12, 12, 0, 0, 0, 0,          /* DARKJAZZ HICHIRIKI RYUTEKI ORGAN BLACK ONE LIFE METAL SITAR */
+};
 
 /* waveform codes */
 enum { WV_SAW = 0, WV_SQUARE = 1, WV_TRI = 2, WV_SINE_SAW = 3, WV_SAW_SQUARE = 4 };
@@ -79,15 +86,15 @@ typedef struct {
 
 static const prof_t CHORD_PROF[DRONE_NCHORD_INST] = {
     /* lp, drive, det, wave, atk_tau, atk_start, sub, vib_c, vib_hz, noise(pick), am_d, am_hz, formants... */
-    {2400, 1.00f, 1.00f, WV_SAW,      0.60f, 0.35f, 1.00f, 0, 5, 0.25f, 0, 0, 1000, 0, 1, 1000, 0, 1},
-    {750,  0.85f, 0.45f, WV_SINE_SAW, 0.30f, 0.45f, 1.20f, 0, 5, 0.15f, 0, 0, 1000, 0, 1, 1000, 0, 1},
-    {950,  0.75f, 1.60f, WV_TRI,      1.40f, 0.12f, 0.85f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},
-    {1800, 1.30f, 1.10f, WV_SAW,      1.20f, 0.22f, 1.00f, 0, 5, 0.20f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* SUNN GTR: feedback-swelling stack */
-    {1300, 1.50f, 0.80f, WV_SQUARE,   0.50f, 0.50f, 1.10f, 0, 5, 0.30f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* FUZZ GTR */
-    {1100, 0.70f, 2.00f, WV_TRI,      2.20f, 0.05f, 0.90f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* SHO PAD: aitake breath, te-utsuri slow */
-    {1200, 0.80f, 1.30f, WV_TRI,      1.00f, 0.20f, 0.95f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* ORG PAD: endless organ/mellotron chords */
-    {1900, 1.50f, 1.00f, WV_SAW,      0.05f, 0.80f, 1.05f, 0, 5, 0.30f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* BLACK ONE (2005): low droning riff under screeching feedback */
-    {2600, 1.15f, 1.10f, WV_SAW,      0.50f, 0.30f, 1.00f, 0, 5, 0.12f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* LIFE METAL (2019): Albini all-analogue luminous stack */
+    {3000, 1.15f, 1.00f, WV_SAW,      0.60f, 0.35f, 1.00f, 0, 5, 0.25f, 0, 0, 1000, 0, 1, 1000, 0, 1},
+    {550,  0.90f, 0.45f, WV_SINE_SAW, 0.30f, 0.45f, 1.20f, 0, 5, 0.15f, 0, 0, 1000, 0, 1, 1000, 0, 1},
+    {800,  0.75f, 1.60f, WV_TRI,      2.20f, 0.12f, 0.85f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},
+    {1500, 1.45f, 1.10f, WV_SAW,      1.20f, 0.22f, 1.00f, 0, 5, 0.20f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* SUNN GTR: feedback-swelling stack */
+    {1300, 1.70f, 0.80f, WV_SQUARE,   0.50f, 0.50f, 1.10f, 0, 5, 0.30f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* FUZZ GTR */
+    {900,  0.70f, 2.00f, WV_TRI,      2.20f, 0.05f, 0.90f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* SHO PAD: aitake breath, te-utsuri slow */
+    {1000, 0.80f, 1.30f, WV_TRI,      1.60f, 0.20f, 0.95f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* ORG PAD: endless organ/mellotron chords */
+    {1700, 1.50f, 1.00f, WV_SAW,      0.05f, 0.80f, 1.05f, 0, 5, 0.30f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* BLACK ONE (2005): low droning riff under screeching feedback */
+    {3400, 1.15f, 1.10f, WV_SAW,      0.50f, 0.30f, 1.00f, 0, 5, 0.12f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* LIFE METAL (2019): Albini all-analogue luminous stack */
 };
 static const prof_t SOLO_PROF[DRONE_NSOLO_INST] = {
     {3200, 1.15f, 1.00f, WV_SAW,       0.25f, 0.50f, 1.00f, 18, 5.5f, 0.02f, 0.00f, 0,  1000, 0, 1,   1000, 0, 1},
@@ -372,7 +379,8 @@ static float root_eff(void)   /* the fundamental: left key + transpose; structur
 #define SOLO_BASE_MIDI 59.0f
 static float solo_target(void)
 {
-    return SOLO_BASE_MIDI + (float)solo_key_idx + 12.0f * (float)solo_oct;
+    return SOLO_BASE_MIDI + (float)SOLO_SEMI_OFF[solo_inst]
+         + (float)solo_key_idx + 12.0f * (float)solo_oct;
 }
 static float chord_target_semi(int v, float det_cents)
 {
@@ -481,7 +489,7 @@ void drone_set_solo_key(int idx)
 void drone_set_solo_oct(int oct) { solo_oct = oct < 0 ? 0 : oct > 2 ? 2 : oct; }
 void drone_set_solo_abs(float midi)
 {
-    float idx = midi - (SOLO_BASE_MIDI + 12.0f * (float)solo_oct);
+    float idx = midi - (SOLO_BASE_MIDI + (float)SOLO_SEMI_OFF[solo_inst] + 12.0f * (float)solo_oct);
     drone_set_solo_key((int)(idx + 0.5f));
 }
 void drone_set_cab(int idx)
@@ -826,8 +834,8 @@ void drone_render(float *lr, uint32_t n)
 
         /* shared amp, with the chord pick transient riding into the drive */
         x = (sum * cp->drive * gen_drv_mult + par.solo_vol * ssum * sp->drive
-             + cp->noise * 0.20f * pick_env * rng_noise()
-             + bow_noise_gain * chord_env * rng_noise())
+             + par.chord_vol * cp->noise * 0.20f * pick_env * rng_noise()
+             + par.chord_vol * bow_noise_gain * chord_env * rng_noise())
           * (0.25f + 2.5f * par.gain) * (0.5f + 13.6f * par.dist) * env_well;   /* FX page: GAIN pre-level x DISTORTION drive (defaults = the old single drive) */   /* gen drive drift: chord only */
         y = soft_clip(x * 0.85f);
         {
@@ -838,7 +846,7 @@ void drone_render(float *lr, uint32_t n)
         y *= 1.0f / (1.0f + 0.55f * sag);
         y += sub_sine * sub_post;
         y = soft_clip(y * 1.6f + 0.045f * y * y) * 0.92f;
-        y += rng_noise() * 0.006f * (0.25f + par.gain);   /* idle amp hiss through the cab */
+        y += rng_noise() * 0.006f * (0.25f + par.gain) * (par.chord_vol > par.solo_vol ? par.chord_vol : par.solo_vol);   /* idle hiss: silent when both sections are muted */
 
         /* cabinet IR (mono) at half rate: decimate by averaging pairs,
          * convolve 512 taps @22050 Hz (same 23 ms, quarter the MACs of
