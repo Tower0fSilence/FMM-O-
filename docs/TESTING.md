@@ -41,8 +41,10 @@ of time at 100 MHz … its own sound breaks up"*, offering higher clocks.
 With the real-IR build (1024-tap FIR, 45M MAC/s, briefly doubled on cab
 switches) it warns at 100/120/160 MHz in this browser and runs clean at
 200 MHz (status line: ~31% load on this host; the warning is about
-emulated audio pacing on the host, not measured silicon load). The real
-chip runs at 240 MHz; still measure real CPU headroom on hardware.
+emulated audio pacing on the host, not measured silicon load). The
+sampled-chord build warns at 200 MHz and runs clean at the chip's own
+240 MHz (~28% load in-emulator). Still measure real CPU headroom on
+hardware.
 
 ## 4. Native runner (optional)
 

@@ -40,6 +40,8 @@ static const int8_t CHORD_OFF[DRONE_NCHORD][4] = {
     {0, 3, 10, 14}, {0, 3, 10, 21}, {0, 4, 7, 14}, {0, 4, 11, 18},
     {0, 2, 9, 12}, {0, 1, 7, 12}, {0, 2, 6, 12}, {0, 2, 3, 10},
 };
+/* per-chord-timbre playback offset on the shared sample (E.BASS plays it an octave down) */
+static const int8_t CHORD_INST_OFF[DRONE_NCHORD_INST] = {0, -12, 0, 0, 0, 0, 0, 0, 0};
 static const float CHORD_GAIN[5] = {0.75f, 0.55f, 0.55f, 0.42f, 0.34f};
 static const float SOLO_GAIN[3] = {0.32f, 0.50f, 0.50f};
 
@@ -92,9 +94,10 @@ static const prof_t SOLO_PROF[DRONE_NSOLO_INST] = {
 };
 
 typedef struct {
-    float phase;    /* 0..1 */
+    float phase;    /* 0..1 (sub sine + solo oscillators) */
     float lp;       /* voice lowpass state */
     float semi;     /* current (gliding) semitone position */
+    float spos;     /* chord sample playback position (source samples) */
 } voice_t;
 
 static voice_t chord_v[5], solo_v[3];
@@ -127,6 +130,7 @@ static biquad_t form_bq[2];
 static float form_st[2][4];
 
 #include "cab_ir_data.h"   /* int16 real IRs (CC0 Jester Dyne) */
+#include "chord_sample_data.h"   /* int16 EBow guitar loop (CC0), see docs/SAMPLE_SOURCES.md */
 static float cab_ir[DRONE_NCAB][DRONE_CAB_TAPS];
 static float cab_hist[DRONE_CAB_TAPS];
 static uint32_t cab_pos;
@@ -339,9 +343,9 @@ static float chord_target_semi(int v, float det_cents)
     float semi;
     if (v == 0)
         return root - 12.0f * (float)sub_down;    /* the always-on sub-bass oscillator */
-    semi = root + (float)CHORD_OFF[chord_idx][v - 1];
-    if (v == 1) semi -= det_cents / 12.0f;
-    if (v == 2) semi += det_cents / 12.0f;
+    semi = root + (float)CHORD_OFF[chord_idx][v - 1] + (float)CHORD_INST_OFF[chord_inst];
+    if (v == 1) semi -= det_cents / 100.0f;   /* cents -> semitones (was /12: ~8x too wide, beating flutter) */
+    if (v == 2) semi += det_cents / 100.0f;
     if (v >= 3) semi += (float)gen_delta[v - 3];    /* generative voicing evolution */
     return semi;
 }
@@ -370,7 +374,7 @@ void drone_init(void)
     for (v = 0; v < 3; v++)
         vowel_st[v][0] = vowel_st[v][1] = vowel_st[v][2] = vowel_st[v][3] = 0.0f;
     for (v = 0; v < 5; v++) {
-        chord_v[v].phase = 0.0f; chord_v[v].lp = 0.0f;
+        chord_v[v].phase = 0.0f; chord_v[v].lp = 0.0f; chord_v[v].spos = 0.0f;
         chord_v[v].semi = chord_target_semi(v, 0.0f);
     }
     for (v = 0; v < 3; v++) {
@@ -388,7 +392,7 @@ void drone_init(void)
     chord_env = CHORD_PROF[0].atk_start;
     pick_env = 0.0f;
     par.gain = 0.65f; par.detune = 0.35f; par.trem_rate = 0.30f;
-    par.trem_depth = 0.55f; par.air = 0.35f; par.swell = 0.35f; par.solo_vol = 0.75f;
+    par.trem_depth = 0.22f; par.air = 0.35f; par.swell = 0.35f; par.solo_vol = 0.75f;
     par_tgt = par;
     env_well = 0.0f; sag = 0.0f; spk_hp = 0.0f;
     trem_phase = 0.0f; air_lp_l = air_lp_r = 0.0f; air_w = 0; air_lfo = 0.0f;
@@ -588,21 +592,36 @@ void drone_render(float *lr, uint32_t n)
             solo_vib_env += (1.0f - solo_vib_env) * c_vib;
         pick_env += (0.0f - pick_env) * c_pick;
 
-        /* chord stack: sub-bass osc + 4 instrument saws */
+        /* chord stack: sub-bass sine (always) + 4 sampled voices.
+         * The sampled voices play the EBow loop at pitch ratios from the
+         * gliding semitone targets, so every voicing is the same real
+         * performance transposed -- attacks are the sample's own. */
         for (v = 0; v < 5; v++) {
             float tgt = chord_target_semi(v, det_now * cp->det_scale * gen_det_mult)
                       + drift_cents[v] * 0.01f        /* generative tuning drift */
                       + bow_wobble_v[v];   /* bow-pressure pitch wobble (per-block) */
-            float freq, dt, s;
+            float s;
             chord_v[v].semi += (tgt - chord_v[v].semi) * c_morph;
-            freq = 440.0f * fm_exp2f((chord_v[v].semi - 69.0f) / 12.0f);
-            dt = freq / DRONE_SR;
-            chord_v[v].phase += dt;
-            if (chord_v[v].phase >= 1.0f) chord_v[v].phase -= 1.0f;
-            if (v == 0)
+            if (v == 0) {
+                float freq = 440.0f * fm_exp2f((chord_v[v].semi - 69.0f) / 12.0f);
+                float dt = freq / DRONE_SR;
+                chord_v[v].phase += dt;
+                if (chord_v[v].phase >= 1.0f) chord_v[v].phase -= 1.0f;
                 s = fm_sinf(chord_v[v].phase * 6.2831853f);
-            else
-                s = wave_at(cp->wave, chord_v[v].phase, dt);
+            } else {
+                float step = (CHORD_SAMPLE_SR / DRONE_SR)
+                           * fm_exp2f((chord_v[v].semi - CHORD_SAMPLE_ROOT) / 12.0f);
+                uint32_t i0, i1;
+                float frac;
+                chord_v[v].spos += step;
+                while (chord_v[v].spos >= (float)CHORD_SAMPLE_LEN)
+                    chord_v[v].spos -= (float)CHORD_SAMPLE_LEN;
+                i0 = (uint32_t)chord_v[v].spos;
+                frac = chord_v[v].spos - (float)i0;
+                i1 = (i0 + 1u >= (uint32_t)CHORD_SAMPLE_LEN) ? 0u : i0 + 1u;
+                s = ((float)chord_sample_data[i0] * (1.0f - frac)
+                   + (float)chord_sample_data[i1] * frac) * (1.0f / 32768.0f);
+            }
             chord_v[v].lp += (s - chord_v[v].lp) * c_voice_v[v];
             sum += CHORD_GAIN[v] * chord_v[v].lp * bow_gain_v[v]
                  * (v == 0 ? cp->sub_scale * gen_sub_mult : (v >= 3) ? gen_g34 : 1.0f);
@@ -618,14 +637,14 @@ void drone_render(float *lr, uint32_t n)
             if (vib_phase >= 1.0f) vib_phase -= 1.0f;
             am_phase += sp->am_hz / DRONE_SR;
             if (am_phase >= 1.0f) am_phase -= 1.0f;
-            vib_semi = solo_vib_env * sp->vib_cents * fm_sinf(vib_phase * 6.2831853f) / 1200.0f;
+            vib_semi = solo_vib_env * sp->vib_cents * fm_sinf(vib_phase * 6.2831853f) / 100.0f;  /* cents -> semitones */
             if (sp->am_depth > 0.0f)
                 am_gain = 1.0f - sp->am_depth * (0.5f - 0.5f * fm_cosf(am_phase * 6.2831853f));
             base = solo_target();
             for (v = 0; v < 3; v++) {
                 float tgt = base + (v == 0 ? -12.0f : 0.0f)
-                    + (v == 1 ? -det_now * sp->det_scale / 12.0f : 0.0f)
-                    + (v == 2 ? det_now * sp->det_scale / 12.0f : 0.0f);
+                    + (v == 1 ? -det_now * sp->det_scale / 100.0f : 0.0f)
+                    + (v == 2 ? det_now * sp->det_scale / 100.0f : 0.0f);
                 float freq, dt, s;
                 if (v > 0)
                     tgt += vib_semi;

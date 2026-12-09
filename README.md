@@ -118,7 +118,7 @@ been evolving. Changing chord resets the evolution.
 ## Sound
 
 ```text
-chord stack (sub + 4 saws) ┐
+chord stack (sub sine + 4 sampled EBow-loop voices, pitch-tracked) ┐
 solo voice (sub + saw pair, vibrato) ┘ -> sum
 -> preamp drive -> soft clip -> sag (supply ducking)
 -> clip + even harmonic
@@ -126,6 +126,13 @@ solo voice (sub + saw pair, vibrato) ┘ -> sum
 -> 20 Hz highpass -> slow stereo tremolo -> air (two modulated feedback delays)
 -> safety clip
 ```
+
+The chord voices play a **real recording**: a CC0 EBow guitar drone
+(Gibson SG/P90, Freesound 545877) looped seamlessly and pitch-tracked
+per voice — see [`docs/SAMPLE_SOURCES.md`](docs/SAMPLE_SOURCES.md).
+(Timbre families still shape it via filter/drive/attack; E.BASS plays
+the loop an octave down; the sub-bass oscillator always tracks the
+fundamental at f/2 or f/4.)
 
 Cabinet IRs are **real measured responses** from the CC0 Jester Dyne
 Brutal Pack (oversized BG412S 4×12; Celestion V30, Eminence DV-77 and
@@ -209,7 +216,7 @@ emcc -O2 -I ../fm1-base/include -I app/engine app/engine/drone.c tools/drone_har
 
 - Hardware CPU peak and glitch-free audio are **unverified**: the 1024-tap
   FIR is the main cost (45M MAC/s, doubled briefly on cab change; fm1-emu
-  warns below 200 MHz in the browser and is clean at 200, ~31% load there).
+  warns below 240 MHz in the browser and is clean at 240, ~28% load there).
   Measure on a
   real FM-1 before calling a release glitch-free.
 - `fm1.toml` still needs `install` and `screenshot` for a release build; the

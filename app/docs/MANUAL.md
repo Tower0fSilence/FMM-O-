@@ -61,8 +61,9 @@ drone never releases.
 
 ## Sound
 
-Sub sine at the chord fundamental (f/2 or f/4) under four detuned saws for the
-chord; sub octave plus a detuned pair for the solo, through the chosen
+Sub sine at the chord fundamental (f/2 or f/4) under four voices playing a
+real EBow guitar recording looped and pitch-tracked to the chord; sub
+octave plus a detuned pair for the solo, through the chosen
 timbre's filter, vibrato and (for voices like the growl) formants. Together
 into one amp: drive, soft clip, supply sag, second clip, the cabinet IR (a
 real measured cabinet IR convolution, 1024 taps), a 20 Hz highpass,
