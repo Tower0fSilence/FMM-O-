@@ -455,222 +455,298 @@ void app_input_only(void) { input(); }
 /* Cloaked guitarist silhouettes for the bottom corners (band 3, local coords,
  * origin at the figure's top-left, 46x64). Dark robe, slightly lighter
  * guitar, thin rim light. flip mirrors for the right corner. */
+/* tall pixel font: 5x11 glyphs (5x7 seeds stretched vertically), integer-scaled */
+typedef struct { char ch; uint8_t r[11]; } big11_t;
+static const big11_t BIG11[] = {
+    {'#', {0x0A, 0x0A, 0x0A, 0x1F, 0x1F, 0x0A, 0x1F, 0x1F, 0x0A, 0x0A, 0x0A}},
+    {')', {0x0C, 0x0C, 0x02, 0x01, 0x01, 0x01, 0x01, 0x01, 0x02, 0x0C, 0x0C}},
+    {'-', {0x00, 0x00, 0x00, 0x00, 0x00, 0x0E, 0x00, 0x00, 0x00, 0x00, 0x00}},
+    {'0', {0x0E, 0x0E, 0x11, 0x13, 0x13, 0x15, 0x19, 0x19, 0x11, 0x0E, 0x0E}},
+    {'1', {0x04, 0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E, 0x0E}},
+    {'2', {0x0E, 0x0E, 0x11, 0x01, 0x01, 0x02, 0x04, 0x04, 0x08, 0x1F, 0x1F}},
+    {'3', {0x0E, 0x0E, 0x11, 0x01, 0x01, 0x06, 0x01, 0x01, 0x11, 0x0E, 0x0E}},
+    {'4', {0x02, 0x02, 0x06, 0x0A, 0x0A, 0x12, 0x1F, 0x1F, 0x02, 0x02, 0x02}},
+    {'5', {0x1F, 0x1F, 0x10, 0x1E, 0x1E, 0x01, 0x01, 0x01, 0x11, 0x0E, 0x0E}},
+    {'6', {0x0E, 0x0E, 0x10, 0x10, 0x10, 0x1E, 0x11, 0x11, 0x11, 0x0E, 0x0E}},
+    {'7', {0x1F, 0x1F, 0x01, 0x02, 0x02, 0x04, 0x08, 0x08, 0x08, 0x08, 0x08}},
+    {'8', {0x0E, 0x0E, 0x11, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x11, 0x0E, 0x0E}},
+    {'9', {0x0E, 0x0E, 0x11, 0x11, 0x11, 0x0F, 0x01, 0x01, 0x01, 0x0E, 0x0E}},
+    {'A', {0x0E, 0x0E, 0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11, 0x11, 0x11}},
+    {'B', {0x1E, 0x1E, 0x11, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x11, 0x1E, 0x1E}},
+    {'C', {0x0E, 0x0E, 0x11, 0x10, 0x10, 0x10, 0x10, 0x10, 0x11, 0x0E, 0x0E}},
+    {'D', {0x1C, 0x1C, 0x12, 0x11, 0x11, 0x11, 0x11, 0x11, 0x12, 0x1C, 0x1C}},
+    {'E', {0x1F, 0x1F, 0x10, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10, 0x1F, 0x1F}},
+    {'F', {0x1F, 0x1F, 0x10, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10, 0x10, 0x10}},
+    {'G', {0x0E, 0x0E, 0x11, 0x10, 0x10, 0x17, 0x11, 0x11, 0x11, 0x0F, 0x0F}},
+    {'I', {0x0E, 0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E, 0x0E}},
+    {'M', {0x11, 0x11, 0x1B, 0x15, 0x15, 0x15, 0x11, 0x11, 0x11, 0x11, 0x11}},
+    {'O', {0x0E, 0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E, 0x0E}},
+    {'Y', {0x11, 0x11, 0x11, 0x0A, 0x0A, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04}},
+    {'a', {0x00, 0x00, 0x00, 0x0E, 0x0E, 0x01, 0x0F, 0x0F, 0x11, 0x0F, 0x0F}},
+    {'b', {0x10, 0x10, 0x10, 0x1E, 0x1E, 0x11, 0x11, 0x11, 0x11, 0x1E, 0x1E}},
+    {'e', {0x0E, 0x0E, 0x11, 0x1F, 0x1F, 0x10, 0x10, 0x10, 0x11, 0x0E, 0x0E}},
+    {'f', {0x06, 0x06, 0x09, 0x08, 0x08, 0x1E, 0x08, 0x08, 0x08, 0x08, 0x08}},
+    {'i', {0x04, 0x04, 0x00, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04}},
+    {'j', {0x02, 0x02, 0x00, 0x02, 0x02, 0x02, 0x02, 0x02, 0x12, 0x0C, 0x0C}},
+    {'m', {0x00, 0x00, 0x00, 0x1A, 0x1A, 0x15, 0x15, 0x15, 0x15, 0x15, 0x15}},
+    {'n', {0x00, 0x00, 0x00, 0x1E, 0x1E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x11}},
+    {'o', {0x00, 0x00, 0x00, 0x0E, 0x0E, 0x11, 0x11, 0x11, 0x11, 0x0E, 0x0E}},
+    {'s', {0x00, 0x00, 0x00, 0x0F, 0x0F, 0x10, 0x0E, 0x0E, 0x01, 0x1E, 0x1E}},
+    {'u', {0x00, 0x00, 0x00, 0x11, 0x11, 0x11, 0x11, 0x11, 0x13, 0x0D, 0x0D}},
+    {'y', {0x11, 0x11, 0x11, 0x0A, 0x0A, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04}},
+};
+static const big11_t *big11_find(char c)
+{
+    uint32_t i;
+    for (i = 0; i < sizeof(BIG11) / sizeof(BIG11[0]); i++)
+        if (BIG11[i].ch == c)
+            return &BIG11[i];
+    return 0;
+}
+static int32_t big11_w(const char *str, int32_t scale)
+{
+    int32_t len = 0;
+    while (str[len]) len++;
+    return len ? (len * 6 - 1) * scale : 0;
+}
+static void draw_big11(int32_t cx, int32_t y, const char *str, int32_t scale, uint16_t col)
+{
+    int32_t x = cx - big11_w(str, scale) / 2;
+    while (*str) {
+        const big11_t *g = big11_find(*str);
+        int32_t r, c;
+        if (g) {
+            for (r = 0; r < 11; r++)
+                for (c = 0; c < 5; c++)
+                    if (g->r[r] & (uint8_t)(0x10u >> c))
+                        cv_rect(x + c * scale, y + r * scale, scale, scale, col);
+        } else {
+            cv_rect(x, y, 5 * scale, scale, col);
+            cv_rect(x, y + 10 * scale, 5 * scale, scale, col);
+            cv_rect(x, y, scale, 11 * scale, col);
+            cv_rect(x + 4 * scale, y, scale, 11 * scale, col);
+        }
+        x += 6 * scale;
+        str++;
+    }
+}
+
 #define FIG_W 52
 /* 1-bit pixel-art sprites (filled silhouette + dither shading, generated
  * shapes in tools history: hood with dark face void, bell robe, big guitar
  * body breaking the robe outline, sound hole, long neck). Frame 0 idle,
  * 1 strum across the sound hole, 2 strum up (arm raised, head nod). */
 static const uint64_t fig_sprite[3][68] = {
-{
+    {
         0x000000000000ULL,
         0x000000000000ULL,
         0x000000000000ULL,
+        0x000000000000ULL,
+        0x000000000000ULL,
+        0x000002000000ULL,
         0x000007000000ULL,
         0x00000f800000ULL,
         0x00001fc00000ULL,
+        0x00001fc00000ULL,
         0x00003fe00000ULL,
         0x00007ff00000ULL,
-        0x0000fff80000ULL,
-        0x0001fffc0000ULL,
-        0x0003fffe0000ULL,
-        0x0007fdff0000ULL,
-        0x000fe03f8000ULL,
-        0x001f800fc000ULL,
-        0x007f0007e000ULL,
+        0x0000fdf80000ULL,
+        0x0001e0380000ULL,
+        0x0001800c0000ULL,
+        0x000300060000ULL,
+        0x000700070000ULL,
+        0x000f00078000ULL,
+        0x000e00038000ULL,
+        0x001f0007c000ULL,
         0x003f0007e000ULL,
-        0x003f0007e000ULL,
-        0x003e0003e000ULL,
-        0x003f0007e000ULL,
-        0x003f0007e000ULL,
-        0x003f0007c000ULL,
-        0x001f800fc000ULL,
-        0x001fe03fc000ULL,
-        0x001ffdffc000ULL,
-        0x001fffffc000ULL,
-        0x001fffffc000ULL,
-        0x001fffff8003ULL,
-        0x0007ffff0003ULL,
-        0x0003fffe0003ULL,
-        0x0003fffe0007ULL,
-        0x0007ffea0002ULL,
-        0x000fffd50005ULL,
-        0x001fffea800aULL,
-        0x001fffd54005ULL,
-        0x003fffeaa80aULL,
-        0x007fffd55415ULL,
-        0x00ffffeaaa0aULL,
-        0x00ffffd55515ULL,
-        0x00ffffeaaaaaULL,
-        0x00ffffd55554ULL,
-        0x00ffffeaaaaaULL,
-        0x01fffffff554ULL,
-        0x01fffffffaa8ULL,
-        0x01fffffffd54ULL,
-        0x01fffffffea8ULL,
-        0x03ffffffff10ULL,
-        0x03ffffffff88ULL,
-        0x03ffffffff80ULL,
-        0x03ffffffffc0ULL,
-        0x03fffff8ffc0ULL,
-        0x07fffff07fc0ULL,
-        0x07ffffe03fc0ULL,
-        0x07ffffe03fe0ULL,
-        0x07ffffe03fc0ULL,
-        0x0ffffff07fc0ULL,
-        0x0ffffff8ffc0ULL,
-        0x0fffffffffc0ULL,
-        0x0fffffffff80ULL,
-        0x0fffffeaaa80ULL,
-        0x1fffffd55540ULL,
-        0x1fffffeaaa80ULL,
-        0x1fffffd55540ULL,
-        0x1fffffeaaa80ULL,
-        0x3fffffd55540ULL,
-        0x3fffffeaaaa0ULL,
-        0x3fffffd55540ULL,
-        0x3fffffeaaaa0ULL,
-        0x000000000000ULL,
+        0x007f0007f000ULL,
+        0x00ff800ff000ULL,
+        0x007fe03ff000ULL,
+        0x007ffdfff000ULL,
+        0x003fffffe000ULL,
+        0x003fffffe001ULL,
+        0x003fffffc001ULL,
+        0x001fffffc002ULL,
+        0x001fffffc002ULL,
+        0x000fffff8001ULL,
+        0x000fffff8005ULL,
+        0x0007ffff0001ULL,
+        0x000fffff8003ULL,
+        0x001ffffb800aULL,
+        0x001fffe1f001ULL,
+        0x003fffcff802ULL,
+        0x007fffbffc15ULL,
+        0x00ffff7ffe02ULL,
+        0x00fffe7fff04ULL,
+        0x00fffeffff8aULL,
+        0x00fffeffff54ULL,
+        0x00fffef07f88ULL,
+        0x01ffffe1ff94ULL,
+        0x01ffff8fffa8ULL,
+        0x01ffff1fffb0ULL,
+        0x01fffe7fff78ULL,
+        0x01fffe7fff70ULL,
+        0x03fffcfffff8ULL,
+        0x03fff9ffbffcULL,
+        0x03fff9fe0ffcULL,
+        0x03fff9fc07fcULL,
+        0x03fffbfc07fcULL,
+        0x07fffbf803fcULL,
+        0x07fffffc07feULL,
+        0x07fffffc07fcULL,
+        0x07fffffe0ffcULL,
+        0x07ffffffbffcULL,
+        0x0ffffffffffcULL,
+        0x0ffffffffffcULL,
+        0x0ffffffaaaa8ULL,
+        0x0ffffff55550ULL,
+        0x0ffffffaaaa0ULL,
+        0x1ffffff55540ULL,
+        0x1ffffffaaa80ULL,
+        0x1ffffff55540ULL,
+        0x1ffffffaaa80ULL,
+        0x000000004000ULL,
     },
-{
+    {
         0x000000000000ULL,
         0x000000000000ULL,
         0x000000000000ULL,
+        0x000000000000ULL,
+        0x000000000000ULL,
+        0x000002000000ULL,
         0x000007000000ULL,
         0x00000f800000ULL,
         0x00001fc00000ULL,
+        0x00001fc00000ULL,
         0x00003fe00000ULL,
         0x00007ff00000ULL,
-        0x0000fff80000ULL,
-        0x0001fffc0000ULL,
-        0x0003fffe0000ULL,
-        0x0007fdff0000ULL,
-        0x000fe03f8000ULL,
-        0x001f800fc000ULL,
-        0x007f0007e000ULL,
+        0x0000fdf80000ULL,
+        0x0001e0380000ULL,
+        0x0001800c0000ULL,
+        0x000300060000ULL,
+        0x000700070000ULL,
+        0x000f00078000ULL,
+        0x000e00038000ULL,
+        0x001f0007c000ULL,
         0x003f0007e000ULL,
-        0x003f0007e000ULL,
-        0x003e0003e000ULL,
-        0x003f0007e000ULL,
-        0x003f0007e000ULL,
-        0x003f0007c000ULL,
-        0x001f800fc000ULL,
-        0x001fe03fc000ULL,
-        0x001ffdffc000ULL,
-        0x001fffffc000ULL,
-        0x001fffffc000ULL,
-        0x001fffff8003ULL,
-        0x0007ffff0003ULL,
-        0x0003fffe0003ULL,
-        0x0003fffe0007ULL,
-        0x0007ffea0002ULL,
-        0x000fffd50005ULL,
-        0x001fffea800aULL,
-        0x001fffd54005ULL,
-        0x003fffeaa00aULL,
-        0x007fffd55015ULL,
-        0x00ffffeaa00aULL,
-        0x00ffffd55015ULL,
-        0x00ffffeaa82aULL,
-        0x00ffffd55014ULL,
-        0x00ffffeaa82aULL,
-        0x01fffffff454ULL,
-        0x01fffffff828ULL,
-        0x01fffffffc54ULL,
-        0x01fffffffea8ULL,
-        0x03ffffffff10ULL,
-        0x03ffffffff88ULL,
-        0x03ffffffff80ULL,
-        0x03ffffffffc0ULL,
-        0x03fffff8ffc0ULL,
-        0x07fffff07fc0ULL,
-        0x07ffffe03fc0ULL,
-        0x07ffffe03fe0ULL,
-        0x07ffffe03fc0ULL,
-        0x0ffffff07fc0ULL,
-        0x0ffffff8ffc0ULL,
-        0x0fffffffffc0ULL,
-        0x0fffffffff80ULL,
-        0x0fffffeaaa80ULL,
-        0x1fffffd55540ULL,
-        0x1fffffeaaa80ULL,
-        0x1fffffd55540ULL,
-        0x1fffffeaaa80ULL,
-        0x3fffffd55540ULL,
-        0x3fffffeaaaa0ULL,
-        0x3fffffd55540ULL,
-        0x3fffffeaaaa0ULL,
-        0x000000000000ULL,
+        0x007f0007f000ULL,
+        0x00ff800ff000ULL,
+        0x007fe03ff000ULL,
+        0x007ffdfff000ULL,
+        0x003fffffe000ULL,
+        0x003fffffe001ULL,
+        0x003fffffc001ULL,
+        0x001fffffc002ULL,
+        0x001fffffc002ULL,
+        0x000fffff8001ULL,
+        0x000fffff8005ULL,
+        0x0007ffff0001ULL,
+        0x000fffff8003ULL,
+        0x001ffffb800aULL,
+        0x001fffe1f001ULL,
+        0x003fffcff802ULL,
+        0x007fffbffc15ULL,
+        0x00ffff7ffe02ULL,
+        0x00fffe7fff04ULL,
+        0x00fffeffff0aULL,
+        0x00fffeffff14ULL,
+        0x00fffef07f08ULL,
+        0x01ffffe1ff94ULL,
+        0x01ffff8fffa8ULL,
+        0x01ffff1fffb0ULL,
+        0x01fffe7fff78ULL,
+        0x01fffe7fff70ULL,
+        0x03fffcfffff8ULL,
+        0x03fff9ffbffcULL,
+        0x03fff9fe0ffcULL,
+        0x03fff9fc07fcULL,
+        0x03fffbfc07fcULL,
+        0x07fffbf803fcULL,
+        0x07fffffc07feULL,
+        0x07fffffc07fcULL,
+        0x07fffffe0ffcULL,
+        0x07ffffffbffcULL,
+        0x0ffffffffffcULL,
+        0x0ffffffffffcULL,
+        0x0ffffffaaaa8ULL,
+        0x0ffffff55550ULL,
+        0x0ffffffaaaa0ULL,
+        0x1ffffff55540ULL,
+        0x1ffffffaaa80ULL,
+        0x1ffffff55540ULL,
+        0x1ffffffaaa80ULL,
+        0x000000004000ULL,
     },
-{
+    {
         0x000000000000ULL,
         0x000000000000ULL,
         0x000000000000ULL,
         0x000000000000ULL,
+        0x000000000000ULL,
+        0x000000000000ULL,
+        0x000002000000ULL,
         0x000007000000ULL,
         0x00000f800000ULL,
         0x00001fc00000ULL,
+        0x00001fc00000ULL,
         0x00003fe00000ULL,
         0x00007ff00000ULL,
-        0x0000fff80000ULL,
-        0x0001fffc0000ULL,
-        0x0003fffe0000ULL,
-        0x0007fdff0000ULL,
-        0x000fe03f8000ULL,
-        0x001f800fc000ULL,
-        0x007f0007e000ULL,
+        0x0000fdf80000ULL,
+        0x0001e0380000ULL,
+        0x0001800c0000ULL,
+        0x000300060000ULL,
+        0x000700070000ULL,
+        0x000f00078000ULL,
+        0x000e00038000ULL,
+        0x001f0007c000ULL,
         0x003f0007e000ULL,
-        0x003f0007e000ULL,
-        0x003e0003e000ULL,
-        0x003f0007e000ULL,
-        0x003f0007e000ULL,
-        0x003f0007c000ULL,
-        0x001f800fc000ULL,
-        0x001fe03fc000ULL,
-        0x001ffdffc000ULL,
-        0x001fffffc000ULL,
-        0x001fffffc003ULL,
-        0x001fffff8003ULL,
-        0x0007ffff0003ULL,
-        0x0003fffe0007ULL,
-        0x0007ffea0002ULL,
-        0x000fffd50005ULL,
-        0x001fffea800aULL,
-        0x001fffd54005ULL,
-        0x003fffeaa00aULL,
-        0x007fffd55015ULL,
-        0x00ffffeaa20aULL,
-        0x00ffffd55515ULL,
-        0x00ffffeaaaaaULL,
-        0x00ffffd55554ULL,
-        0x00ffffeaaaaaULL,
-        0x01fffffff554ULL,
-        0x01fffffffaa8ULL,
-        0x01fffffffd54ULL,
-        0x01fffffffea8ULL,
-        0x03ffffffff50ULL,
-        0x03ffffffffa8ULL,
-        0x03ffffffffc0ULL,
-        0x03ffffffffc0ULL,
-        0x03fffff8ffc0ULL,
-        0x07fffff07fc0ULL,
-        0x07ffffe03fc0ULL,
-        0x07ffffe03fe0ULL,
-        0x07ffffe03fc0ULL,
-        0x0ffffff07fc0ULL,
-        0x0ffffff8ffc0ULL,
-        0x0fffffffffc0ULL,
-        0x0fffffffff80ULL,
-        0x0fffffeaaa80ULL,
-        0x1fffffd55540ULL,
-        0x1fffffeaaa80ULL,
-        0x1fffffd55540ULL,
-        0x1fffffeaaa80ULL,
-        0x3fffffd55540ULL,
-        0x3fffffeaaaa0ULL,
-        0x3fffffd55540ULL,
-        0x3fffffeaaaa0ULL,
-        0x000000000000ULL,
-    }
+        0x007f0007f000ULL,
+        0x00ff800ff000ULL,
+        0x007fe03ff000ULL,
+        0x007ffdfff000ULL,
+        0x003fffffe001ULL,
+        0x003fffffe001ULL,
+        0x003fffffc002ULL,
+        0x001fffffc002ULL,
+        0x001fffffc001ULL,
+        0x000fffff8005ULL,
+        0x000fffff8001ULL,
+        0x000fffff8003ULL,
+        0x001ffffb800aULL,
+        0x001fffe1f001ULL,
+        0x003fffcff802ULL,
+        0x007fffbffc15ULL,
+        0x00ffff7ffe02ULL,
+        0x00fffe7fff04ULL,
+        0x00fffeffff8aULL,
+        0x00fffeffff54ULL,
+        0x00fffef07f88ULL,
+        0x01ffffe1ff94ULL,
+        0x01ffff8fffa8ULL,
+        0x01ffff1fffb0ULL,
+        0x01fffe7fff78ULL,
+        0x01fffe7fff70ULL,
+        0x03fffcfffff8ULL,
+        0x03fff9ffbffcULL,
+        0x03fff9fe0ffcULL,
+        0x03fff9fc07fcULL,
+        0x03fffbfc07fcULL,
+        0x07fffbf803fcULL,
+        0x07fffffc07feULL,
+        0x07fffffc07fcULL,
+        0x07fffffe0ffcULL,
+        0x07ffffffbffcULL,
+        0x0ffffffffffcULL,
+        0x0ffffffffffcULL,
+        0x0ffffffaaaa8ULL,
+        0x0ffffff55550ULL,
+        0x0ffffffaaaa0ULL,
+        0x1ffffff55540ULL,
+        0x1ffffffaaa80ULL,
+        0x1ffffff55540ULL,
+        0x1ffffffaaa80ULL,
+        0x000000004000ULL,
+    },
 };
 static void fig_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c, int32_t ox, int32_t flip)
 {
@@ -692,8 +768,8 @@ static void draw_figure(int32_t ox, int32_t flip, uint16_t ink, int frame)
         }
     }
     /* strings over the body (black on the white guitar) */
-    fig_line(34, 58, 46, 44, C_BLACK, ox, flip);
-    fig_line(36, 58, 48, 45, C_BLACK, ox, flip);
+    fig_line(38, 62, 47, 45, C_BLACK, ox, flip);
+    fig_line(40, 62, 49, 46, C_BLACK, ox, flip);
 }
 
 static int fig_frame(uint32_t t0, uint32_t now)
@@ -729,8 +805,7 @@ static void draw_opening(void)
     cv_begin(240, 48, C_BLACK);
     cv_blit(0, 0);
     cv_begin(240, 120, C_BLACK);
-    cv_text((240 - text_w(&FONT_L, APP_NAME)) / 2, 44, &FONT_L, APP_NAME, logo);
-    cv_text((240 - text_w(&FONT_L, APP_NAME)) / 2 + 1, 44, &FONT_L, APP_NAME, logo);  /* bold pass */
+    draw_big11(120, 40, APP_NAME, 5, logo);
     cv_blit(0, 48);
     cv_begin(240, 72, C_BLACK);
     draw_figure(2, 0, ink, 0);
@@ -765,17 +840,29 @@ static void draw(void)
     cv_begin(240, 120, C_BLACK);
     cv_rect(119, 16, 2, 88, C_LINE);
     {
-        const felucca_font_t *cf = &FONT_L;
         const char *cn = drone_chord_name[set.chord];
-        if (text_w(&FONT_L, cn) > 104)
-            cf = &FONT_M;   /* long names (BbMaj7#11) step down a size */
-        if (text_w(cf, cn) > 104)
-            cf = &FONT_B;
-        cv_text(60 - text_w(cf, cn) / 2, 44, cf, cn, C_WHITE);
-        cv_text(60 - text_w(cf, cn) / 2 + 1, 44, cf, cn, C_WHITE);   /* bold pass */
+        int32_t len = 0, scale;
+        while (cn[len]) len++;
+        scale = 104 / (len * 6 - 1);
+        if (scale > 5) scale = 5;
+        if (scale >= 3) {
+            draw_big11(60, 60 - 11 * scale / 2, cn, scale, C_WHITE);   /* tall: up to 55 px */
+        } else {
+            const felucca_font_t *cf = &FONT_L;
+            if (text_w(&FONT_L, cn) > 104)
+                cf = &FONT_M;   /* long names (BbMaj7#11) step down a size */
+            if (text_w(cf, cn) > 104)
+                cf = &FONT_B;
+            cv_text(60 - text_w(cf, cn) / 2, 44, cf, cn, C_WHITE);
+            cv_text(60 - text_w(cf, cn) / 2 + 1, 44, cf, cn, C_WHITE);   /* bold pass */
+        }
         solo_text(n);
-        cv_text(180 - text_w(&FONT_L, n) / 2, 44, &FONT_L, n, C_HI);
-        cv_text(180 - text_w(&FONT_L, n) / 2 + 1, 44, &FONT_L, n, C_HI);
+        len = 0;
+        while (n[len]) len++;
+        scale = 104 / (len * 6 - 1);
+        if (scale > 5) scale = 5;
+        if (scale < 3) scale = 3;
+        draw_big11(180, 60 - 11 * scale / 2, n, scale, C_HI);
     }
     cv_blit(0, 48);
 
