@@ -16,12 +16,13 @@ const char *const drone_fund_name[DRONE_NFUND] = {
     "E", "F", "F#", "G", "G#", "A", "A#", "B", "C", "C#", "D", "D#",
 };
 const char *const drone_struct_name[DRONE_NSTRUCT] = {
-    "5", "m", "5", "sus4", "m9", "m13", "maj9", "maj7#11", "-Yo", "-Clus1", "-Clus2", "-In",
+    "5", "m", "5b5", "sus4", "m9", "m13", "maj9", "maj7#11", "-Yo", "-Clus1", "-Clus2", "-In", "mb5", "7b5",
 };
 const char *const drone_struct_cat[DRONE_NSTRUCT] = {
     "DOOM METAL", "DOOM METAL", "DOOM METAL", "DOOM METAL",
     "DOOM JAZZ", "DOOM JAZZ", "DOOM JAZZ", "DOOM JAZZ",
     "GAGAKU", "GAGAKU", "GAGAKU", "GAGAKU",
+    "DOOM METAL", "DOOM METAL",
 };
 const char *const drone_cab_name[DRONE_NCAB] = {
     "COOKIE MONSTER", "OCTOBER 32TH", "KITTEN SLAYER",
@@ -39,9 +40,10 @@ const char *const drone_vowel_name[DRONE_NVOWEL] = {"AH", "EH", "EE", "OH", "OO"
 
 /* structure (voicing) intervals above the fundamental, per structure */
 static const int8_t STRUCT_OFF[DRONE_NSTRUCT][4] = {
-    {0, 7, 12, 19}, {0, 3, 7, 12}, {0, 7, 12, 19}, {0, 5, 7, 12},
+    {0, 7, 12, 19}, {0, 3, 7, 12}, {0, 6, 7, 12}, {0, 5, 7, 12},
     {0, 3, 10, 14}, {0, 3, 10, 21}, {0, 4, 7, 14}, {0, 4, 11, 18},
     {0, 2, 9, 12}, {0, 1, 7, 12}, {0, 2, 6, 12}, {0, 2, 3, 10},
+    {0, 3, 6, 12}, {0, 6, 10, 18},   /* mb5, 7b5: tritone voicings */
 };
 /* per-chord-timbre playback offset on the shared sample (E.BASS plays it an octave down) */
 static const int8_t CHORD_INST_OFF[DRONE_NCHORD_INST] = {0, -12, 0, 0, 0, 0, 0, 0, 0};

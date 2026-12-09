@@ -13,7 +13,8 @@ next key replaces it.
   press them: only the fundamental moves, and every chord note follows it.
   **OCT− / OCT+** cycle the structure instead: 5, m, sus4 (doom metal);
   m9, m13, maj9, maj7#11 (doom jazz); -Yo, -Clus1, -Clus2, -In (gagaku and
-  clusters). The screen shows the combined chord name (fundamental +
+  clusters) — plus tritone voicings 5b5, mb5 and 7b5 in the doom metal
+  family. The screen shows the combined chord name (fundamental +
   structure) and the structure's kind. A change morphs slowly, like hands
   moving on strings.
 - **Held chords evolve.** Leave a chord playing for minutes and it keeps

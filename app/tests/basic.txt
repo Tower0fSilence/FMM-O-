@@ -133,3 +133,23 @@ expect aireff <30
 listen
 wait 100
 said FMM-O))). CHORD Fm DOOM METAL. CABINET OCTOBER 32TH. REVERB SUBTLE. FEEDBACK FADE 30S. SOLO GROWL EH B4
+# OCT+ walks the whole structure list (14: ... mb5, 7b5 tritones) and wraps; fundamental/solo stay put
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+tap OCT+
+wait 30
+expect struct 13
+expect chord 1
+expect solo 71
+tap OCT+
+wait 30
+expect struct 0

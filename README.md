@@ -90,7 +90,7 @@ sounds as F#m9. OCT+ steps up the list, OCT− steps down, wrapping around.
 | --- | --- | --- |
 | 0 | 5 | doom metal — root/fifth/octave/twelfth |
 | 1 | m | doom metal — minor third colour |
-| 2 | 5 | doom metal — power voicing again |
+| 2 | 5b5 | doom metal — power chord with ♭5 tritone |
 | 3 | sus4 | doom metal |
 | 4 | m9 | doom jazz — ♭3, ♭7, 9 |
 | 5 | m13 | doom jazz — ♭3, ♭7, 13 |
@@ -100,6 +100,8 @@ sounds as F#m9. OCT+ steps up the list, OCT− steps down, wrapping around.
 | 9 | -Clus1 | gagaku cluster — semitone crunch |
 | 10 | -Clus2 | gagaku cluster — whole-step + tritone |
 | 11 | -In | gagaku — in colour |
+| 12 | mb5 | doom metal — minor with ♭5 tritone |
+| 13 | 7b5 | doom metal — ♭5, ♭7, ♯11 tritone stack |
 
 A sub sine always tracks the chord fundamental (f/2 or f/4, ENV button).
 PRESET transposes the fundamental by semitone (±12); OCT−/OCT+ cycle the
