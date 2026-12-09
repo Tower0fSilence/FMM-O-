@@ -23,7 +23,7 @@
  * host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 
-#define SET_MAGIC 0x464D4F48u            /* "FMOH" */
+#define SET_MAGIC 0x464D4F49u            /* "FMOI" */
 typedef struct {
     uint32_t magic;
     uint8_t solo_vol, chord_vol, fb_knob, fb_den;   /* panel values 0..127 (home knobs) */

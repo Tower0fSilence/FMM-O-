@@ -134,32 +134,8 @@ expect hold <10
 expect aireff <30
 listen
 wait 100
-said FMM-O))). CHORD Fm DOOM METAL. CABINET OCTOBER 32TH. REVERB SUBTLE. FEEDBACK FADE 30S. SOLO GROWL EH B3
-# OCT+ walks the whole structure list (32, all genres) and wraps; fundamental/solo stay put
-tap OCT+
-tap OCT+
-tap OCT+
-tap OCT+
-tap OCT+
-tap OCT+
-tap OCT+
-tap OCT+
-tap OCT+
-tap OCT+
-tap OCT+
-tap OCT+
-tap OCT+
-tap OCT+
-tap OCT+
-tap OCT+
-tap OCT+
-tap OCT+
-tap OCT+
-tap OCT+
-tap OCT+
-tap OCT+
-tap OCT+
-tap OCT+
+said FMM-O))). CHORD F-Clus1 GAGAKU. CABINET OCTOBER 32TH. REVERB SUBTLE. FEEDBACK FADE 30S. SOLO GROWL EH B3
+# OCT+ walks the whole gagaku structure list (8) and wraps; fundamental/solo stay put
 tap OCT+
 tap OCT+
 tap OCT+
@@ -167,7 +143,7 @@ tap OCT+
 tap OCT+
 tap OCT+
 wait 30
-expect struct 31
+expect struct 7
 expect chord 1
 expect solo 59
 tap OCT+

@@ -86,43 +86,19 @@ the "motorboating" defect. Post-sag routing drops that to ~1–2%.
 ### Chord structures (OCT−/OCT+, in order)
 
 The structure is the voicing's interval set, applied to whichever
-fundamental the left keys select — e.g. structure `m9` on fundamental F♯
-sounds as F#m9. OCT+ steps up the list, OCT− steps down, wrapping around.
+fundamental the left keys select — e.g. structure `-In5` on fundamental F♯
+sounds as F#-In5. OCT+ steps up the list, OCT− steps down, wrapping around.
 
 | Step | Structure | Kind |
 | --- | --- | --- |
-| 0 | 5 | doom metal — root/fifth/octave/twelfth |
-| 1 | m | doom metal — minor third colour |
-| 2 | 5b5 | doom metal — power chord with ♭5 tritone |
-| 3 | sus4 | doom metal |
-| 4 | m9 | doom jazz — ♭3, ♭7, 9 |
-| 5 | m13 | doom jazz — ♭3, ♭7, 13 |
-| 6 | maj9 | doom jazz |
-| 7 | maj7♯11 | doom jazz |
-| 8 | -Yo | gagaku — yō pentatonic colour |
-| 9 | -Clus1 | gagaku cluster — semitone crunch |
-| 10 | -Clus2 | gagaku cluster — whole-step + tritone |
-| 11 | -In | gagaku — in colour |
-| 12 | mb5 | doom metal — minor with ♭5 tritone |
-| 13 | 7b5 | doom metal — ♭5, ♭7, ♯11 tritone stack |
-| 14 | m7b5 | doom metal — half-diminished |
-| 15 | m#5 | doom metal — minor with ♯5 |
-| 16 | dim | death metal — diminished seventh stack |
-| 17 | aug | death metal — augmented stack |
-| 18 | quart | fusion — stacked fourths |
-| 19 | m11 | fusion — minor 11 |
-| 20 | 7#9 | psychedelic — the Hendrix chord |
-| 21 | maj#11 | progressive — lydian colour |
-| 22 | maj9#11 | spiritual jazz — lydian major (Coltrane harp colour) |
-| 23 | sus2 | spiritual jazz — open modal pedal |
-| 24 | wtone | free jazz — whole-tone stack |
-| 25 | clus | free jazz — tone cluster over the fifth |
-| 26 | 7#5 | progressive — dominant augmented |
-| 27 | 7b9 | psychedelic — dominant flat nine |
-| 28 | mpent | stoner — minor pentatonic stack |
-| 29 | dor | stoner — dorian add9 |
-| 30 | phr | sludge — phrygian minor (♭2) |
-| 31 | blues | sludge — minor blues stack (♭3, ♯4, 5) |
+| 0 | -Yo | gagaku — yō scale voicing (1, 2, 6, 8ve) |
+| 1 | -Clus1 | gagaku — aitake cluster (♭2 crunch) |
+| 2 | -Clus2 | gagaku — whole-step + tritone cluster |
+| 3 | -In | gagaku — in colour (1, 2, ♭3, ♭7) |
+| 4 | -Yo5 | gagaku — yō with fifth stack (1, 2, 5, 8ve) |
+| 5 | -Yo9 | gagaku — yō tetrad (1, 2, 3, 6) |
+| 6 | -In5 | gagaku — in-scale tetrad (1, ♭2, 5, ♭7) |
+| 7 | -Clus3 | gagaku — aitake cluster (1, ♭2, 2, 4) |
 
 A sub sine always tracks the chord fundamental (f/2 or f/4, ENV button).
 The **PRESET knob** selects the chord timbre (electric guitar / electric

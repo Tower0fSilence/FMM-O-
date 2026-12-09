@@ -180,6 +180,9 @@ BLACK ONE solo (or vice versa) for the album's own layering.
 
 Structures are four-note interval sets sounded above whichever fundamental
 the left keys select (root position, sub oscillator on the fundamental).
+Chord selection is restricted to gagaku structures (8 voicings below): the
+other genre rows in this section remain documented research but are not
+selectable on the instrument.
 The doom metal / doom jazz / gagaku rows follow sections 1–4 above; the
 tritone rows (5b5, mb5, 7b5) are the genre's signature ♭5 harmony. The
 rows below were added from genre research as characteristic interval
