@@ -175,7 +175,7 @@ through the companion services); swapping the embedded set is a
 | --- | --- |
 | Left keys 0–11 | pick the fundamental, chromatic from E1 (structure unchanged, sustains) |
 | Right keys 12–26 | pick a solo note from its fixed base B3 (sustains) |
-| FX button | cycle pages home → FX page → chord page (FX knobs edit the current solo instrument: LP/DRIVE/DETUNE/VIBRATO/AM/NOISE/FORMANT, stored per instrument; chord-page knobs: CH.VOL/STRUCTURE/CH.INST/FUNDAMENTAL/SUB LVL/SUB DIV/SWELL) |
+| FX button | cycle pages home → FX page → chord page (FX knobs edit the current solo instrument: LP/DRIVE/DETUNE/VIBRATO/AM/NOISE/FORMANT, stored per instrument; chord-page knobs: CH.VOL/STRUCTURE/CH.INST/FUNDAMENTAL/SUB LVL/SUB DIV/SATURATION) |
 | SEL button | cycle solo instrument (7 timbres) |
 | ENV button | sub-bass oscillator f/2 ↔ f/4 |
 | LFO button | solo octave up (0→1→2→0) |

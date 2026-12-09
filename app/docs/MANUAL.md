@@ -37,7 +37,7 @@ next key replaces it.
   the **chord page**
   every knob is a chord control (SELECT chord volume, ALGO structure,
   PRESET chord timbre, K1 fundamental, K2 sub level, K3 sub f/2–f/4,
-  K4 swell/attack). Chord timbre on the home page is the PRESET knob
+  K4 saturation). Chord timbre on the home page is the PRESET knob
   (9 profiles): electric guitar (pick
   transient, bright), electric bass guitar (dark, fundamental-heavy), pad
   (slow swell), plus SUNN GTR, FUZZ GTR, SHO PAD, ORG PAD, BLACK ONE and

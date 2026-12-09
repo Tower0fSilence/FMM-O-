@@ -246,7 +246,7 @@ of specific songs.
 | 8 | FUZZ DOOM | electric guitar | stacked fuzz lead |
 | 9 | ORGAN | organ/keyboard | drawbar sine-blend |
 | 10 | SITAR | sitar | jawari pluck, sympathetic shimmer |
-| 11 | SCREAM | scream vocal | false-fold scream, +12 range |
+| 11 | SCREAM | scream vocal (`sloth scream.wav` ref) | 2.6 kHz scream formant, 53 Hz roughness, +12 range |
 
 Factory bases are clean (waveform, register and attack only — no formant
 boost, AM, vibrato, noise or drive colouring); shape each instrument on
@@ -448,6 +448,36 @@ within ±6% of each harmonic on the mono mix, normalised to H1; see
 compresses everything into one saturated chain by design — KS
 excitation shaping is the part that now survives it differently per
 instrument.
+
+## 14. Attack realism round 2
+
+The §9 attacks still read as synthetic swells in listening terms:
+instant-on white-noise bursts, pluck envelopes smeared by the slow
+attack rise, and pitch scoops filtered twice (once by the scoop
+envelope, once by the pitch-glide smoother). Round 2 fixes the shapes:
+
+- **Two-stage burst**: the transient envelope is now rise × decay —
+  a shaped excitation ramp (`rise_tau`: 4 ms pick click, ~25 ms tongue,
+  30 ms bow catch, 150 ms eBow swell) into the exponential decay.
+  Duration and brightness are per instrument in `SOLO_ATK`.
+- **Direct pitch scoop**: scoop cents now modulate the oscillator
+  phase increment itself (and the KS period), bypassing the glide
+  lag, so pitch settles the way a reed/bow actually settles.
+- **Instant-on plucks**: plucked presets strike at ~0.9 envelope with
+  40–100 ms tau instead of rising through their swell tau; the
+  KS/oscillator decay then does the mellowing.
+- **Chord picks** are short clicks again (15–25 ms decay) with the
+  brightness sweep riding them; pads keep slow blooms.
+
+**Scream reference.** User-supplied `sloth scream.wav` (2.36 s, analysed
+for this rebuild): dominant energy sweeps ~1.6→2.7 kHz then falls to
+~2.2 kHz, slow swell attack (~0.5 s to full level), sustained plateau,
+~53 Hz amplitude roughness, HF ratio 0.38 (bright/noisy). The SCREAM
+preset is rebuilt from those numbers: 2600 Hz main formant, 53 Hz AM
+rate, 0.30 s swell attack from 0.25, +40¢ downward pitch lock-in scoop,
+and voiced factory panels (NOISE/AM/FORMANT up — for this voice the
+noise and roughness *are* the identity, unlike the clean bases of the
+instrumental presets; all dialable to zero on the FX page).
 
 ## Sources
 

@@ -23,11 +23,11 @@
  * host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 
-#define SET_MAGIC 0x464D4F49u            /* "FMOI" */
+#define SET_MAGIC 0x464D4F4Au            /* "FMOJ" */
 typedef struct {
     uint32_t magic;
     uint8_t solo_vol, chord_vol, fb_knob, fb_den;   /* panel values 0..127 (home knobs) */
-    uint8_t rev_knob, swell, sub_vol;   /* chord reverb (ARP) / chord-page swell + sub level */
+    uint8_t rev_knob, sat, sub_vol;   /* chord reverb (ARP) / chord-page saturation + sub level */
     uint8_t ipar[DRONE_NSOLO_INST][7];   /* per-solo-instrument timbre panels (FX page) */
     uint8_t cab, cab_solo, fund;           /* fund: left-key fundamental 0..11 */
     uint8_t solo_key;                    /* right-key index from the fixed solo base, 0..28 */
@@ -43,6 +43,7 @@ static settings_t set;
 static uint8_t set_dirty;
 static uint32_t anim_l_t, anim_r_t;   /* last chord (L) / solo (R) change, for strum animation */
 static uint8_t page_mode, fx_hi;    /* 0 home, 1 FX page, 2 chord page; + highlighted row */
+static uint8_t chord_muted, solo_muted;   /* same-key fade-out toggles (LEDs follow) */
 static volatile uint8_t panicked;
 
 static const char *const ENC_NAME[NE] = {"SELECT", "ALGO", "PRESET", "K1", "K2", "K3", "K4"};
@@ -67,11 +68,11 @@ static void apply_panel(void)
     p.rev_wet = (float)set.rev_knob / 127.0f * 0.4f;
     p.solo_rev = 38.0f / 127.0f * 0.4f;   /* fixed subtle */
     p.fb_time = fb_time_of(set.fb_knob);
-    p.swell = (float)set.swell / 127.0f;   /* chord attack bloom (chord-page K4) */
+    p.swell = 0.55f;                     /* fixed slow bow-like attack (feedback bloom) */
     p.solo_vol = (float)set.solo_vol / 127.0f;   /* K1 knob */
     p.chord_vol = (float)set.chord_vol / 127.0f;
     p.fb_density = (float)set.fb_den / 127.0f;
-    p.dist = 88.0f / 127.0f;             /* fixed distortion drive */
+    p.dist = (float)set.sat / 127.0f;    /* amp saturation (chord-page K4) */
     drone_params(&p);
     drone_set_fundamental(set.fund);
     drone_set_solo_key(set.solo_key);
@@ -90,8 +91,9 @@ static void settings_defaults(void)
 {
     set.magic = SET_MAGIC;
     set.solo_vol = 96; set.chord_vol = 127; set.fb_knob = 0; set.fb_den = 127;
-    set.rev_knob = 38; set.swell = 70; set.sub_vol = 64;
+    set.rev_knob = 38; set.sat = 88; set.sub_vol = 64;
     { int j; for (j = 0; j < DRONE_NSOLO_INST; j++) { set.ipar[j][0] = 120; set.ipar[j][1] = 52; set.ipar[j][2] = set.ipar[j][3] = set.ipar[j][4] = set.ipar[j][5] = set.ipar[j][6] = 0; } }
+    { uint8_t *p11 = set.ipar[DRONE_NSOLO_INST - 1]; p11[0] = 100; p11[1] = 70; p11[2] = 20; p11[3] = 30; p11[4] = 90; p11[5] = 105; p11[6] = 127; }   /* SCREAM: voiced factory panels */
     set.cab = 0; set.cab_solo = 0; set.fund = 0;
     set.solo_key = 0;
     set.chord_inst = 0; set.solo_inst = 0;
@@ -102,7 +104,7 @@ static void settings_defaults(void)
 static void settings_load(void)
 {
     if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC
-        || set.solo_vol > 127u || set.chord_vol > 127u || set.fb_knob > 127u || set.fb_den > 127u || set.swell > 127u || set.sub_vol > 127u || set.rev_knob > 127u
+        || set.solo_vol > 127u || set.chord_vol > 127u || set.fb_knob > 127u || set.fb_den > 127u || set.sat > 127u || set.sub_vol > 127u || set.rev_knob > 127u
         || set.cab >= DRONE_NCAB || set.cab_solo >= DRONE_NCAB || set.fund >= DRONE_NFUND
         || set.solo_key > 28u || set.chord_inst >= DRONE_NCHORD_INST || set.solo_inst >= DRONE_NSOLO_INST
         || set.sub_down < 1u || set.sub_down > 2u || set.solo_oct > 2u || set.growl_vowel >= DRONE_NVOWEL || set.rev > 3u
@@ -121,6 +123,8 @@ void app_init(void)
 
 /* ------------------------------------------------------------------- MIDI --- */
 static volatile uint32_t midi_last, midi_last_port, midi_count;
+static void pick_fundamental(int32_t idx);   /* fwd: used by MIDI below */
+
 static void engage_pending(void)   /* ALGO-staged structure engages on a left-key press */
 {
     if (set.struct_pend != set.struct_idx) {
@@ -143,14 +147,19 @@ static void midi_in(void)
         if ((st & 0xF0u) == 0x90u && d2) {
             /* mirror the split: below C3 (48) picks a chord, above plays solo */
             if (d1 < 48u) {
-                set.fund = (uint8_t)clampi((int32_t)d1 - 36, 0, DRONE_NFUND - 1);
-                set_dirty = 1;
-                engage_pending();
-                drone_set_fundamental(set.fund);
-                anim_l_t = plat_ms();
+                pick_fundamental(clampi((int32_t)d1 - 36, 0, DRONE_NFUND - 1));
             } else {
                 drone_set_solo_abs((float)d1);
-                set.solo_key = (uint8_t)drone_solo_key();
+                { int32_t idx = drone_solo_key();
+                  if (idx == set.solo_key && !solo_muted) {
+                      solo_muted = 1;
+                      drone_set_solo_mute(1);
+                      app_say("SOLO", "OFF");
+                  } else {
+                      set.solo_key = (uint8_t)idx;
+                      solo_muted = 0;
+                      drone_set_solo_mute(0);
+                  } }
                 anim_r_t = plat_ms();
                 set_dirty = 1;
             }
@@ -274,8 +283,18 @@ static void speak(void)
 static void pick_fundamental(int32_t idx)   /* left keys: fundamental only, structure unchanged */
 {
     char n[24];
+    int32_t f = ((idx % DRONE_NFUND) + DRONE_NFUND) % DRONE_NFUND;
     anim_l_t = plat_ms();
-    set.fund = (uint8_t)(((idx % DRONE_NFUND) + DRONE_NFUND) % DRONE_NFUND);
+    if (f == set.fund && !chord_muted) {   /* same key again: fade the chord out */
+        chord_muted = 1;
+        drone_set_chord_mute(1);
+        set_dirty = 1;
+        app_say("CHORD", "OFF");
+        return;
+    }
+    set.fund = (uint8_t)f;
+    chord_muted = 0;
+    drone_set_chord_mute(0);
     set_dirty = 1;
     engage_pending();
     drone_set_fundamental(set.fund);
@@ -285,8 +304,18 @@ static void pick_fundamental(int32_t idx)   /* left keys: fundamental only, stru
 static void pick_solo(int32_t key_idx)
 {
     char n[12];
+    int32_t k = clampi(key_idx, 0, 28);
     anim_r_t = plat_ms();
-    set.solo_key = (uint8_t)clampi(key_idx, 0, 28);
+    if (k == set.solo_key && !solo_muted) {   /* same key again: fade the solo out */
+        solo_muted = 1;
+        drone_set_solo_mute(1);
+        set_dirty = 1;
+        app_say("SOLO", "OFF");
+        return;
+    }
+    set.solo_key = (uint8_t)k;
+    solo_muted = 0;
+    drone_set_solo_mute(0);
     drone_set_solo_key(set.solo_key);
     if (set.solo_inst == DRONE_GROWL_INST) {   /* each new sung note moves the vowel */
         drone_cycle_growl_vowel();
@@ -308,6 +337,7 @@ static void cycle_solo_inst(int32_t d)
     set.solo_inst = (uint8_t)(((set.solo_inst + d) % DRONE_NSOLO_INST + DRONE_NSOLO_INST) % DRONE_NSOLO_INST);
     set_dirty = 1;
     drone_set_solo_inst(set.solo_inst);
+    drone_set_solo_params(set.ipar[set.solo_inst]);   /* recall this instrument's own panels */
     app_say("SOLO INST", drone_solo_inst_name[set.solo_inst]);
 }
 static void toggle_sub_div(void)
@@ -401,12 +431,12 @@ static void chord_knob(int32_t k, int32_t e)   /* chord page: every encoder is a
         app_say("SUB LVL", t);
     } else if (k == EN_K3) {   /* sub divider f/2 <-> f/4 */
         toggle_sub_div();
-    } else {   /* EN_K4: swell (chord attack bloom) */
-        set.swell = (uint8_t)clampi((int32_t)set.swell + 2 * d, 0, 127);
+    } else {   /* EN_K4: amp saturation (distortion drive) */
+        set.sat = (uint8_t)clampi((int32_t)set.sat + 2 * d, 0, 127);
         set_dirty = 1;
         apply_panel();
-        int_text(set.swell, t);
-        app_say("SWELL", t);
+        int_text(set.sat, t);
+        app_say("SATURATION", t);
     }
 }
 
@@ -484,7 +514,13 @@ static void input(void)
             set.struct_idx = 0;
             set_dirty = 1;
             drone_set_structure(0);
-            pick_fundamental(0);
+            set.fund = 0;
+            chord_muted = 0;
+            solo_muted = 0;
+            drone_set_chord_mute(0);
+            drone_set_solo_mute(0);
+            drone_set_fundamental(0);
+            anim_l_t = plat_ms();
             app_say("RESET", "");
         }
     }
@@ -549,8 +585,8 @@ static void input(void)
     ui.btn = btn;
     plat_glow(1);
     {   /* active-key illumination: left fundamental + right solo key stay lit */
-        uint32_t act = (1u << set.fund)
-                     | (set.solo_key <= 14 ? (1u << (DRONE_LEFT_KEYS + set.solo_key)) : 0u);
+        uint32_t act = (chord_muted ? 0u : (1u << set.fund))
+                     | (!solo_muted && set.solo_key <= 14 ? (1u << (DRONE_LEFT_KEYS + set.solo_key)) : 0u);
         plat_leds(btn | (set_dirty ? 1u << B_SAVE : 0u), act);
     }
 }
@@ -917,7 +953,7 @@ static void draw(void)
     }
 
     if (page_mode == 2) {   /* chord parameter list, same two-band layout as FX */
-        static const char *const CH_ROW[7] = {"CHORD VOL", "STRUCTURE", "CH.INST", "FUNDAMENTAL", "SUB LVL", "SUB DIV", "SWELL"};
+        static const char *const CH_ROW[7] = {"CHORD VOL", "STRUCTURE", "CH.INST", "FUNDAMENTAL", "SUB LVL", "SUB DIV", "SATURATION"};
         int32_t r, b;
         for (b = 0; b < 2; b++) {
             cv_begin(240, 96, C_BLACK);
@@ -933,7 +969,7 @@ static void draw(void)
                 else if (r == 3) text_cat(v, drone_fund_name[set.fund]);
                 else if (r == 4) int_text(set.sub_vol, v);
                 else if (r == 5) text_cat(v, set.sub_down == 1 ? "F/2" : "F/4");
-                else int_text(set.swell, v);
+                else int_text(set.sat, v);
                 text_cat(t2, v);
                 cv_text(24, 8 + (r - b * 4) * 22, &FONT_B, t2, (r == fx_hi) ? C_HI : C_WHITE);
             }
@@ -1066,8 +1102,12 @@ int app_expect(const char *what, int *got)
         *got = set.ipar[set.solo_inst][0];
     else if (!strcmp(what, "drv"))
         *got = set.ipar[set.solo_inst][1];
-    else if (!strcmp(what, "swell"))
-        *got = set.swell;
+    else if (!strcmp(what, "sat"))
+        *got = set.sat;
+    else if (!strcmp(what, "chordmute"))
+        *got = chord_muted;
+    else if (!strcmp(what, "solomute"))
+        *got = solo_muted;
     else if (!strcmp(what, "struct"))
         *got = set.struct_idx;
     else if (!strcmp(what, "dirty"))

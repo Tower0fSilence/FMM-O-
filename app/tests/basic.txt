@@ -213,3 +213,30 @@ tap SEL
 wait 30
 expect soloinst 11
 expect solo 83
+# same key again fades that section out; any key in the section fades it back in
+key 4 down
+wait 50
+expect chord 4
+expect chordmute 1
+key 4 up
+wait 30
+key 4 down
+wait 50
+expect chordmute 0
+key 4 up
+wait 30
+key 5 down
+wait 50
+expect chord 5
+expect chordmute 0
+key 5 up
+wait 30
+key 12 down
+wait 50
+expect solomute 1
+key 12 up
+wait 30
+key 13 down
+wait 50
+expect solomute 0
+key 13 up
