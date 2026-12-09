@@ -2,50 +2,66 @@
 #   app/build/host/fmm-o_host app/tests/basic.txt app/build/host
 wait 600
 shot boot.png
-expect root 40
-expect voicing 0
-# key 0 (F3) -> root E1 (28); a drone does not release on key-up
-key 0 down
+expect chord 0
+expect cab 0
+expect solo 41
+# left keys pick chords only; a chord sustains after key-up (no release)
+key 1 down
 wait 50
-expect root 28
-key 0 up
+expect chord 1
+key 1 up
 wait 50
-expect root 28
-# OCT+ transposes the root up an octave
+expect chord 1
+key 9 down
+wait 50
+expect chord 9
+key 9 up
+# right keys pick solo notes; a solo sustains after key-up too
+key 12 down
+wait 50
+expect solo 41
+key 12 up
+key 20 down
+wait 50
+expect solo 49
+key 20 up
+wait 50
+expect solo 49
+# SELECT cycles the cabinet IR (MODEL-T -> V30)
+turn SELECT 1
+wait 30
+expect cab 1
+# OCT+ is the global octave: solo follows, chord root follows
 tap OCT+
 wait 30
-expect root 40
-expect dirty 1
+expect goct 1
+expect solo 61
 # K1 is GAIN: two detents = +4
 turn K1 2
 wait 30
 expect gain 92
-# SELECT cycles the voicing POWER -> MAJOR
-turn SELECT 1
-wait 30
-expect voicing 1
 # the drone is sounding on its own (always-on stack)
 wav drone.wav
 wait 200
 wavstop
 expect peak_db_min -40
 expect level >100
-# SAVE, then a reboot keeps the panel
 tap SAVE
 wait 30
 expect dirty 0
 reboot
 wait 600
-expect root 40
+expect chord 9
+expect cab 1
+expect goct 1
 expect gain 92
-expect voicing 1
-# MIDI note-on glides the root (clamped to the low range); note-off does not release it
-midi 90 24 64
+# MIDI: below C3 picks a chord (36..47 -> chords 0..11), above plays the solo
+midi 90 30 64
 wait 30
-expect root 36
-midi 80 24 00
+expect solo 48
+midi 90 25 64
 wait 30
-expect root 36
+expect chord 1
 listen
 wait 100
-said FMM-O))). ROOT C2. VOICING MAJOR
+said FMM-O)))). CHORD Em DOOM METAL. CABINET V30 4X12. SOLO C3
