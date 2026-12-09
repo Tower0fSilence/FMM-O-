@@ -450,54 +450,54 @@ void app_input_only(void) { input(); }
 /* Cloaked guitarist silhouettes for the bottom corners (band 3, local coords,
  * origin at the figure's top-left, 46x64). Dark robe, slightly lighter
  * guitar, thin rim light. flip mirrors for the right corner. */
-static void fig_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, int32_t ox, int32_t flip)
-{
-    cv_rect(flip ? ox + (46 - x - w) : ox + x, y, w, h, c);
-}
+#define FIG_W 56
 static void fig_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c, int32_t ox, int32_t flip)
 {
-    cv_line(flip ? ox + 46 - x0 : ox + x0, y0, flip ? ox + 46 - x1 : ox + x1, y1, c);
+    cv_line(flip ? ox + FIG_W - x0 : ox + x0, y0, flip ? ox + FIG_W - x1 : ox + x1, y1, c);
 }
 static void draw_figure(int32_t ox, int32_t flip, uint16_t ink_in)
 {
-    /* 1-bit line drawing: one ink colour, no fills.
-     * Hooded figure with rope belt, guitar body/neck, arm. Local 46x64. */
+    /* 1-bit line drawing of a cloaked guitarist: pointed hood with bowed
+     * face opening, bell robe, sleeves to a big octagonal guitar body
+     * with sound hole and long neck. Strokes only, one ink colour. */
     const uint16_t ink = ink_in;
-    /* hood outline + bowed face shadow */
-    fig_line(23, 2, 15, 9, ink, ox, flip);
-    fig_line(15, 9, 16, 20, ink, ox, flip);
-    fig_line(16, 20, 21, 24, ink, ox, flip);
-    fig_line(23, 2, 31, 9, ink, ox, flip);
-    fig_line(31, 9, 30, 20, ink, ox, flip);
-    fig_line(30, 20, 25, 24, ink, ox, flip);
-    fig_line(19, 13, 27, 13, ink, ox, flip);
-    /* shoulders into the robe, hem */
-    fig_line(14, 24, 8, 38, ink, ox, flip);
-    fig_line(8, 38, 5, 62, ink, ox, flip);
-    fig_line(32, 24, 38, 38, ink, ox, flip);
-    fig_line(38, 38, 41, 62, ink, ox, flip);
-    fig_line(5, 62, 41, 62, ink, ox, flip);
-    /* rope belt + hanging knot, robe folds */
-    fig_line(13, 34, 33, 34, ink, ox, flip);
-    fig_line(23, 34, 23, 44, ink, ox, flip);
-    fig_line(21, 44, 25, 44, ink, ox, flip);
-    fig_line(18, 36, 16, 58, ink, ox, flip);
-    fig_line(28, 36, 30, 58, ink, ox, flip);
-    /* guitar: body outline, sound hole, bridge, neck */
-    fig_line(26, 36, 38, 40, ink, ox, flip);
-    fig_line(38, 40, 40, 48, ink, ox, flip);
-    fig_line(40, 48, 36, 56, ink, ox, flip);
-    fig_line(36, 56, 26, 56, ink, ox, flip);
-    fig_line(26, 56, 23, 47, ink, ox, flip);
-    fig_line(23, 47, 26, 36, ink, ox, flip);
-    fig_line(28, 44, 34, 44, ink, ox, flip);
-    fig_line(34, 44, 31, 50, ink, ox, flip);
-    fig_line(31, 50, 28, 44, ink, ox, flip);
-    fig_line(26, 52, 36, 52, ink, ox, flip);
-    fig_line(37, 38, 45, 28, ink, ox, flip);
-    fig_line(39, 41, 46, 32, ink, ox, flip);
-    /* arm from sleeve to strings */
-    fig_line(30, 28, 34, 44, ink, ox, flip);
+    /* hood */
+    fig_line(28, 6, 15, 19, ink, ox, flip);
+    fig_line(15, 19, 18, 30, ink, ox, flip);
+    fig_line(28, 6, 41, 19, ink, ox, flip);
+    fig_line(41, 19, 38, 30, ink, ox, flip);
+    /* face opening, head bowed */
+    fig_line(20, 18, 22, 29, ink, ox, flip);
+    fig_line(22, 29, 34, 29, ink, ox, flip);
+    fig_line(34, 29, 36, 18, ink, ox, flip);
+    /* shoulders, robe bell, hem */
+    fig_line(18, 29, 9, 34, ink, ox, flip);
+    fig_line(38, 29, 47, 34, ink, ox, flip);
+    fig_line(9, 34, 3, 70, ink, ox, flip);
+    fig_line(47, 34, 53, 70, ink, ox, flip);
+    fig_line(3, 70, 53, 70, ink, ox, flip);
+    /* sleeves: right hand to the neck joint, left arm to the strings */
+    fig_line(44, 36, 38, 50, ink, ox, flip);
+    fig_line(14, 36, 30, 54, ink, ox, flip);
+    /* guitar body (octagon) + sound hole */
+    fig_line(36, 42, 46, 47, ink, ox, flip);
+    fig_line(46, 47, 50, 56, ink, ox, flip);
+    fig_line(50, 56, 46, 65, ink, ox, flip);
+    fig_line(46, 65, 36, 70, ink, ox, flip);
+    fig_line(36, 70, 26, 65, ink, ox, flip);
+    fig_line(26, 65, 22, 56, ink, ox, flip);
+    fig_line(22, 56, 26, 47, ink, ox, flip);
+    fig_line(26, 47, 36, 42, ink, ox, flip);
+    fig_line(36, 50, 39, 52, ink, ox, flip);
+    fig_line(39, 52, 39, 56, ink, ox, flip);
+    fig_line(39, 56, 36, 58, ink, ox, flip);
+    fig_line(36, 58, 33, 56, ink, ox, flip);
+    fig_line(33, 56, 33, 52, ink, ox, flip);
+    fig_line(33, 52, 36, 50, ink, ox, flip);
+    /* neck + headstock */
+    fig_line(44, 46, 53, 34, ink, ox, flip);
+    fig_line(47, 49, 55, 38, ink, ox, flip);
+    fig_line(53, 34, 55, 38, ink, ox, flip);
 }
 
 static void draw_opening(void)
@@ -526,7 +526,7 @@ static void draw_opening(void)
     cv_blit(0, 48);
     cv_begin(240, 72, C_BLACK);
     draw_figure(2, 0, ink);
-    draw_figure(192, 1, ink);
+    draw_figure(182, 1, ink);
     cv_blit(0, 168);
 }
 
@@ -556,15 +556,23 @@ static void draw(void)
     /* band 2: one vertical divider in the middle; chord name left, solo note right */
     cv_begin(240, 120, C_BLACK);
     cv_rect(119, 16, 2, 88, C_LINE);
-    cv_text(14, 52, &FONT_B, drone_chord_name[set.chord], C_WHITE);
-    solo_text(n);
-    cv_text(226 - text_w(&FONT_B, n), 52, &FONT_B, n, C_HI);
+    {
+        const felucca_font_t *cf = &FONT_L;
+        const char *cn = drone_chord_name[set.chord];
+        if (text_w(&FONT_L, cn) > 104)
+            cf = &FONT_M;   /* long names (BbMaj7#11) step down a size */
+        if (text_w(cf, cn) > 104)
+            cf = &FONT_B;
+        cv_text(60 - text_w(cf, cn) / 2, 48, cf, cn, C_WHITE);
+        solo_text(n);
+        cv_text(180 - text_w(&FONT_L, n) / 2, 48, &FONT_L, n, C_HI);
+    }
     cv_blit(0, 48);
 
     /* band 3: cloaked guitarists in both bottom corners, quiet info between */
     cv_begin(240, 72, C_BLACK);
     draw_figure(2, 0, C_WHITE);
-    draw_figure(192, 1, C_WHITE);
+    draw_figure(182, 1, C_WHITE);
     cv_blit(0, 168);
 }
 
