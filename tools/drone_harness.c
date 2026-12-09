@@ -51,5 +51,25 @@ int main(void)
                    drone_vowel_name[drone_growl_vowel()]);
     }
     printf("peak_all=%.3f finite=%d\n", peak_all, !bad);
+    /* preset sweep: every solo preset must stay finite and bounded */
+    {
+        int s, b;
+        double pk_all = 0.0;
+        for (s = 0; s < DRONE_NSOLO_INST; s++) {
+            drone_set_solo_inst(s);
+            drone_set_solo_key(5);
+            for (b = 0; b < 4 * 44100 / 256; b++) {
+                uint32_t i;
+                drone_render(buf, 256);
+                for (i = 0; i < 512u; i++) {
+                    double a = fabs((double)buf[i]);
+                    if (!(a >= 0.0) || a > 4.0) bad = 1;
+                    if (a > pk_all) pk_all = a;
+                }
+            }
+            printf("preset %2d %-10s ok\n", s, drone_solo_inst_name[s]);
+        }
+        printf("sweep peak=%.3f finite=%d\n", pk_all, !bad);
+    }
     return bad ? 1 : 0;
 }

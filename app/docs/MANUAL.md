@@ -19,10 +19,14 @@ next key replaces it.
 
 ## Instruments and sub-bass
 
-- **FX** cycles the chord timbre: electric guitar (pick transient, bright),
-  electric bass guitar (dark, fundamental-heavy), pad (slow swell).
-- **SEL** cycles the solo timbre: electric guitar, bass guitar, cello,
-  baritone saxophone, growl vocal, bassoon, lead keyboard. The growl is
+- **FX** cycles the chord timbre (7 profiles): electric guitar (pick
+  transient, bright), electric bass guitar (dark, fundamental-heavy), pad
+  (slow swell), plus SUNN GTR, FUZZ GTR, SHO PAD and ORG PAD.
+- **SEL** cycles the solo preset (18): electric guitar, bass guitar, cello,
+  baritone saxophone, growl vocal, bassoon, lead keyboard, and the research
+  presets SUNN BOW, PEDAL STK, TREM PICK, SLEEP LD, FUZZ DOOM, SLUDGE BS,
+  AMP CELLO, DARKJAZZ, HICHIRIKI, RYUTEKI, ORGAN — see
+  `docs/SOUND_PROFILES.md` for the evidence behind each. The growl is
   noise plus a buzzing source through a vowel shaper (three formants):
   **GLO** cycles the vowel (AH, EH, EE, OH, OO — it morphs over ~1 s), and
   pressing a new solo key while GROWL is active moves to the next vowel.

@@ -37,13 +37,21 @@ The 27 keys are divided in two, with a bright rule on screen:
 Both sections are timbre-parameterised voices (waveform, lowpass, drive,
 attack, vibrato, noise, formants) sharing one amp:
 
-- **Chord timbres** (FX button cycles): `E.GUITAR` (bright saws, pick
-  transient on chord change), `E.BASS` (fundamental-heavy, dark, stronger
-  sub), `PAD` (triangle, slow swell attack, wide detune).
-- **Solo timbres** (SEL button cycles): `E.GUITAR`, `E.BASS`, `CELLO`
-  (slow bowed attack, wide delayed vibrato, bow noise), `BAR.SAX` (square,
-  breathy, mild growl AM), `GROWL` (see below), `BASSOON` (nasal square, low
-  formant), `KB LEAD` (bright saw/square pair, wide detune).
+- **Chord timbres** (FX button cycles, 7 profiles in the guitar/bass/pad
+  families): `E.GUITAR` (bright saws, pick transient), `E.BASS`
+  (fundamental-heavy, dark, stronger sub), `PAD` (triangle swell), plus
+  research profiles `SUNN GTR` (feedback-swelling stack), `FUZZ GTR`,
+  `SHO PAD` (gagaku shō aitake bloom) and `ORG PAD` (endless organ chords).
+- **Solo timbres** (SEL button cycles, **18 presets**): the originals
+  `E.GUITAR`, `E.BASS`, `CELLO`, `BAR.SAX`, `GROWL` (see below), `BASSOON`,
+  `KB LEAD`, plus research presets `SUNN BOW` (bowed/Ebow guitar),
+  `PEDAL STK` (saturated pedal into a stack, rolled-off top), `TREM PICK`
+  (11 Hz picking chop), `SLEEP LD` (compressed endless sustain, mid-forward),
+  `FUZZ DOOM` (stacked vintage fuzz), `SLUDGE BS` (split clean/dirty bass),
+  `AMP CELLO` (cell through a guitar stack), `DARKJAZZ` (breathy Bohren sax),
+  `HICHIRIKI` (penetrating gagaku reed, enbai wobble), `RYUTEKI` (bamboo
+  flute) and `ORGAN` (church-organ lead). Research basis for every preset:
+  [`app/docs/SOUND_PROFILES.md`](app/docs/SOUND_PROFILES.md).
 
 `GROWL` is built, as it should be, from **noise + a vowel shaper**: a
 saw/square vocal-fold buzz plus a noise exciter gated by the ~27 Hz

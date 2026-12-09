@@ -3,13 +3,13 @@
  *
  * Split keyboard, two sections, separate instrument palettes:
  *  - CHORD (left keys): 12 fixed voicings (doom metal / doom jazz / gagaku)
- *    in one of 3 timbres (electric guitar, electric bass guitar, pad),
- *    plus a permanent sine sub-bass oscillator tracking the chord
- *    fundamental at f/2 or f/4 (switchable). Sustains until changed;
- *    changes morph slowly per voice.
- *  - SOLO (right keys): a sustaining lead in one of 7 timbres (electric
- *    guitar, bass guitar, cello, baritone saxophone, growl vocal,
- *    bassoon, lead keyboard). Its pitch is indexed from a floor that is
+ *    in one of 7 profile timbres from 3 families (electric guitar,
+ *    electric bass guitar, pad), plus a permanent sine sub-bass oscillator
+ *    tracking the chord fundamental at f/2 or f/4 (switchable). Sustains
+ *    until changed; changes morph slowly per voice.
+ *  - SOLO (right keys): a sustaining lead in one of 18 preset timbres
+ *    (see docs/SOUND_PROFILES.md for the research behind each). Its pitch
+ *    is indexed from a floor that is
  *    always at least one octave above the top chord voice:
  *        solo = chord_root + top_interval + 12 + key_index + 12*solo_oct
  *    (solo_oct 0..2), so the octave space between sections cannot collapse
@@ -25,8 +25,8 @@
 #define DRONE_LEFT_KEYS 12u        /* keys 0..11 chords, 12..26 solo */
 #define DRONE_NCAB 6
 #define DRONE_CAB_TAPS 512u
-#define DRONE_NCHORD_INST 3
-#define DRONE_NSOLO_INST 7
+#define DRONE_NCHORD_INST 7
+#define DRONE_NSOLO_INST 18
 #define DRONE_NVOWEL 5
 #define DRONE_GROWL_INST 4         /* index of GROWL in drone_solo_inst_name */
 

@@ -22,9 +22,13 @@ const char *const drone_cab_name[DRONE_NCAB] = {
     "MODEL-T 4x12", "V30 4x12", "GREENBACK 4x12",
     "BASS 8x10", "WOOD 2x12", "FLAT",
 };
-const char *const drone_chord_inst_name[DRONE_NCHORD_INST] = {"E.GUITAR", "E.BASS", "PAD"};
+const char *const drone_chord_inst_name[DRONE_NCHORD_INST] = {
+    "E.GUITAR", "E.BASS", "PAD", "SUNN GTR", "FUZZ GTR", "SHO PAD", "ORG PAD",
+};
 const char *const drone_solo_inst_name[DRONE_NSOLO_INST] = {
     "E.GUITAR", "E.BASS", "CELLO", "BAR.SAX", "GROWL", "BASSOON", "KB LEAD",
+    "SUNN BOW", "PEDAL STK", "TREM PICK", "SLEEP LD", "FUZZ DOOM", "SLUDGE BS",
+    "AMP CELLO", "DARKJAZZ", "HICHIRIKI", "RYUTEKI", "ORGAN",
 };
 const char *const drone_vowel_name[DRONE_NVOWEL] = {"AH", "EH", "EE", "OH", "OO"};
 
@@ -54,6 +58,10 @@ static const prof_t CHORD_PROF[DRONE_NCHORD_INST] = {
     {2400, 1.00f, 1.00f, WV_SAW,      0.03f, 0.85f, 1.00f, 0, 5, 0.25f, 0, 0, 1000, 0, 1, 1000, 0, 1},
     {750,  0.85f, 0.45f, WV_SINE_SAW, 0.08f, 0.70f, 1.20f, 0, 5, 0.15f, 0, 0, 1000, 0, 1, 1000, 0, 1},
     {950,  0.75f, 1.60f, WV_TRI,      1.40f, 0.12f, 0.85f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},
+    {1800, 1.30f, 1.10f, WV_SAW,      0.40f, 0.35f, 1.00f, 0, 5, 0.20f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* SUNN GTR: feedback-swelling stack */
+    {1300, 1.50f, 0.80f, WV_SQUARE,   0.05f, 0.80f, 1.10f, 0, 5, 0.30f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* FUZZ GTR */
+    {1100, 0.70f, 2.00f, WV_TRI,      2.20f, 0.05f, 0.90f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* SHO PAD: aitake breath, te-utsuri slow */
+    {1200, 0.80f, 1.30f, WV_TRI,      1.00f, 0.20f, 0.95f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* ORG PAD: endless organ/mellotron chords */
 };
 static const prof_t SOLO_PROF[DRONE_NSOLO_INST] = {
     {3200, 1.15f, 1.00f, WV_SAW,       0.015f, 0.85f, 1.00f, 18, 5.5f, 0.02f, 0.00f, 0,  1000, 0, 1,   1000, 0, 1},
@@ -63,6 +71,18 @@ static const prof_t SOLO_PROF[DRONE_NSOLO_INST] = {
     {1900, 1.35f, 0.40f, WV_SAW_SQUARE,0.10f,  0.40f, 0.70f, 6,  6.0f, 0.08f, 0.50f, 27, 700,  7, 1.2f, 1150, 5, 1.5f},
     {1250, 0.95f, 0.50f, WV_SQUARE,    0.22f,  0.25f, 0.80f, 16, 4.8f, 0.03f, 0.06f, 18, 550,  5, 1.4f, 1200, 2, 1},
     {4200, 1.05f, 1.90f, WV_SAW_SQUARE,0.01f,  0.90f, 0.80f, 20, 6.0f, 0.00f, 0.00f, 0,  1000, 0, 1,   1000, 0, 1},
+    /* --- research profiles (docs/SOUND_PROFILES.md); indices 0..6 stay stable --- */
+    {2200, 1.25f, 0.80f, WV_SAW,       0.80f,  0.08f, 0.90f, 30, 4.5f, 0.04f, 0.00f, 0,  1000, 0, 1,   1000, 0, 1},   /* SUNN BOW: bowed/ebow guitar, slow swell */
+    {1850, 1.45f, 0.60f, WV_SAW,       0.04f,  0.80f, 1.00f, 8,  5.0f, 0.03f, 0.08f, 19, 900,  3, 1,   2400, 2, 1},   /* PEDAL STK: saturated pedal into stack, rolled-off top */
+    {3400, 1.20f, 0.80f, WV_SAW,       0.02f,  0.85f, 1.00f, 10, 5.5f, 0.03f, 0.55f, 11, 1000, 0, 1,   1000, 0, 1},   /* TREM PICK: tremolo-picked chop (AM) */
+    {2600, 1.40f, 0.70f, WV_SAW,       0.03f,  0.85f, 1.00f, 8,  4.8f, 0.02f, 0.00f, 0,  650,  6, 1.1f, 2500, 2, 1},   /* SLEEP LD: compressed endless sustain, mid-forward */
+    {1500, 1.60f, 0.50f, WV_SQUARE,    0.04f,  0.80f, 1.10f, 6,  5.0f, 0.06f, 0.10f, 19, 700,  4, 1,   1800, -2, 1},  /* FUZZ DOOM: stacked vintage fuzz, dark, gritty */
+    {1100, 1.30f, 0.40f, WV_SINE_SAW,  0.04f,  0.75f, 1.25f, 5,  4.5f, 0.07f, 0.00f, 0,  700,  3, 1,   1000, 0, 1},   /* SLUDGE BS: split clean/dirty distorted bass */
+    {2400, 1.35f, 0.60f, WV_SAW,       0.12f,  0.30f, 0.90f, 24, 5.0f, 0.08f, 0.06f, 23, 450,  4, 1,   1600, 2, 1},   /* AMP CELLO: cello through a guitar stack (Helen Money) */
+    {950,  0.70f, 0.35f, WV_SQUARE,    0.50f,  0.12f, 0.70f, 8,  4.0f, 0.09f, 0.08f, 15, 600,  3, 1.2f, 1100, 2, 1},   /* DARKJAZZ: breathy Bohren-style sax, slow swell */
+    {3200, 0.95f, 0.15f, WV_SQUARE,    0.06f,  0.60f, 0.60f, 35, 4.2f, 0.07f, 0.12f, 24, 1500, 6, 2,   2600, 5, 2},   /* HICHIRIKI: penetrating reed, enbai wobble */
+    {2800, 0.65f, 0.70f, WV_TRI,       0.15f,  0.20f, 0.60f, 24, 5.5f, 0.12f, 0.00f, 0,  1800, 3, 1.5f, 3000, 2, 1},   /* RYUTEKI: bamboo flute, breath chiff */
+    {1350, 0.80f, 1.20f, WV_TRI,       0.30f,  0.15f, 0.85f, 4,  4.0f, 0.00f, 0.00f, 0,  500,  3, 1,   1200, 2, 1},   /* ORGAN: church organ lead (Bohren) */
 };
 
 typedef struct {
