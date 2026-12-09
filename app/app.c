@@ -4,8 +4,12 @@
 /* FMM-O))): the app. The keyboard is split in two:
  *  - LEFT keys (0..11): fixed chords — doom metal, doom jazz, gagaku/cluster.
  *    A chord sustains until the next one is pressed.
- *  - RIGHT keys (12..26): solo notes (base F2, up chromatically). Also
- *    sustain until changed; there are no releases in this instrument.
+ *  - RIGHT keys (12..26): solo notes indexed from a floor at least one
+ *    octave above the top chord voice. Also sustain until changed; there
+ *    are no releases in this instrument.
+ * Instruments: FX button = chord timbre (guitar/bass/pad), SEL button =
+ * solo timbre (7 voices), ENV button = sub-bass f/2 <-> f/4, LFO button =
+ * solo octave up, EDIT = cabinet (as SELECT).
  * Knobs: K1 GAIN, K2 DETUNE, K3 TREM, K4 AIR, SELECT = cabinet IR,
  * ALGO = solo level, PRESET = chord transpose semitone, OCT± = global
  * octave, HOME = reset transposes + first chord, SAVE = store the panel.
@@ -13,13 +17,15 @@
  * host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 
-#define SET_MAGIC 0x464D4F32u            /* "FMO2" */
-#define SOLO_BASE 41                     /* F2: right key 12 */
+#define SET_MAGIC 0x464D4F33u            /* "FMO3" */
 typedef struct {
     uint32_t magic;
     uint8_t gain, detune, trem, air, solo_vol;   /* panel values 0..127 */
     uint8_t cab, chord;
-    uint8_t solo_note;                   /* solo base note (before global octave) */
+    uint8_t solo_key;                    /* right-key index from the solo floor, 0..28 */
+    uint8_t chord_inst, solo_inst;       /* timbre indices (engine tables) */
+    uint8_t sub_down;                    /* sub-bass oscillator: 1 = f/2, 2 = f/4 */
+    uint8_t solo_oct;                    /* extra octaves above the floor, 0..2 */
     int8_t transpose;                    /* chord root transpose, semitones -12..12 */
     int8_t goct;                         /* global octave -1..1 */
 } settings_t;
@@ -45,7 +51,11 @@ static void apply_panel(void)
     p.solo_vol = (float)set.solo_vol / 127.0f;
     drone_params(&p);
     drone_set_chord(set.chord);
-    drone_set_solo((float)set.solo_note);
+    drone_set_solo_key(set.solo_key);
+    drone_set_solo_oct(set.solo_oct);
+    drone_set_chord_inst(set.chord_inst);
+    drone_set_solo_inst(set.solo_inst);
+    drone_set_sub_div(set.sub_down);
     drone_set_transpose(set.transpose);
     drone_set_octave(set.goct);
     drone_set_cab(set.cab);
@@ -56,7 +66,9 @@ static void settings_defaults(void)
     set.magic = SET_MAGIC;
     set.gain = 88; set.detune = 45; set.trem = 38; set.air = 45; set.solo_vol = 96;
     set.cab = 0; set.chord = 0;
-    set.solo_note = SOLO_BASE;
+    set.solo_key = 0;
+    set.chord_inst = 0; set.solo_inst = 0;
+    set.sub_down = 1; set.solo_oct = 0;
     set.transpose = 0; set.goct = 0;
 }
 static void settings_load(void)
@@ -64,7 +76,8 @@ static void settings_load(void)
     if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC
         || set.gain > 127u || set.detune > 127u || set.trem > 127u || set.air > 127u || set.solo_vol > 127u
         || set.cab >= DRONE_NCAB || set.chord >= DRONE_NCHORD
-        || set.solo_note < 24u || set.solo_note > 84u
+        || set.solo_key > 28u || set.chord_inst >= DRONE_NCHORD_INST || set.solo_inst >= DRONE_NSOLO_INST
+        || set.sub_down < 1u || set.sub_down > 2u || set.solo_oct > 2u
         || set.transpose < -12 || set.transpose > 12 || set.goct < -1 || set.goct > 1)
         settings_defaults();
 }
@@ -97,8 +110,8 @@ static void midi_in(void)
                 set_dirty = 1;
                 drone_set_chord(set.chord);
             } else {
-                set.solo_note = (uint8_t)clampi((int32_t)d1 - 12 * set.goct, 24, 84);
-                drone_set_solo((float)set.solo_note);
+                drone_set_solo_abs((float)d1);
+                set.solo_key = (uint8_t)drone_solo_key();
                 set_dirty = 1;
             }
         }
@@ -193,6 +206,8 @@ static void speak(void)
         text_cat(t, ". CABINET ");
         text_cat(t, drone_cab_name[set.cab]);
         text_cat(t, ". SOLO ");
+        text_cat(t, drone_solo_inst_name[set.solo_inst]);
+        text_cat(t, " ");
         text_cat(t, n);
         ann_say(t, 0, ANN_NOW);
     }
@@ -209,14 +224,47 @@ static void pick_chord(int32_t idx)
     text_cat(n, drone_chord_name[set.chord]);
     app_say(n, drone_chord_cat[set.chord]);
 }
-static void pick_solo(int32_t midi)
+static void pick_solo(int32_t key_idx)
 {
     char n[12];
-    set.solo_note = (uint8_t)clampi(midi, 24, 84);
-    drone_set_solo((float)set.solo_note);
+    set.solo_key = (uint8_t)clampi(key_idx, 0, 28);
+    drone_set_solo_key(set.solo_key);
     set_dirty = 1;
     solo_text(n);
     app_say("SOLO", n);
+}
+static void cycle_chord_inst(void)
+{
+    set.chord_inst = (uint8_t)((set.chord_inst + 1) % DRONE_NCHORD_INST);
+    set_dirty = 1;
+    drone_set_chord_inst(set.chord_inst);
+    app_say("CHORD INST", drone_chord_inst_name[set.chord_inst]);
+}
+static void cycle_solo_inst(void)
+{
+    set.solo_inst = (uint8_t)((set.solo_inst + 1) % DRONE_NSOLO_INST);
+    set_dirty = 1;
+    drone_set_solo_inst(set.solo_inst);
+    app_say("SOLO INST", drone_solo_inst_name[set.solo_inst]);
+}
+static void toggle_sub_div(void)
+{
+    char n[12];
+    set.sub_down = (set.sub_down == 1) ? 2 : 1;
+    set_dirty = 1;
+    drone_set_sub_div(set.sub_down);
+    n[0] = 0;
+    text_cat(n, set.sub_down == 1 ? "F/2" : "F/4");
+    app_say("SUB BASS", n);
+}
+static void cycle_solo_oct(void)
+{
+    char n[12];
+    set.solo_oct = (uint8_t)((set.solo_oct + 1) % 3);
+    set_dirty = 1;
+    drone_set_solo_oct(set.solo_oct);
+    int_text((int32_t)set.solo_oct, n);
+    app_say("SOLO OCT", n);
 }
 static void cycle_cab(int32_t d)
 {
@@ -265,14 +313,14 @@ static void input(void)
             if (k < DRONE_LEFT_KEYS) {          /* left: chords only */
                 pick_chord((int32_t)k);
                 note = (int32_t)(drone_chord_root() + 0.5f);
-            } else {                            /* right: solo notes */
-                note = SOLO_BASE + (int32_t)k - (int32_t)DRONE_LEFT_KEYS;
-                pick_solo(note);
+            } else {                            /* right: solo notes, indexed from the floor */
+                pick_solo((int32_t)k - (int32_t)DRONE_LEFT_KEYS);
+                note = (int32_t)(drone_solo_midi() + 0.5f);
             }
             plat_midi_send(0x09u | 0x90u << 8 | (uint32_t)clampi(note, 0, 127) << 16 | 100u << 24, TO_USB);
         } else if (!(keys & bit) && (ui.keys & bit)) {
             note = (k < DRONE_LEFT_KEYS) ? (int32_t)(drone_chord_root() + 0.5f)
-                                         : SOLO_BASE + (int32_t)k - (int32_t)DRONE_LEFT_KEYS;
+                                         : (int32_t)(drone_solo_midi() + 0.5f);
             plat_midi_send(0x08u | 0x80u << 8 | (uint32_t)clampi(note, 0, 127) << 16, TO_USB);
             /* both sections sustain: a release changes nothing */
         }
@@ -281,7 +329,17 @@ static void input(void)
         uint32_t bit = 1u << k;
         if (!(btn & bit) || (ui.btn & bit))
             continue;
-        if (k == B_OCTDN)
+        if (k == B_FX)
+            cycle_chord_inst();
+        else if (k == B_SEL)
+            cycle_solo_inst();
+        else if (k == B_ENV)
+            toggle_sub_div();
+        else if (k == B_LFO)
+            cycle_solo_oct();
+        else if (k == B_EDIT)
+            cycle_cab(1);
+        else if (k == B_OCTDN)
             set_global_oct(-1);
         else if (k == B_OCTUP)
             set_global_oct(1);
@@ -349,7 +407,7 @@ static void draw(void)
     int32_t pct = (int32_t)(plat_master() * 100u / 4096u);
     static const uint8_t WK[16] = PLAT_WHITE_KEYS, BK[11] = PLAT_BLACK_KEYS;
     const uint8_t *vals[4] = {&set.gain, &set.detune, &set.trem, &set.air};
-    int32_t solo_key = (int32_t)(drone_solo_midi() + 0.5f) - 12 * set.goct - SOLO_BASE + (int32_t)DRONE_LEFT_KEYS;
+    int32_t solo_key = (int32_t)DRONE_LEFT_KEYS + drone_solo_key();
 
     cv_begin(240, 48, C_BLACK);
     if (now < ui.msg_until) {
@@ -366,7 +424,7 @@ static void draw(void)
 
     cv_begin(240, 120, C_BLACK);
     for (i = 0; i < 4u; i++) {
-        int32_t y = 4 + (int32_t)i * 20, w = (int32_t)*vals[i] * 120 / 127;
+        int32_t y = 2 + (int32_t)i * 17, w = (int32_t)*vals[i] * 120 / 127;
         cv_text(10, y, &FONT_XS, PAR_NAME[i], C_GRAY);
         cv_rect(70, y + 1, 122, 9, C_LINE);
         if (w > 0)
@@ -375,18 +433,22 @@ static void draw(void)
         text_cat(t, "%");
         cv_text(198, y, &FONT_XS, t, C_WHITE);
     }
+    cv_text(10, 74, &FONT_XS, "CAB IR", C_GRAY);
+    cv_text(70, 74, &FONT_XS, drone_cab_name[set.cab], C_WHITE);
+    cv_text(10, 90, &FONT_XS, "CHORD", C_GRAY);
+    cv_text(70, 90, &FONT_XS, drone_chord_inst_name[set.chord_inst], C_WHITE);
+    cv_text(150, 90, &FONT_XS, "SUB", C_GRAY);
+    cv_text(178, 90, &FONT_XS, set.sub_down == 1 ? "F/2" : "F/4", C_HI);
     {
-        int32_t y = 88, w = (int32_t)(drone_level() * 160.0f);
-        if (w > 160) w = 160;
-        cv_text(10, y, &FONT_XS, "CAB IR", C_GRAY);
-        cv_text(70, y, &FONT_XS, drone_cab_name[set.cab], C_WHITE);
-        cv_text(10, y + 16, &FONT_XS, "SOLO", C_GRAY);
-        solo_text(n);
-        cv_text(70, y + 16, &FONT_XS, n, C_WHITE);
-        cv_text(110, y + 16, &FONT_XS, "LEVEL", C_GRAY);
-        cv_rect(150, y + 17, 82, 8, C_LINE);
-        if (w > 0)
-            cv_rect(150, y + 17, w / 2, 8, C_HI);
+        char o[8];
+        o[0] = 0;
+        text_cat(o, "+");
+        int_text(set.solo_oct, t);
+        text_cat(o, t);
+        cv_text(10, 106, &FONT_XS, "SOLO", C_GRAY);
+        cv_text(70, 106, &FONT_XS, drone_solo_inst_name[set.solo_inst], C_WHITE);
+        cv_text(150, 106, &FONT_XS, "OCT", C_GRAY);
+        cv_text(178, 106, &FONT_XS, o, C_HI);
     }
     cv_blit(0, 48);
 
@@ -413,8 +475,16 @@ static void draw(void)
     text_cat(t, "%");
     cv_text(190, 44, &FONT_XS, "VOL", C_GRAY);
     cv_text(216 - text_w(&FONT_XS, t), 44, &FONT_XS, t, C_HI);
+    {
+        int32_t w = (int32_t)(drone_level() * 82.0f);
+        if (w > 82) w = 82;
+        cv_text(4, 58, &FONT_XS, "LEVEL", C_GRAY);
+        cv_rect(48, 59, 82, 8, C_LINE);
+        if (w > 0)
+            cv_rect(48, 59, w, 8, C_HI);
+    }
     if (set_dirty)
-        cv_text(196, 56, &FONT_XS, "SAVE?", C_HI);
+        cv_text(150, 58, &FONT_XS, "SAVE?", C_HI);
     (void)now;
     (void)ENC_NAME;
     cv_blit(0, 168);
@@ -480,6 +550,16 @@ int app_expect(const char *what, int *got)
         *got = set.air;
     else if (!strcmp(what, "solovol"))
         *got = set.solo_vol;
+    else if (!strcmp(what, "chordinst"))
+        *got = set.chord_inst;
+    else if (!strcmp(what, "soloinst"))
+        *got = set.solo_inst;
+    else if (!strcmp(what, "subdiv"))
+        *got = set.sub_down;
+    else if (!strcmp(what, "soloct"))
+        *got = set.solo_oct;
+    else if (!strcmp(what, "solokey"))
+        *got = set.solo_key;
     else if (!strcmp(what, "transpose"))
         *got = set.transpose;
     else if (!strcmp(what, "goct"))

@@ -4,7 +4,12 @@ wait 600
 shot boot.png
 expect chord 0
 expect cab 0
-expect solo 41
+# solo floor: E5 root 28 + top interval 19 + 12 = 59 (B3), at least an octave above the chord top
+expect solo 59
+expect chordinst 0
+expect soloinst 0
+expect subdiv 1
+expect soloct 0
 # left keys pick chords only; a chord sustains after key-up (no release)
 key 1 down
 wait 50
@@ -16,26 +21,38 @@ key 9 down
 wait 50
 expect chord 9
 key 9 up
-# right keys pick solo notes; a solo sustains after key-up too
-key 12 down
-wait 50
-expect solo 41
-key 12 up
+# right keys are solo key indices from the floor; also sustain after key-up.
+# E-Clus1: root 28 + top 12 + 12 = 52; key 20 -> index 8 -> 60
 key 20 down
 wait 50
-expect solo 49
+expect solokey 8
+expect solo 60
 key 20 up
 wait 50
-expect solo 49
+expect solo 60
+# instruments: FX = chord timbre, SEL = solo timbre, ENV = sub f/2 <-> f/4, LFO = solo octave
+tap FX
+wait 30
+expect chordinst 1
+tap SEL
+wait 30
+expect soloinst 1
+tap ENV
+wait 30
+expect subdiv 2
+tap LFO
+wait 30
+expect soloct 1
+expect solo 72
 # SELECT cycles the cabinet IR (MODEL-T -> V30)
 turn SELECT 1
 wait 30
 expect cab 1
-# OCT+ is the global octave: solo follows, chord root follows
+# OCT+ is the global octave: chord root, floor and solo all follow
 tap OCT+
 wait 30
 expect goct 1
-expect solo 61
+expect solo 84
 # K1 is GAIN: two detents = +4
 turn K1 2
 wait 30
@@ -53,15 +70,19 @@ reboot
 wait 600
 expect chord 9
 expect cab 1
+expect chordinst 1
+expect soloinst 1
+expect subdiv 2
+expect soloct 1
 expect goct 1
 expect gain 92
-# MIDI: below C3 picks a chord (36..47 -> chords 0..11), above plays the solo
+# MIDI: below C3 picks a chord (36..47 -> chords 0..11), above moves the solo by absolute pitch
 midi 90 30 64
 wait 30
-expect solo 48
+expect solo 76
 midi 90 25 64
 wait 30
 expect chord 1
 listen
 wait 100
-said FMM-O)))). CHORD Em DOOM METAL. CABINET V30 4X12. SOLO C3
+said FMM-O)))). CHORD Em DOOM METAL. CABINET V30 4X12. SOLO E.BASS E5

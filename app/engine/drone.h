@@ -1,16 +1,21 @@
 /* SPDX-License-Identifier: MPL-2.0
- * FMM-O))): the drone engine, v1.
+ * FMM-O))): the drone engine, v2.
  *
- * Two sections, matching the split keyboard:
- *  - CHORD (left keys): one of 12 fixed chord voicings (doom metal, doom
- *    jazz, gagaku/cluster), rendered by a sub sine + 4 detuned saws. A chord
- *    sustains until another is pressed; changes morph slowly per voice.
- *  - SOLO (right keys): a bowed lead (detuned saw pair + sub octave,
- *    delayed vibrato, fast glide). Also sustains until changed.
+ * Split keyboard, two sections, separate instrument palettes:
+ *  - CHORD (left keys): 12 fixed voicings (doom metal / doom jazz / gagaku)
+ *    in one of 3 timbres (electric guitar, electric bass guitar, pad),
+ *    plus a permanent sine sub-bass oscillator tracking the chord
+ *    fundamental at f/2 or f/4 (switchable). Sustains until changed;
+ *    changes morph slowly per voice.
+ *  - SOLO (right keys): a sustaining lead in one of 7 timbres (electric
+ *    guitar, bass guitar, cello, baritone saxophone, growl vocal,
+ *    bassoon, lead keyboard). Its pitch is indexed from a floor that is
+ *    always at least one octave above the top chord voice:
+ *        solo = chord_root + top_interval + 12 + key_index + 12*solo_oct
+ *    (solo_oct 0..2), so the octave space between sections cannot collapse
+ *    when the chord or its transpose changes.
  * Both feed one shared amp: drive -> soft clip -> sag -> clip -> cabinet IR
- * (mono FIR convolution, switchable, crossfaded) -> 20 Hz highpass ->
- * stereo tremolo -> room air (modulated feedback delays) -> safety clip.
- * Nothing releases: there is no note-off in this instrument.
+ * (mono FIR, switchable) -> 20 Hz highpass -> stereo tremolo -> room air.
  */
 #pragma once
 #include <stdint.h>
@@ -20,10 +25,14 @@
 #define DRONE_LEFT_KEYS 12u        /* keys 0..11 chords, 12..26 solo */
 #define DRONE_NCAB 6
 #define DRONE_CAB_TAPS 512u
+#define DRONE_NCHORD_INST 3
+#define DRONE_NSOLO_INST 7
 
 extern const char *const drone_chord_name[DRONE_NCHORD];
 extern const char *const drone_chord_cat[DRONE_NCHORD];
 extern const char *const drone_cab_name[DRONE_NCAB];
+extern const char *const drone_chord_inst_name[DRONE_NCHORD_INST];
+extern const char *const drone_solo_inst_name[DRONE_NSOLO_INST];
 
 typedef struct {
     float gain;        /* 0..1 amp drive */
@@ -40,12 +49,23 @@ void drone_params(const drone_params_t *p);
 void drone_set_chord(int idx);            /* 0..DRONE_NCHORD-1, wraps */
 void drone_set_transpose(int semi);       /* chord roots, -12..+12 */
 void drone_set_octave(int oct);           /* both sections, -1..+1 */
-void drone_set_solo(float midi);          /* target solo note (base, before octave) */
+void drone_set_solo_key(int idx);         /* right-key index 0..28 from the floor */
+void drone_set_solo_oct(int oct);         /* 0..2, extra octaves above the floor */
+void drone_set_solo_abs(float midi);      /* MIDI: converted to a key index */
 void drone_set_cab(int idx);              /* 0..DRONE_NCAB-1, crossfaded */
+void drone_set_chord_inst(int idx);       /* 0..DRONE_NCHORD_INST-1 */
+void drone_set_solo_inst(int idx);        /* 0..DRONE_NSOLO_INST-1 */
+void drone_set_sub_div(int down_oct);     /* 1 = f/2, 2 = f/4 */
 int drone_chord(void);
 int drone_cab(void);
-float drone_solo_midi(void);              /* current solo target incl. octave */
+int drone_chord_inst(void);
+int drone_solo_inst(void);
+int drone_sub_div(void);
+int drone_solo_oct(void);
+int drone_solo_key(void);
+float drone_solo_floor(void);             /* lowest allowed solo pitch (no solo_oct) */
+float drone_solo_midi(void);              /* current solo target */
 float drone_chord_root(void);             /* current chord root incl. transpose/octave */
-float drone_level(void);                  /* output peak envelope */
+float drone_level(void);
 /* render n stereo frames into interleaved float lr[2n], nominal range about -1..1 */
 void drone_render(float *lr, uint32_t n);

@@ -6,10 +6,11 @@ tremolo, room feedback and switchable cabinet IRs. Turn it on and it is
 already droning; the keyboard only moves it. **Nothing releases** — chords and
 solo notes sustain until the next one is pressed.
 
-**Status: v1.** The split keyboard, chord palette, solo voice and cabinet IRs
-are implemented and browser/host-verified; hardware CPU and audio gates remain
-(unmeasured locally — see below). This project is entirely separate from
-NIMB-101 and FMtron — no shared code, settings or presets.
+**Status: v2.** The split keyboard, chord palette with instrument timbres,
+solo voices, sub-bass divider and cabinet IRs are implemented and
+browser/host-verified; hardware CPU and audio gates remain (unmeasured
+locally — see below). This project is entirely separate from NIMB-101 and
+FMtron — no shared code, settings or presets.
 
 Built on [fm1-base](https://github.com/charlesvestal/fm1-base) (MPL-2.0) and
 felucca-bsp, the hardware layer of
@@ -24,9 +25,33 @@ The 27 keys are divided in two, with a bright rule on screen:
 - **Left (keys 0–11) — chords only.** Each key is one fixed voicing from the
   palette below, rooted around E1. Pressing a key morphs the whole stack to
   that chord (~0.5 s voice glide) and it sustains there.
-- **Right (keys 12–26) — solo only.** A bowed lead voice (detuned saw pair +
-  sub octave, delayed vibrato) starting at F2, chromatic up. Also sustains
-  until the next solo key. Its level is the ALGO knob.
+- **Right (keys 12–26) — solo only.** A sustaining lead voice, indexed from
+  a floor that is always at least one octave above the top chord voice
+  (`root + top interval + 12 + key index + 12 × solo octave`), so the gap
+  between the sections holds when chords or transposes change. The LFO
+  button pushes the solo up by extra octaves (0–2). Also sustains until the
+  next solo key. Its level is the ALGO knob.
+
+### Instruments
+
+Both sections are timbre-parameterised voices (waveform, lowpass, drive,
+attack, vibrato, noise, formants) sharing one amp:
+
+- **Chord timbres** (FX button cycles): `E.GUITAR` (bright saws, pick
+  transient on chord change), `E.BASS` (fundamental-heavy, dark, stronger
+  sub), `PAD` (triangle, slow swell attack, wide detune).
+- **Solo timbres** (SEL button cycles): `E.GUITAR`, `E.BASS`, `CELLO`
+  (slow bowed attack, wide delayed vibrato, bow noise), `BAR.SAX` (square,
+  breathy, mild growl AM), `GROWL` (square through two vocal formants with
+  ~27 Hz AM roughness and high amp drive), `BASSOON` (nasal square, low
+  formant), `KB LEAD` (bright saw/square pair, wide detune).
+
+### Sub-bass oscillator
+
+The chord always carries a sine sub-bass oscillator locked to the chord
+fundamental. ENV toggles it between **f/2** (one octave below the root) and
+**f/4** (two octaves below). It is independent of the chord timbre, so a pad
+chord still sits on a physical sub, and an E.BASS chord strengthens it.
 
 ### Chord palette (left keys, in order)
 
@@ -78,7 +103,12 @@ through the companion services).
 | Control | Action |
 | --- | --- |
 | Left keys 0–11 | pick a chord (sustains) |
-| Right keys 12–26 | pick a solo note (sustains) |
+| Right keys 12–26 | pick a solo note from the floor (sustains) |
+| FX button | cycle chord instrument (guitar / bass / pad) |
+| SEL button | cycle solo instrument (7 timbres) |
+| ENV button | sub-bass oscillator f/2 ↔ f/4 |
+| LFO button | solo octave up (0→1→2→0) |
+| EDIT button | cabinet IR (same as SELECT knob) |
 | K1 / K2 / K3 / K4 | GAIN (amp drive) · DETUNE · TREM (rate) · AIR (room feedback) |
 | SELECT knob | cabinet IR |
 | ALGO knob | solo level |
@@ -89,7 +119,9 @@ through the companion services).
 | MASTER | volume |
 
 MIDI mirrors the split: notes below C3 (48) select chords 0–11 (C2 = chord 0),
-notes at/above C3 play the solo voice. Note-off is ignored by design.
+notes at/above C3 set the solo by absolute pitch — converted to a key index
+from the current floor, so the octave-space rule always holds. Note-off is
+ignored by design.
 
 ## Layout
 
@@ -129,8 +161,11 @@ emcc -O2 -I ../fm1-base/include -I app/engine app/engine/drone.c tools/drone_har
   real FM-1 before calling a release glitch-free.
 - `fm1.toml` still needs `install` and `screenshot` for a release build; the
   `repo` URL assumes `Tower0fSilence/FMM-O`, which must be created.
-- Tremolo depth and chord swell are fixed in v0/v1 (rate and attack are
-  chosen, not knobbed); user WAV IR loading is not implemented.
+- Tremolo depth and chord swell are fixed (rate and attack are chosen, not
+  knobbed); user WAV IR loading is not implemented.
+- Instrument profiles are first-pass parameterisations (the growl/vocal and
+  reeds are suggestive, not physical models); retuning a profile is a table
+  edit in `app/engine/drone.c`.
 
 ## Licence
 

@@ -12,29 +12,43 @@ next key replaces it.
   E5, Em, Eb5, Asus4 (doom metal); Em9, Dm13, Fmaj9, BbMaj7#11 (doom jazz);
   D-Yo, E-Clus1, A-Clus2, D-In (gagaku and clusters). The screen shows the
   chord name and its kind. A change morphs slowly, like hands moving on strings.
-- **Right keys are solo only** — a bowed lead voice from F2 up, chromatic,
-  with a vibrato that blooms after each note. It also sustains until changed.
+- **Right keys are solo only** — a sustaining lead in the chosen timbre. Its
+  pitch is counted from a floor that stays at least one octave above the top
+  chord voice, so there is always space between the sections; the LFO button
+  raises the solo by extra octaves (+1, +2).
+
+## Instruments and sub-bass
+
+- **FX** cycles the chord timbre: electric guitar (pick transient, bright),
+  electric bass guitar (dark, fundamental-heavy), pad (slow swell).
+- **SEL** cycles the solo timbre: electric guitar, bass guitar, cello,
+  baritone saxophone, growl vocal (formant-filtered square with rough AM),
+  bassoon, lead keyboard.
+- **ENV** switches the sub-bass oscillator that always follows the chord
+  fundamental: **F/2** (one octave below) or **F/4** (two below).
 
 ## Controls
 
 - **K1 GAIN · K2 DETUNE · K3 TREM · K4 AIR** — amp drive, spread of the
   detuned pairs, tremolo rate, room feedback.
-- **SELECT** cycles the cabinet IR: MODEL-T 4x12, V30 4x12, GREENBACK 4x12,
-  BASS 8x10, WOOD 2x12, FLAT. Switching crossfades; level at the low end is
-  matched across cabs.
+- **SELECT** (or EDIT) cycles the cabinet IR: MODEL-T 4x12, V30 4x12,
+  GREENBACK 4x12, BASS 8x10, WOOD 2x12, FLAT. Switching crossfades; level at
+  the low end is matched across cabs.
 - **ALGO** is the solo level. **PRESET** transposes the chord roots by
   semitone. **OCT− / OCT+** shift both sections by an octave.
 - **HOME** resets the transposes and returns to the E5 chord.
 - **SAVE** stores the panel; the button stays lit while there are unsaved
   changes. **MASTER** is the volume.
 
-MIDI follows the same split: notes below C3 pick chords, notes above play the
-solo. Note-off does nothing — the drone never releases.
+MIDI follows the same split: notes below C3 pick chords, notes above set the
+solo (by absolute pitch, held above the floor). Note-off does nothing — the
+drone never releases.
 
 ## Sound
 
-Sub sine at root−12 under four detuned saws for the chord; sub octave plus a
-detuned saw pair for the solo. Together into one amp: drive, soft clip, supply
-sag, second clip, the cabinet IR (a real 512-tap convolution of a modelled
-cabinet response), a 20 Hz highpass, slow stereo tremolo and two modulated
-feedback delays for room air.
+Sub sine at the chord fundamental (f/2 or f/4) under four detuned saws for the
+chord; sub octave plus a detuned pair for the solo, through the chosen
+timbre's filter, vibrato and (for voices like the growl) formants. Together
+into one amp: drive, soft clip, supply sag, second clip, the cabinet IR (a
+real 512-tap convolution of a modelled cabinet response), a 20 Hz highpass,
+slow stereo tremolo and two modulated feedback delays for room air.

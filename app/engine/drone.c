@@ -1,19 +1,17 @@
 /* SPDX-License-Identifier: MPL-2.0
- * FMM-O))): drone engine v1. See drone.h for the graph.
- * Cheap throughout: polyBLEP saws, one-pole lowpasses, tanh soft clips from
- * fastmath, and one 512-tap mono cabinet FIR (22.6M MAC/s at 44.1 kHz;
- * doubled only during the ~23 ms crossfade when the cab changes).
- * The cabinet IRs are synthetic: at init, an impulse is run through each
- * cab's resonant transfer network (lowpass + two peaks), early reflections
- * are added, the tail is tapered, and the result is normalised to unity DC
- * gain so low drone level stays consistent across cabs. */
+ * FMM-O))): drone engine v2. See drone.h for the graph and the solo floor rule.
+ * Timbres are parameterised profiles (waveform, lowpass, drive, detune scale,
+ * attack, vibrato, noise, AM growl, two formant peaks for the solo voice) so
+ * the seven solo instruments and three chord instruments share one voice code.
+ * Cabinet: synthetic 512-tap FIRs generated at init (impulse through each
+ * cab's resonant network + early reflections, unity DC gain). */
 #include "drone.h"
 #include "fastmath.h"
 
 const char *const drone_chord_name[DRONE_NCHORD] = {
-    "E5", "Em", "Eb5", "Asus4",                  /* doom metal */
-    "Em9", "Dm13", "Fmaj9", "BbMaj7#11",         /* doom jazz */
-    "D-Yo", "E-Clus1", "A-Clus2", "D-In",         /* gagaku / clusters */
+    "E5", "Em", "Eb5", "Asus4",
+    "Em9", "Dm13", "Fmaj9", "BbMaj7#11",
+    "D-Yo", "E-Clus1", "A-Clus2", "D-In",
 };
 const char *const drone_chord_cat[DRONE_NCHORD] = {
     "DOOM METAL", "DOOM METAL", "DOOM METAL", "DOOM METAL",
@@ -24,25 +22,47 @@ const char *const drone_cab_name[DRONE_NCAB] = {
     "MODEL-T 4x12", "V30 4x12", "GREENBACK 4x12",
     "BASS 8x10", "WOOD 2x12", "FLAT",
 };
+const char *const drone_chord_inst_name[DRONE_NCHORD_INST] = {"E.GUITAR", "E.BASS", "PAD"};
+const char *const drone_solo_inst_name[DRONE_NSOLO_INST] = {
+    "E.GUITAR", "E.BASS", "CELLO", "BAR.SAX", "GROWL", "BASSOON", "KB LEAD",
+};
 
-/* chord table: fixed roots (MIDI) and the 4 saw intervals above the root */
 static const int8_t CHORD_ROOT[DRONE_NCHORD] = {28, 28, 27, 29, 28, 26, 29, 34, 26, 28, 29, 26};
 static const int8_t CHORD_OFF[DRONE_NCHORD][4] = {
-    {0, 7, 12, 19},    /* E5: root fifth oct twelfth */
-    {0, 3, 7, 12},     /* Em */
-    {0, 7, 12, 19},    /* Eb5 */
-    {0, 5, 7, 12},     /* Asus4 */
-    {0, 3, 10, 14},    /* Em9: b3 b7 9 */
-    {0, 3, 10, 21},    /* Dm13: b3 b7 13 */
-    {0, 4, 7, 14},     /* Fmaj9 */
-    {0, 4, 11, 18},    /* BbMaj7#11 */
-    {0, 2, 9, 12},     /* D-Yo (gagaku yo pentatonic colour) */
-    {0, 1, 7, 12},     /* E-Clus1: semitone cluster */
-    {0, 2, 6, 12},     /* A-Clus2: whole-step + tritone cluster */
-    {0, 2, 3, 10},     /* D-In (gagaku in colour) */
+    {0, 7, 12, 19}, {0, 3, 7, 12}, {0, 7, 12, 19}, {0, 5, 7, 12},
+    {0, 3, 10, 14}, {0, 3, 10, 21}, {0, 4, 7, 14}, {0, 4, 11, 18},
+    {0, 2, 9, 12}, {0, 1, 7, 12}, {0, 2, 6, 12}, {0, 2, 3, 10},
 };
-static const float CHORD_GAIN[5] = {0.75f, 0.55f, 0.55f, 0.42f, 0.34f};   /* sub + 4 saws */
-static const float SOLO_GAIN[3] = {0.32f, 0.50f, 0.50f};                  /* sub + 2 saws */
+static const float CHORD_GAIN[5] = {0.75f, 0.55f, 0.55f, 0.42f, 0.34f};
+static const float SOLO_GAIN[3] = {0.32f, 0.50f, 0.50f};
+
+/* waveform codes */
+enum { WV_SAW = 0, WV_SQUARE = 1, WV_TRI = 2, WV_SINE_SAW = 3, WV_SAW_SQUARE = 4 };
+
+typedef struct {
+    float lp_hz, drive, det_scale;
+    int wave;
+    float atk_tau, atk_start, sub_scale;
+    float vib_cents, vib_hz, noise;
+    float am_depth, am_hz;
+    float f1_hz, f1_db, f1_q, f2_hz, f2_db, f2_q;
+} prof_t;
+
+static const prof_t CHORD_PROF[DRONE_NCHORD_INST] = {
+    /* lp, drive, det, wave, atk_tau, atk_start, sub, vib_c, vib_hz, noise(pick), am_d, am_hz, formants... */
+    {2400, 1.00f, 1.00f, WV_SAW,      0.03f, 0.85f, 1.00f, 0, 5, 0.25f, 0, 0, 1000, 0, 1, 1000, 0, 1},
+    {750,  0.85f, 0.45f, WV_SINE_SAW, 0.08f, 0.70f, 1.20f, 0, 5, 0.15f, 0, 0, 1000, 0, 1, 1000, 0, 1},
+    {950,  0.75f, 1.60f, WV_TRI,      1.40f, 0.12f, 0.85f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},
+};
+static const prof_t SOLO_PROF[DRONE_NSOLO_INST] = {
+    {3200, 1.15f, 1.00f, WV_SAW,       0.015f, 0.85f, 1.00f, 18, 5.5f, 0.02f, 0.00f, 0,  1000, 0, 1,   1000, 0, 1},
+    {900,  0.90f, 0.50f, WV_SINE_SAW,  0.06f,  0.70f, 1.20f, 8,  4.5f, 0.01f, 0.00f, 0,  1000, 0, 1,   1000, 0, 1},
+    {1700, 0.85f, 0.70f, WV_SAW,       0.35f,  0.15f, 0.90f, 28, 5.0f, 0.05f, 0.00f, 0,  1000, 0, 1,   1000, 0, 1},
+    {1600, 1.00f, 0.60f, WV_SQUARE,    0.18f,  0.30f, 0.80f, 12, 5.0f, 0.04f, 0.18f, 21, 900,  3, 1.2f, 1800, 2, 1},
+    {1900, 1.35f, 0.40f, WV_SQUARE,    0.10f,  0.40f, 0.70f, 6,  6.0f, 0.08f, 0.50f, 27, 700,  7, 1.2f, 1150, 5, 1.5f},
+    {1250, 0.95f, 0.50f, WV_SQUARE,    0.22f,  0.25f, 0.80f, 16, 4.8f, 0.03f, 0.06f, 18, 550,  5, 1.4f, 1200, 2, 1},
+    {4200, 1.05f, 1.90f, WV_SAW_SQUARE,0.01f,  0.90f, 0.80f, 20, 6.0f, 0.00f, 0.00f, 0,  1000, 0, 1,   1000, 0, 1},
+};
 
 typedef struct {
     float phase;    /* 0..1 */
@@ -51,112 +71,39 @@ typedef struct {
 } voice_t;
 
 static voice_t chord_v[5], solo_v[3];
-static int chord_idx, transpose_semi, global_oct, cab_idx;
-static float solo_tgt = 41.0f;          /* F2 base for right key 12 */
-static float solo_vib_env;              /* delayed-vibrato ramp 0..1 */
+static int chord_idx, transpose_semi, global_oct, cab_idx, cab_prev;
+static int chord_inst, solo_inst, sub_down = 1;    /* sub oscillator: 1 = f/2, 2 = f/4 */
+static int solo_key_idx, solo_oct;
+static float solo_vib_env, solo_env, chord_env, pick_env;
 static drone_params_t par, par_tgt;
 static float env_well, sag, spk_hp, trem_phase;
 static float air_lp_l, air_lp_r, air_lfo, level_env;
+static uint32_t rng_state = 0x2545F491u;
 #define AIR_N 4096u
 static float air_buf[2][AIR_N];
 static uint32_t air_w;
 
-/* ------------------------------------------------------------- cabinet IR --- */
-static float cab_ir[DRONE_NCAB][DRONE_CAB_TAPS];
-static float cab_hist[DRONE_CAB_TAPS];       /* mono input history (ring) */
-static uint32_t cab_pos;
-static float cab_fade;                        /* 0 = on cab_idx only, else crossfading from cab_prev */
-static int cab_prev;
-
+/* solo formant biquads (state x1 x2 y1 y2 per section) */
 typedef struct { float b0, b1, b2, a1, a2; } biquad_t;
-static biquad_t bq_peak(float hz, float db, float q)
-{
-    float a = fm_exp2f(db * 0.0577623f);                    /* 10^(dB/40) */
-    float w = 6.2831853f * hz / DRONE_SR;
-    float al = fm_sinf(w) / (2.0f * q);
-    float c = fm_cosf(w);
-    biquad_t b;
-    float a0 = 1.0f + al * a;
-    b.b0 = (1.0f + al * a) / a0; b.b1 = (-2.0f * c) / a0; b.b2 = (1.0f - al * a) / a0;
-    b.a1 = (-2.0f * c) / a0; b.a2 = (1.0f - al * a) / a0;
-    return b;
-}
-static biquad_t bq_lp(float hz, float q)
-{
-    float w = 6.2831853f * hz / DRONE_SR;
-    float al = fm_sinf(w) / (2.0f * q);
-    float c = fm_cosf(w);
-    biquad_t b;
-    float a0 = 1.0f + al;
-    b.b0 = ((1.0f - c) * 0.5f) / a0; b.b1 = (1.0f - c) / a0; b.b2 = b.b0;
-    b.a1 = (-2.0f * c) / a0; b.a2 = (1.0f - al) / a0;
-    return b;
-}
+static biquad_t form_bq[2];
+static float form_st[2][4];
 
-static void cab_gen(void)
-{
-    static const float LP_HZ[DRONE_NCAB] = {3200, 5200, 3600, 2400, 3800, 8000};
-    static const float P1[DRONE_NCAB][3] = {   /* freq, dB, Q */
-        {180, 4, 1.2}, {2400, 5, 1.4}, {900, 5, 1.6}, {120, 6, 0.9}, {300, 6, 2.2}, {1000, 0, 1.0}};
-    static const float P2[DRONE_NCAB][3] = {
-        {900, 3, 1.0}, {3200, 3, 1.2}, {250, 2, 1.0}, {700, 2, 1.0}, {1500, -2, 1.0}, {1000, 0, 1.0}};
-    uint32_t c, n;
-    for (c = 0; c < DRONE_NCAB; c++) {
-        biquad_t s1 = bq_peak(P1[c][0], P1[c][1], P1[c][2]);
-        biquad_t s2 = bq_peak(P2[c][0], P2[c][1], P2[c][2]);
-        biquad_t lp = bq_lp(LP_HZ[c], 0.7071f);
-        float x1 = 0, x2 = 0, y1 = 0, y2 = 0;          /* peak 1 state */
-        float u1 = 0, u2 = 0, v1 = 0, v2 = 0;          /* peak 2 state */
-        float p1 = 0, p2 = 0, q1 = 0, q2 = 0;          /* lp state */
-        float *ir = cab_ir[c];
-        float sum = 0.0f;
-        for (n = 0; n < DRONE_CAB_TAPS; n++) {
-            float x = (n == 0) ? 1.0f : 0.0f;
-            float y = s1.b0 * x + s1.b1 * x1 + s1.b2 * x2 - s1.a1 * y1 - s1.a2 * y2;
-            float u, v;
-            x2 = x1; x1 = x; y2 = y1; y1 = y;
-            u = s2.b0 * y + s2.b1 * u1 + s2.b2 * u2 - s2.a1 * v1 - s2.a2 * v2;
-            u2 = u1; u1 = y; v2 = v1; v1 = u;
-            v = lp.b0 * u + lp.b1 * p1 + lp.b2 * p2 - lp.a1 * q1 - lp.a2 * q2;
-            p2 = p1; p1 = u; q2 = q1; q1 = v;
-            ir[n] = v;
-        }
-        /* early reflections: a few scaled, delayed copies */
-        {
-            static const uint16_t DLY[4] = {29, 71, 137, 251};
-            static const float G[4] = {0.35f, 0.22f, 0.13f, 0.07f};
-            uint32_t k, m;
-            for (k = 0; k < 4u; k++)
-                for (m = DLY[k]; m < DRONE_CAB_TAPS; m++)
-                    ir[m] += G[k] * ir[m - DLY[k]] * (1.0f - (float)m / (float)DRONE_CAB_TAPS);
-        }
-        /* taper the tail so truncation does not ring, then unity DC gain */
-        for (n = 0; n < DRONE_CAB_TAPS; n++) {
-            if (n > DRONE_CAB_TAPS - 128u)
-                ir[n] *= 1.0f - 0.75f * (float)(n - (DRONE_CAB_TAPS - 128u)) / 128.0f;
-            sum += ir[n];
-        }
-        if (sum > 0.05f || sum < -0.05f) {
-            float g = 1.0f / sum;
-            for (n = 0; n < DRONE_CAB_TAPS; n++)
-                ir[n] *= g;
-        }
-    }
-}
-
-static float cab_conv(const float *ir, float x)
-{
-    /* x is pushed by the caller before calling, once per sample */
-    uint32_t t;
-    float s = 0.0f;
-    for (t = 0; t < DRONE_CAB_TAPS; t++)
-        s += ir[t] * cab_hist[(cab_pos + DRONE_CAB_TAPS - t) & (DRONE_CAB_TAPS - 1u)];
-    (void)x;
-    return s;
-}
+static float cab_ir[DRONE_NCAB][DRONE_CAB_TAPS];
+static float cab_hist[DRONE_CAB_TAPS];
+static uint32_t cab_pos;
+static float cab_fade;
 
 /* ---------------------------------------------------------------- helpers --- */
 static float lp_coeff(float hz) { return 1.0f - fm_exp2f(-6.2831853f * hz / DRONE_SR * 1.442695f); }
+static float tau_coeff(float tau) { return lp_coeff(1.0f / (6.2831853f * tau)); }
+
+static float rng_noise(void)   /* bipolar white, for pick/bow/breath */
+{
+    uint32_t x = rng_state;
+    x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+    rng_state = x;
+    return (float)((int32_t)(x >> 1)) * (1.0f / 1073741824.0f) - 1.0f;
+}
 
 static float saw_blep(float phase, float dt)
 {
@@ -171,14 +118,153 @@ static float saw_blep(float phase, float dt)
     return y;
 }
 
+static float wave_at(int code, float phase, float dt)
+{
+    switch (code) {
+    case WV_SQUARE:
+        return (phase < 0.5f) ? 1.0f : -1.0f;      /* naive square; the voice LP tames it */
+    case WV_TRI:
+        return 1.0f - 4.0f * fm_fabsf(phase - 0.5f);
+    case WV_SINE_SAW:
+        return 0.65f * fm_sinf(phase * 6.2831853f) + 0.35f * saw_blep(phase, dt);
+    case WV_SAW_SQUARE:
+        return 0.5f * saw_blep(phase, dt) + 0.5f * ((phase < 0.5f) ? 1.0f : -1.0f);
+    default:
+        return saw_blep(phase, dt);
+    }
+}
+
 static float soft_clip(float x) { return fm_tanhf(x); }
 
+static biquad_t bq_peak(float hz, float db, float q)
+{
+    float a = fm_exp2f(db * 0.0577623f);
+    float w = 6.2831853f * hz / DRONE_SR;
+    float al = fm_sinf(w) / (2.0f * q);
+    float c = fm_cosf(w);
+    biquad_t b;
+    float a0 = 1.0f + al * a;
+    b.b0 = (1.0f + al * a) / a0; b.b1 = (-2.0f * c) / a0; b.b2 = (1.0f - al * a) / a0;
+    b.a1 = b.b1; b.a2 = b.b2;
+    return b;
+}
+static biquad_t bq_lp(float hz, float q)
+{
+    float w = 6.2831853f * hz / DRONE_SR;
+    float al = fm_sinf(w) / (2.0f * q);
+    float c = fm_cosf(w);
+    biquad_t b;
+    float a0 = 1.0f + al;
+    b.b0 = ((1.0f - c) * 0.5f) / a0; b.b1 = (1.0f - c) / a0; b.b2 = b.b0;
+    b.a1 = (-2.0f * c) / a0; b.a2 = (1.0f - al) / a0;
+    return b;
+}
+
+static float form_apply(float x)
+{
+    float y = x;
+    int s;
+    for (s = 0; s < 2; s++) {
+        float *st = form_st[s];
+        float o = form_bq[s].b0 * y + form_bq[s].b1 * st[0] + form_bq[s].b2 * st[1]
+                - form_bq[s].a1 * st[2] - form_bq[s].a2 * st[3];
+        st[1] = st[0]; st[0] = y; st[3] = st[2]; st[2] = o;
+        y = o;
+    }
+    return y;
+}
+
+static void form_set(const prof_t *p)
+{
+    int s;
+    form_bq[0] = bq_peak(p->f1_hz, p->f1_db, p->f1_q);
+    form_bq[1] = bq_peak(p->f2_hz, p->f2_db, p->f2_q);
+    for (s = 0; s < 2; s++)
+        form_st[s][0] = form_st[s][1] = form_st[s][2] = form_st[s][3] = 0.0f;
+}
+
+/* ------------------------------------------------------------- cabinet IR --- */
+static void cab_gen(void)
+{
+    static const float LP_HZ[DRONE_NCAB] = {3200, 5200, 3600, 2400, 3800, 8000};
+    static const float P1[DRONE_NCAB][3] = {
+        {180, 4, 1.2}, {2400, 5, 1.4}, {900, 5, 1.6}, {120, 6, 0.9}, {300, 6, 2.2}, {1000, 0, 1.0}};
+    static const float P2[DRONE_NCAB][3] = {
+        {900, 3, 1.0}, {3200, 3, 1.2}, {250, 2, 1.0}, {700, 2, 1.0}, {1500, -2, 1.0}, {1000, 0, 1.0}};
+    uint32_t c, n;
+    for (c = 0; c < DRONE_NCAB; c++) {
+        biquad_t s1 = bq_peak(P1[c][0], P1[c][1], P1[c][2]);
+        biquad_t s2 = bq_peak(P2[c][0], P2[c][1], P2[c][2]);
+        biquad_t lp = bq_lp(LP_HZ[c], 0.7071f);
+        float x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+        float u1 = 0, u2 = 0, v1 = 0, v2 = 0;
+        float p1 = 0, p2 = 0, q1 = 0, q2 = 0;
+        float *ir = cab_ir[c];
+        float sum = 0.0f;
+        for (n = 0; n < DRONE_CAB_TAPS; n++) {
+            float x = (n == 0) ? 1.0f : 0.0f;
+            float y = s1.b0 * x + s1.b1 * x1 + s1.b2 * x2 - s1.a1 * y1 - s1.a2 * y2;
+            float u, v;
+            x2 = x1; x1 = x; y2 = y1; y1 = y;
+            u = s2.b0 * y + s2.b1 * u1 + s2.b2 * u2 - s2.a1 * v1 - s2.a2 * v2;
+            u2 = u1; u1 = y; v2 = v1; v1 = u;
+            v = lp.b0 * u + lp.b1 * p1 + lp.b2 * p2 - lp.a1 * q1 - lp.a2 * q2;
+            p2 = p1; p1 = u; q2 = q1; q1 = v;
+            ir[n] = v;
+        }
+        {
+            static const uint16_t DLY[4] = {29, 71, 137, 251};
+            static const float G[4] = {0.35f, 0.22f, 0.13f, 0.07f};
+            uint32_t k, m;
+            for (k = 0; k < 4u; k++)
+                for (m = DLY[k]; m < DRONE_CAB_TAPS; m++)
+                    ir[m] += G[k] * ir[m - DLY[k]] * (1.0f - (float)m / (float)DRONE_CAB_TAPS);
+        }
+        for (n = 0; n < DRONE_CAB_TAPS; n++) {
+            if (n > DRONE_CAB_TAPS - 128u)
+                ir[n] *= 1.0f - 0.75f * (float)(n - (DRONE_CAB_TAPS - 128u)) / 128.0f;
+            sum += ir[n];
+        }
+        if (sum > 0.05f || sum < -0.05f) {
+            float g = 1.0f / sum;
+            for (n = 0; n < DRONE_CAB_TAPS; n++)
+                ir[n] *= g;
+        }
+    }
+}
+
+static float cab_conv(const float *ir)
+{
+    uint32_t t;
+    float s = 0.0f;
+    for (t = 0; t < DRONE_CAB_TAPS; t++)
+        s += ir[t] * cab_hist[(cab_pos + DRONE_CAB_TAPS - t) & (DRONE_CAB_TAPS - 1u)];
+    return s;
+}
+
+/* ---------------------------------------------------------------- pitches --- */
+static float root_eff(void)
+{
+    return (float)CHORD_ROOT[chord_idx] + (float)(transpose_semi + 12 * global_oct);
+}
+static int chord_top_off(void)   /* highest saw interval of the current chord */
+{
+    int m = CHORD_OFF[chord_idx][0], j;
+    for (j = 1; j < 4; j++)
+        if (CHORD_OFF[chord_idx][j] > m) m = CHORD_OFF[chord_idx][j];
+    return m;
+}
+static float solo_target(void)
+{
+    return root_eff() + (float)chord_top_off() + 12.0f
+         + (float)solo_key_idx + 12.0f * (float)solo_oct;
+}
 static float chord_target_semi(int v, float det_cents)
 {
-    float root = (float)CHORD_ROOT[chord_idx] + (float)(transpose_semi + 12 * global_oct);
+    float root = root_eff();
     float semi;
     if (v == 0)
-        return root - 12.0f;
+        return root - 12.0f * (float)sub_down;    /* the always-on sub-bass oscillator */
     semi = root + (float)CHORD_OFF[chord_idx][v - 1];
     if (v == 1) semi -= det_cents / 12.0f;
     if (v == 2) semi += det_cents / 12.0f;
@@ -191,20 +277,25 @@ void drone_init(void)
     uint32_t i;
     int v;
     chord_idx = 0; transpose_semi = 0; global_oct = 0; cab_idx = 0; cab_prev = 0;
-    solo_tgt = 41.0f;
+    chord_inst = 0; solo_inst = 0; sub_down = 1;
+    solo_key_idx = 0; solo_oct = 0;
+    cab_fade = 0.0f; cab_pos = 0;
+    for (i = 0; i < DRONE_CAB_TAPS; i++)
+        cab_hist[i] = 0.0f;
+    cab_gen();
+    form_set(&SOLO_PROF[0]);
     for (v = 0; v < 5; v++) {
         chord_v[v].phase = 0.0f; chord_v[v].lp = 0.0f;
         chord_v[v].semi = chord_target_semi(v, 0.0f);
     }
     for (v = 0; v < 3; v++) {
         solo_v[v].phase = 0.0f; solo_v[v].lp = 0.0f;
-        solo_v[v].semi = solo_tgt + (v == 0 ? -12.0f : 0.0f);
+        solo_v[v].semi = solo_target() + (v == 0 ? -12.0f : 0.0f);
     }
-    cab_fade = 0.0f; cab_pos = 0;
-    for (i = 0; i < DRONE_CAB_TAPS; i++)
-        cab_hist[i] = 0.0f;
-    cab_gen();
-    solo_tgt = 41.0f; solo_vib_env = 0.0f;
+    solo_vib_env = 0.0f;
+    solo_env = SOLO_PROF[0].atk_start;
+    chord_env = CHORD_PROF[0].atk_start;
+    pick_env = 0.0f;
     par.gain = 0.65f; par.detune = 0.35f; par.trem_rate = 0.30f;
     par.trem_depth = 0.55f; par.air = 0.35f; par.swell = 0.35f; par.solo_vol = 0.75f;
     par_tgt = par;
@@ -218,19 +309,29 @@ void drone_init(void)
 void drone_params(const drone_params_t *p) { par_tgt = *p; }
 void drone_set_chord(int idx)
 {
-    chord_idx = ((idx % DRONE_NCHORD) + DRONE_NCHORD) % DRONE_NCHORD;
+    int c = ((idx % DRONE_NCHORD) + DRONE_NCHORD) % DRONE_NCHORD;
+    if (c != chord_idx) {
+        chord_idx = c;
+        chord_env = CHORD_PROF[chord_inst].atk_start;
+        pick_env = 1.0f;
+    }
 }
 void drone_set_transpose(int semi)
 {
     transpose_semi = semi < -12 ? -12 : semi > 12 ? 12 : semi;
 }
 void drone_set_octave(int oct) { global_oct = oct < -1 ? -1 : oct > 1 ? 1 : oct; }
-void drone_set_solo(float midi)
+void drone_set_solo_key(int idx)
 {
-    if (midi < 24.0f) midi = 24.0f;
-    if (midi > 84.0f) midi = 84.0f;
-    solo_tgt = midi;
-    solo_vib_env = 0.0f;      /* vibrato blooms again on the new note */
+    solo_key_idx = idx < 0 ? 0 : idx > 28 ? 28 : idx;
+    solo_vib_env = 0.0f;
+    solo_env = SOLO_PROF[solo_inst].atk_start;
+}
+void drone_set_solo_oct(int oct) { solo_oct = oct < 0 ? 0 : oct > 2 ? 2 : oct; }
+void drone_set_solo_abs(float midi)
+{
+    float idx = midi - (root_eff() + (float)chord_top_off() + 12.0f + 12.0f * (float)solo_oct);
+    drone_set_solo_key((int)(idx + 0.5f));
 }
 void drone_set_cab(int idx)
 {
@@ -239,15 +340,35 @@ void drone_set_cab(int idx)
         return;
     cab_prev = cab_idx;
     cab_idx = c;
-    cab_fade = 1.0f;          /* crossfaded in the render over ~23 ms */
+    cab_fade = 1.0f;
+}
+void drone_set_chord_inst(int idx)
+{
+    chord_inst = ((idx % DRONE_NCHORD_INST) + DRONE_NCHORD_INST) % DRONE_NCHORD_INST;
+    chord_env = CHORD_PROF[chord_inst].atk_start;
+    pick_env = 1.0f;
+}
+void drone_set_solo_inst(int idx)
+{
+    solo_inst = ((idx % DRONE_NSOLO_INST) + DRONE_NSOLO_INST) % DRONE_NSOLO_INST;
+    form_set(&SOLO_PROF[solo_inst]);
+    solo_env = SOLO_PROF[solo_inst].atk_start;
+    solo_vib_env = 0.0f;
+}
+void drone_set_sub_div(int down_oct)
+{
+    sub_down = (down_oct == 2) ? 2 : 1;
 }
 int drone_chord(void) { return chord_idx; }
 int drone_cab(void) { return cab_idx; }
-float drone_solo_midi(void) { return solo_tgt + 12.0f * (float)global_oct; }
-float drone_chord_root(void)
-{
-    return (float)CHORD_ROOT[chord_idx] + (float)(transpose_semi + 12 * global_oct);
-}
+int drone_chord_inst(void) { return chord_inst; }
+int drone_solo_inst(void) { return solo_inst; }
+int drone_sub_div(void) { return sub_down; }
+int drone_solo_oct(void) { return solo_oct; }
+int drone_solo_key(void) { return solo_key_idx; }
+float drone_solo_floor(void) { return root_eff() + (float)chord_top_off() + 12.0f; }
+float drone_solo_midi(void) { return solo_target(); }
+float drone_chord_root(void) { return root_eff(); }
 float drone_level(void) { return level_env; }
 
 /* ----------------------------------------------------------------- render --- */
@@ -255,25 +376,32 @@ void drone_render(float *lr, uint32_t n)
 {
     uint32_t i;
     int v;
-    float det_cents, trem_hz, air_fb;
-    float c_voice, c_solo_lp, c_hp, c_sag_a, c_sag_r, c_env, c_morph, c_solo_glide, c_airlp;
+    const prof_t *cp = &CHORD_PROF[chord_inst];
+    const prof_t *sp = &SOLO_PROF[solo_inst];
+    float trem_hz, air_fb;
+    float c_chord_lp, c_solo_lp, c_hp, c_sag_a, c_sag_r, c_env, c_morph, c_solo_glide, c_airlp;
+    float c_chord_atk, c_solo_atk, c_pick, c_vib;
 
-    det_cents = 28.0f * par_tgt.detune;
-    trem_hz = 0.05f * fm_exp2f(par_tgt.trem_rate * 6.9069f);   /* 0.05..6 Hz */
+    trem_hz = 0.05f * fm_exp2f(par_tgt.trem_rate * 6.9069f);
     air_fb = 0.82f * par_tgt.air;
-    c_voice = lp_coeff(2400.0f);
-    c_solo_lp = lp_coeff(3200.0f);
+    c_chord_lp = lp_coeff(cp->lp_hz);
+    c_solo_lp = lp_coeff(sp->lp_hz);
     c_hp = lp_coeff(20.0f);
     c_sag_a = lp_coeff(900.0f);
     c_sag_r = lp_coeff(6.0f);
-    c_env = lp_coeff(1.0f / (6.2831853f * (0.05f + 5.95f * par_tgt.swell * par_tgt.swell)));
-    c_morph = lp_coeff(0.35f);        /* chord morph ~0.45 s per voice */
-    c_solo_glide = lp_coeff(1.8f);    /* solo glide ~0.09 s */
+    c_env = tau_coeff(0.05f + 5.95f * par_tgt.swell * par_tgt.swell);
+    c_morph = lp_coeff(0.35f);
+    c_solo_glide = lp_coeff(1.8f);
     c_airlp = lp_coeff(1800.0f);
+    c_chord_atk = tau_coeff(cp->atk_tau);
+    c_solo_atk = tau_coeff(sp->atk_tau);
+    c_pick = tau_coeff(0.03f);
+    c_vib = lp_coeff(0.25f);
 
     for (i = 0; i < n; i++) {
-        float sum = 0.0f, x, y, ssum = 0.0f;
+        float sum = 0.0f, ssum = 0.0f, x, y;
         int32_t k;
+        float det_now = 28.0f * par.detune;
 
         par.gain += (par_tgt.gain - par.gain) * 0.002f;
         par.detune += (par_tgt.detune - par.detune) * 0.002f;
@@ -284,35 +412,47 @@ void drone_render(float *lr, uint32_t n)
         par.solo_vol += (par_tgt.solo_vol - par.solo_vol) * 0.002f;
 
         env_well += (1.0f - env_well) * c_env;
+        chord_env += (1.0f - chord_env) * c_chord_atk;
+        solo_env += (1.0f - solo_env) * c_solo_atk;
         if (solo_vib_env < 1.0f)
-            solo_vib_env += (1.0f - solo_vib_env) * lp_coeff(0.25f);
+            solo_vib_env += (1.0f - solo_vib_env) * c_vib;
+        pick_env += (0.0f - pick_env) * c_pick;
 
-        /* chord stack */
+        /* chord stack: sub-bass osc + 4 instrument saws */
         for (v = 0; v < 5; v++) {
-            float tgt = chord_target_semi(v, 28.0f * par.detune);
+            float tgt = chord_target_semi(v, det_now * cp->det_scale);
             float freq, dt, s;
             chord_v[v].semi += (tgt - chord_v[v].semi) * c_morph;
             freq = 440.0f * fm_exp2f((chord_v[v].semi - 69.0f) / 12.0f);
             dt = freq / DRONE_SR;
             chord_v[v].phase += dt;
             if (chord_v[v].phase >= 1.0f) chord_v[v].phase -= 1.0f;
-            s = (v == 0) ? fm_sinf(chord_v[v].phase * 6.2831853f) : saw_blep(chord_v[v].phase, dt);
-            chord_v[v].lp += (s - chord_v[v].lp) * c_voice;
-            sum += CHORD_GAIN[v] * chord_v[v].lp;
+            if (v == 0)
+                s = fm_sinf(chord_v[v].phase * 6.2831853f);
+            else
+                s = wave_at(cp->wave, chord_v[v].phase, dt);
+            chord_v[v].lp += (s - chord_v[v].lp) * c_chord_lp;
+            sum += CHORD_GAIN[v] * chord_v[v].lp * (v == 0 ? cp->sub_scale : 1.0f);
         }
+        sum *= chord_env;
 
-        /* solo voice: sub octave + detuned saw pair, with blooming vibrato */
+        /* solo voice: sub octave + detuned pair, vibrato bloom, AM growl, formants */
         {
-            static float vib_phase;
-            float vib_semi;
-            vib_phase += 5.2f / DRONE_SR;
+            static float vib_phase, am_phase;
+            float vib_semi, am_gain = 1.0f;
+            float base;
+            vib_phase += sp->vib_hz / DRONE_SR;
             if (vib_phase >= 1.0f) vib_phase -= 1.0f;
-            vib_semi = solo_vib_env * 0.22f * fm_sinf(vib_phase * 6.2831853f) / 12.0f;  /* +-22 cents */
+            am_phase += sp->am_hz / DRONE_SR;
+            if (am_phase >= 1.0f) am_phase -= 1.0f;
+            vib_semi = solo_vib_env * sp->vib_cents * fm_sinf(vib_phase * 6.2831853f) / 1200.0f;
+            if (sp->am_depth > 0.0f)
+                am_gain = 1.0f - sp->am_depth * (0.5f - 0.5f * fm_cosf(am_phase * 6.2831853f));
+            base = solo_target();
             for (v = 0; v < 3; v++) {
-                float base = solo_tgt + 12.0f * (float)global_oct + (v == 0 ? -12.0f : 0.0f);
-                float tgt = base
-                    + (v == 1 ? -det_cents / 12.0f : 0.0f)
-                    + (v == 2 ? det_cents / 12.0f : 0.0f);
+                float tgt = base + (v == 0 ? -12.0f : 0.0f)
+                    + (v == 1 ? -det_now * sp->det_scale / 12.0f : 0.0f)
+                    + (v == 2 ? det_now * sp->det_scale / 12.0f : 0.0f);
                 float freq, dt, s;
                 if (v > 0)
                     tgt += vib_semi;
@@ -321,14 +461,21 @@ void drone_render(float *lr, uint32_t n)
                 dt = freq / DRONE_SR;
                 solo_v[v].phase += dt;
                 if (solo_v[v].phase >= 1.0f) solo_v[v].phase -= 1.0f;
-                s = (v == 0) ? fm_sinf(solo_v[v].phase * 6.2831853f) : saw_blep(solo_v[v].phase, dt);
+                if (v == 0)
+                    s = fm_sinf(solo_v[v].phase * 6.2831853f);
+                else
+                    s = wave_at(sp->wave, solo_v[v].phase, dt);
                 solo_v[v].lp += (s - solo_v[v].lp) * c_solo_lp;
-                ssum += SOLO_GAIN[v] * solo_v[v].lp;
+                ssum += SOLO_GAIN[v] * solo_v[v].lp * (v == 0 ? sp->sub_scale : 1.0f);
             }
+            if (sp->noise > 0.0f)
+                ssum += sp->noise * 0.15f * solo_env * rng_noise();
+            ssum = form_apply(ssum) * solo_env * am_gain;
         }
 
-        /* shared amp: chord + solo -> drive -> clip -> sag -> clip */
-        x = (sum + par.solo_vol * ssum) * (1.0f + 39.0f * par.gain * par.gain) * env_well;
+        /* shared amp, with the chord pick transient riding into the drive */
+        x = (sum * cp->drive + par.solo_vol * ssum * sp->drive + cp->noise * 0.20f * pick_env * rng_noise())
+          * (1.0f + 39.0f * par.gain * par.gain) * env_well;
         y = soft_clip(x * 0.85f);
         {
             float a = y < 0.0f ? -y : y;
@@ -341,22 +488,20 @@ void drone_render(float *lr, uint32_t n)
         /* cabinet IR (mono), pushed into the shared history ring */
         cab_hist[cab_pos] = y;
         if (cab_fade > 0.0f) {
-            float a = cab_conv(cab_ir[cab_prev], y);
-            float b = cab_conv(cab_ir[cab_idx], y);
-            float w = 1.0f - cab_fade;
-            y = a * cab_fade + b * w;
+            float a = cab_conv(cab_ir[cab_prev]);
+            float b = cab_conv(cab_ir[cab_idx]);
+            y = a * cab_fade + b * (1.0f - cab_fade);
             cab_fade -= 1.0f / 1024.0f;
             if (cab_fade < 0.0f) cab_fade = 0.0f;
         } else {
-            y = cab_conv(cab_ir[cab_idx], y);
+            y = cab_conv(cab_ir[cab_idx]);
         }
         cab_pos = (cab_pos + 1u) & (DRONE_CAB_TAPS - 1u);
 
-        /* 20 Hz highpass: kills DC, keeps the physical bottom */
         spk_hp += (y - spk_hp) * c_hp;
         y -= spk_hp;
 
-        /* tremolo (stereo offset) + air, as before */
+        /* tremolo (stereo offset) + air */
         {
             float ph_l, g_l, g_r, depth, wet_l, wet_r, idx_l, idx_r;
             uint32_t il, ir;
