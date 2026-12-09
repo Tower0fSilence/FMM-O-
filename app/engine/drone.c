@@ -11,12 +11,14 @@
 #include "drone.h"
 #include "fastmath.h"
 
-const char *const drone_chord_name[DRONE_NCHORD] = {
-    "E5", "Em", "Eb5", "Asus4",
-    "Em9", "Dm13", "Fmaj9", "BbMaj7#11",
-    "D-Yo", "E-Clus1", "A-Clus2", "D-In",
+/* Chord name on screen/speech = fundamental name + structure suffix. */
+const char *const drone_fund_name[DRONE_NFUND] = {
+    "E", "F", "F#", "G", "G#", "A", "A#", "B", "C", "C#", "D", "D#",
 };
-const char *const drone_chord_cat[DRONE_NCHORD] = {
+const char *const drone_struct_name[DRONE_NSTRUCT] = {
+    "5", "m", "5", "sus4", "m9", "m13", "maj9", "maj7#11", "-Yo", "-Clus1", "-Clus2", "-In",
+};
+const char *const drone_struct_cat[DRONE_NSTRUCT] = {
     "DOOM METAL", "DOOM METAL", "DOOM METAL", "DOOM METAL",
     "DOOM JAZZ", "DOOM JAZZ", "DOOM JAZZ", "DOOM JAZZ",
     "GAGAKU", "GAGAKU", "GAGAKU", "GAGAKU",
@@ -35,8 +37,8 @@ const char *const drone_solo_inst_name[DRONE_NSOLO_INST] = {
 };
 const char *const drone_vowel_name[DRONE_NVOWEL] = {"AH", "EH", "EE", "OH", "OO"};
 
-static const int8_t CHORD_ROOT[DRONE_NCHORD] = {28, 28, 27, 29, 28, 26, 29, 34, 26, 28, 29, 26};
-static const int8_t CHORD_OFF[DRONE_NCHORD][4] = {
+/* structure (voicing) intervals above the fundamental, per structure */
+static const int8_t STRUCT_OFF[DRONE_NSTRUCT][4] = {
     {0, 7, 12, 19}, {0, 3, 7, 12}, {0, 7, 12, 19}, {0, 5, 7, 12},
     {0, 3, 10, 14}, {0, 3, 10, 21}, {0, 4, 7, 14}, {0, 4, 11, 18},
     {0, 2, 9, 12}, {0, 1, 7, 12}, {0, 2, 6, 12}, {0, 2, 3, 10},
@@ -102,7 +104,7 @@ typedef struct {
 } voice_t;
 
 static voice_t chord_v[5], solo_v[3];
-static int chord_idx, transpose_semi, chord_oct, cab_idx, cab_prev;
+static int fund_idx, struct_idx, transpose_semi, cab_idx, cab_prev;
 static int chord_inst, solo_inst, sub_down = 1;    /* sub oscillator: 1 = f/2, 2 = f/4 */
 static int solo_key_idx, solo_oct;
 static float solo_vib_env, solo_env, chord_env, pick_env;
@@ -338,9 +340,10 @@ static float cab_conv(const float *ir)
 }
 
 /* ---------------------------------------------------------------- pitches --- */
-static float root_eff(void)   /* chord instrument fundamental only */
+#define FUND_BASE_MIDI 28.0f   /* E1: left key 0 */
+static float root_eff(void)   /* the fundamental: left key + transpose; structure-independent */
 {
-    return (float)CHORD_ROOT[chord_idx] + (float)(transpose_semi + 12 * chord_oct);
+    return FUND_BASE_MIDI + (float)fund_idx + (float)transpose_semi;
 }
 /* The solo instrument's fixed base (B3). It never derives from the chord,
  * so chord changes cannot retune the solo (separate instruments). */
@@ -355,7 +358,7 @@ static float chord_target_semi(int v, float det_cents)
     float semi;
     if (v == 0)
         return root - 12.0f * (float)sub_down;    /* the always-on sub-bass oscillator */
-    semi = root + (float)CHORD_OFF[chord_idx][v - 1] + (float)CHORD_INST_OFF[chord_inst];
+    semi = root + (float)STRUCT_OFF[struct_idx][v - 1] + (float)CHORD_INST_OFF[chord_inst];
     if (v == 1) semi -= det_cents / 100.0f;   /* cents -> semitones (was /12: ~8x too wide, beating flutter) */
     if (v == 2) semi += det_cents / 100.0f;
     if (v >= 3) semi += (float)gen_delta[v - 3];    /* generative voicing evolution */
@@ -367,7 +370,7 @@ void drone_init(void)
 {
     uint32_t i;
     int v;
-    chord_idx = 0; transpose_semi = 0; chord_oct = 0; cab_idx = 0; cab_prev = 0;
+    fund_idx = 0; struct_idx = 0; transpose_semi = 0; cab_idx = 0; cab_prev = 0;
     chord_inst = 0; solo_inst = 0; sub_down = 1;
     solo_key_idx = 0; solo_oct = 0;
     cab_fade = 0.0f; cab_pos = 0;
@@ -420,21 +423,32 @@ void drone_init(void)
 }
 
 void drone_params(const drone_params_t *p) { par_tgt = *p; }
-void drone_set_chord(int idx)
+static void chord_retarget(void)   /* fundamental or structure changed: fresh attack + evolution */
 {
-    int c = ((idx % DRONE_NCHORD) + DRONE_NCHORD) % DRONE_NCHORD;
-    if (c != chord_idx) {
-        chord_idx = c;
-        chord_env = CHORD_PROF[chord_inst].atk_start;
-        pick_env = 1.0f;
-        gen_reset();                    /* a fresh chord starts its own evolution */
+    chord_env = CHORD_PROF[chord_inst].atk_start;
+    pick_env = 1.0f;
+    gen_reset();
+}
+void drone_set_fundamental(int idx)   /* left keys: fundamental only, structure unchanged */
+{
+    int f = ((idx % DRONE_NFUND) + DRONE_NFUND) % DRONE_NFUND;
+    if (f != fund_idx) {
+        fund_idx = f;
+        chord_retarget();
+    }
+}
+void drone_set_structure(int idx)     /* OCT-/OCT+: voicing only, fundamental unchanged */
+{
+    int s = ((idx % DRONE_NSTRUCT) + DRONE_NSTRUCT) % DRONE_NSTRUCT;
+    if (s != struct_idx) {
+        struct_idx = s;
+        chord_retarget();
     }
 }
 void drone_set_transpose(int semi)
 {
     transpose_semi = semi < -12 ? -12 : semi > 12 ? 12 : semi;
 }
-void drone_set_chord_octave(int oct) { chord_oct = oct < -1 ? -1 : oct > 1 ? 1 : oct; }
 void drone_set_solo_key(int idx)
 {
     solo_key_idx = idx < 0 ? 0 : idx > 28 ? 28 : idx;
@@ -473,7 +487,7 @@ void drone_set_sub_div(int down_oct)
 {
     sub_down = (down_oct == 2) ? 2 : 1;
 }
-int drone_chord(void) { return chord_idx; }
+int drone_fundamental(void) { return fund_idx; }
 int drone_cab(void) { return cab_idx; }
 int drone_chord_inst(void) { return chord_inst; }
 int drone_solo_inst(void) { return solo_inst; }

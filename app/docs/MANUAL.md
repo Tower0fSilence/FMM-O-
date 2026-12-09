@@ -8,10 +8,14 @@ next key replaces it.
 
 ## The keyboard is split in two
 
-- **Left keys are chords only** — twelve fixed voicings rooted around E1:
-  E5, Em, Eb5, Asus4 (doom metal); Em9, Dm13, Fmaj9, BbMaj7#11 (doom jazz);
-  D-Yo, E-Clus1, A-Clus2, D-In (gagaku and clusters). The screen shows the
-  chord name and its kind. A change morphs slowly, like hands moving on strings.
+- **Left keys are fundamentals only** — twelve notes chromatic from E1
+  (E, F, F#, G, …). The chord structure (voicing) does not change when you
+  press them: only the fundamental moves, and every chord note follows it.
+  **OCT− / OCT+** cycle the structure instead: 5, m, sus4 (doom metal);
+  m9, m13, maj9, maj7#11 (doom jazz); -Yo, -Clus1, -Clus2, -In (gagaku and
+  clusters). The screen shows the combined chord name (fundamental +
+  structure) and the structure's kind. A change morphs slowly, like hands
+  moving on strings.
 - **Held chords evolve.** Leave a chord playing for minutes and it keeps
   moving on its own: detune, brightness and drive drift slowly (long-period
   LFOs plus random walks), an extension voice steps a semitone or two every
@@ -52,14 +56,14 @@ next key replaces it.
   OCTOBER 32TH (DV-77/SM57), KITTEN SLAYER (Rockdriver/e606),
   KAIJU TAMER, WORLD COLLIDER (V30/SM57), BIG BUBBA (mixed speakers).
   Switching crossfades; levels are matched across cabs.
-- **ALGO** is the solo level. **PRESET** transposes the chord roots by
-  semitone. **OCT− / OCT+** shift the chord instrument only by an octave;
-  the solo pitch does not move.
-- **HOME** resets the transposes and returns to the E5 chord.
+- **ALGO** is the solo level. **PRESET** transposes the fundamental by
+  semitone. **OCT− / OCT+** cycle the chord structure down/up at the same
+  fundamental; the solo pitch does not move.
+- **HOME** resets the transpose, the structure and the fundamental — back to E5.
 - **SAVE** stores the panel; the button stays lit while there are unsaved
   changes. **MASTER** is the volume.
 
-MIDI follows the same split: notes below C3 pick chords, notes above set the
+MIDI follows the same split: notes below C3 pick fundamentals, notes above set the
 solo by absolute pitch from its fixed base. Note-off does nothing — the
 drone never releases.
 

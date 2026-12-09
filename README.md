@@ -22,9 +22,11 @@ FMM-O))) uses only its platform layer, the same way NIMB-101 does.
 
 The 27 keys are divided in two, with a bright rule on screen:
 
-- **Left (keys 0–11) — chords only.** Each key is one fixed voicing from the
-  palette below, rooted around E1. Pressing a key morphs the whole stack to
-  that chord (~0.5 s voice glide) and it sustains there.
+- **Left (keys 0–11) — fundamentals only.** Each key is one fundamental
+  note (chromatic from E1: E, F, F♯, G, …). The chord **structure** stays
+  exactly the same — only the fundamental changes, and every chord note
+  follows it (~0.5 s voice glide). OCT−/OCT+ cycle the structure instead
+  (palette below).
 - **Right (keys 12–26) — solo only.** A sustaining lead voice with its own
   fixed base (`59 + key index + 12 × solo octave`, B3 upwards). The two
   sections are **separate instruments**: changing the chord, its transpose
@@ -78,28 +80,31 @@ slow AGC): feeding a 10–20 Hz sine through the fast sag follower made it
 pump the whole amp at the sub's frequency — measured AM up to 57% at f/4,
 the "motorboating" defect. Post-sag routing drops that to ~1–2%.
 
-### Chord palette (left keys, in order)
+### Chord structures (OCT−/OCT+, in order)
 
-| Key | Chord | Kind |
+The structure is the voicing's interval set, applied to whichever
+fundamental the left keys select — e.g. structure `m9` on fundamental F♯
+sounds as F#m9. OCT+ steps up the list, OCT− steps down, wrapping around.
+
+| Step | Structure | Kind |
 | --- | --- | --- |
-| 0 | E5 | doom metal — root/fifth/octave/twelfth |
-| 1 | Em | doom metal |
-| 2 | Eb5 | doom metal — tuned-down power |
-| 3 | Asus4 | doom metal |
-| 4 | Em9 | doom jazz — ♭3, ♭7, 9 |
-| 5 | Dm13 | doom jazz — ♭3, ♭7, 13 |
-| 6 | Fmaj9 | doom jazz |
-| 7 | BbMaj7♯11 | doom jazz |
-| 8 | D-Yo | gagaku — yō pentatonic colour |
-| 9 | E-Clus1 | gagaku cluster — semitone crunch |
-| 10 | A-Clus2 | gagaku cluster — whole-step + tritone |
-| 11 | D-In | gagaku — in colour |
+| 0 | 5 | doom metal — root/fifth/octave/twelfth |
+| 1 | m | doom metal — minor third colour |
+| 2 | 5 | doom metal — power voicing again |
+| 3 | sus4 | doom metal |
+| 4 | m9 | doom jazz — ♭3, ♭7, 9 |
+| 5 | m13 | doom jazz — ♭3, ♭7, 13 |
+| 6 | maj9 | doom jazz |
+| 7 | maj7♯11 | doom jazz |
+| 8 | -Yo | gagaku — yō pentatonic colour |
+| 9 | -Clus1 | gagaku cluster — semitone crunch |
+| 10 | -Clus2 | gagaku cluster — whole-step + tritone |
+| 11 | -In | gagaku — in colour |
 
 A sub sine always tracks the chord fundamental (f/2 or f/4, ENV button).
-PRESET transposes all
-chord roots by semitone (±12); OCT± shifts the chord instrument only by
-octave (the solo is untouched); HOME resets the chord transposes and returns
-to chord 0 (E5).
+PRESET transposes the fundamental by semitone (±12); OCT−/OCT+ cycle the
+chord structure at the same fundamental (the solo is untouched by all of
+this); HOME resets transpose, structure and fundamental — back to E5.
 
 ### Generative evolution (chords held for minutes)
 
@@ -120,9 +125,10 @@ the amp's sag releases slowly, its idle hiss runs through the cab, and a
 post-amp room swell (±24%, ~23 s) lets the whole chord ebb and flow.
 Nothing is a naive square (all waveforms are polyBLEP band-limited).
 The screen's `HOLD mm:ss` clock shows how long the current chord has
-been evolving. Changing chord resets the chord's evolution, but the room
-feedback fade cycle keeps running independently — and the solo, a separate
-instrument, is never retuned or restarted by a chord change.
+been evolving. Changing the fundamental or the structure resets the
+chord's evolution, but the room feedback fade cycle keeps running
+independently — and the solo, a separate instrument, is never retuned or
+restarted by a chord change.
 
 ## Sound
 
@@ -164,7 +170,7 @@ through the companion services); swapping the embedded set is a
 
 | Control | Action |
 | --- | --- |
-| Left keys 0–11 | pick a chord (sustains) |
+| Left keys 0–11 | pick the fundamental, chromatic from E1 (structure unchanged, sustains) |
 | Right keys 12–26 | pick a solo note from its fixed base B3 (sustains) |
 | FX button | cycle chord instrument (guitar / bass / pad) |
 | SEL button | cycle solo instrument (7 timbres) |
@@ -178,12 +184,12 @@ through the companion services); swapping the embedded set is a
 | SELECT knob | cabinet IR |
 | ALGO knob | solo level |
 | PRESET knob | chord transpose, semitone |
-| OCT− / OCT+ | chord octave only (solo unaffected) |
+| OCT− / OCT+ | cycle chord structure down/up (fundamental and solo unaffected) |
 | HOME | reset transposes, back to E5 |
 | SAVE | store the panel (lit while unsaved) |
 | MASTER | volume |
 
-MIDI mirrors the split: notes below C3 (48) select chords 0–11 (C2 = chord 0),
+MIDI mirrors the split: notes below C3 (48) select fundamentals 0–11 (C2 = E1),
 notes at/above C3 set the solo by absolute pitch — converted to a key index
 from the solo's fixed base, independent of the current chord. Note-off is
 ignored by design.

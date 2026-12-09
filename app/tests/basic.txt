@@ -3,6 +3,7 @@
 wait 600
 shot boot.png
 expect chord 0
+expect struct 0
 expect cab 0
 # solo base is fixed (B3 = 59), independent of the chord
 expect solo 59
@@ -14,6 +15,7 @@ expect soloct 0
 key 1 down
 wait 50
 expect chord 1
+expect struct 0
 key 1 up
 wait 50
 expect chord 1
@@ -59,10 +61,11 @@ expect solo 79
 turn SELECT 1
 wait 30
 expect cab 1
-# OCT+ is the chord octave only: the solo pitch must not move
+# OCT+ cycles the chord structure only: fundamental and solo must not move
 tap OCT+
 wait 30
-expect choct 1
+expect struct 1
+expect chord 9
 expect solo 79
 # K1 is GAIN: two detents = +4
 turn K1 2
@@ -114,7 +117,7 @@ expect soloinst 4
 expect vowel 1
 expect subdiv 2
 expect soloct 1
-expect choct 1
+expect struct 1
 expect gain 92
 # MIDI: below C3 picks a chord (36..47 -> chords 0..11), above moves the solo by absolute pitch
 midi 90 30 64
@@ -129,4 +132,4 @@ expect hold <10
 expect aireff <30
 listen
 wait 100
-said FMM-O))). CHORD Em DOOM METAL. CABINET OCTOBER 32TH. REVERB SUBTLE. FEEDBACK FADE 30S. SOLO GROWL EH B4
+said FMM-O))). CHORD Fm DOOM METAL. CABINET OCTOBER 32TH. REVERB SUBTLE. FEEDBACK FADE 30S. SOLO GROWL EH B4
