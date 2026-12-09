@@ -1,7 +1,7 @@
 # FMM-O)))
 
 FMM-O))) is an always-on drone instrument for the M-VAVE FM-1. It recreates the
-Sunn O))) sound world: a chord stack tuned down to E1, driven into a saturated
+Sunn O))), Sleep, OM, Electric Wizard, Melvins and Crowbar sound world: a chord stack tuned down to E1, driven into a saturated
 amp through a switchable cabinet, with slow tremolo and room feedback. There
 is no note-off: press a key and that chord or solo note sustains until the
 next key replaces it.

@@ -53,6 +53,41 @@ presets from 7/3 on are appended and append-only.
   (bass split into clean low + dirty high is standard doom practice).
   Hiss/grime is a feature, not a bug (→ noise terms are never fully gated).
 
+## 2a. OM — the Sleep drone branch
+
+- **OM (Al Cisneros + Chris Hakius).** Ex-Sleep bassist/drummer duo, no
+  guitar: fuzzed distorted bass carries the riff while the chant works as a
+  second riff/rhythm part ("the vocals actually play riffs" — Cisneros,
+  Arthur Magazine interview). *Variations on a Theme* (2005), *Conference
+  of the Birds* (2006), *Pilgrimage* (2007, Steve Albini): mantra-like
+  repetition over a constant root floor — Cisneros' model is a
+  "repetition-core" under switching top layers ("if that floor isn't there
+  the building falls"). That is this instrument's own model: fundamental +
+  structure sustain while the generative evolution wanders detune,
+  brightness and drive above them. Encoded references: `E.BASS` chord
+  timbre (fuzzed bass as the whole stack) with the stoner/modal structures
+  (`mpent`, `dor`, `sus2`, `maj9#11`).
+
+## 2b. Sludge — Melvins, Crowbar
+
+- **Melvins.** Invented sludge by slowing hardcore down until it turned
+  antagonistic (Revolver oral history: Osborne decided hardcore "wasn't
+  going to work" and slowed Black Flag/Flipper-weight hardcore into
+  *Gluey Porch Treatments* (1987), "the first sludge record"; Anselmi:
+  "the ugly spawn of punk and metal"). Angular atonal chugging, feedback
+  as an instrument, Dale Crover's drums deliberately clumsy behind the
+  beat. Encoded references: sludge structures (`phr`, `blues`) plus
+  `clus`/`wtone` for the atonal side; `FUZZ GTR` / `FUZZ DOOM` grit.
+- **Crowbar (Kirk Windstein).** NOLA sludge the pile-driver way: B tuning
+  (a Crowbar trademark), one weighted downstroke then silence, riffs
+  dragging behind the beat (the Meters/Dr John lag Windstein cites;
+  formative tapes in the rehearsal car: Melvins' first two records,
+  Carnivore's *Retaliation*, Sabbath). Where Eyehategod leaves feedback
+  howling between riffs, Crowbar cuts the engine between blows and sings
+  (hoarse, melodic) over the crawl. Encoded references: `phr`/`blues`
+  structures, `SLUDGE BS` split clean/dirty bass (Windstein/Bower's
+  low-end discipline), slow sag and long feedback fades (SEQ).
+
 ## 3. Doom / dark jazz — Bohren & der Club of Gore
 
 - The reference band: former grindcore/hardcore players who became
@@ -175,12 +210,14 @@ of specific songs.
 - **Stoner** — `mpent` {0,3,5,7} minor-pentatonic stack and `dor`
   {0,3,7,14} dorian add9: stoner riffs are minor-pentatonic/blues power
   chords, with the dorian major 6th brightening the minor key (Kyuss,
-  Fu Manchu; music-scale.com stoner/desert-rock progressions).
+  Fu Manchu, Sleep; music-scale.com stoner/desert-rock progressions).
+  OM's guitarless bass-riff drones are the same root-floor idea (§2a).
 - **Sludge** — `phr` {0,1,3,7} phrygian minor (♭2) and `blues` {0,3,6,7}
   minor-blues stack (♭3, ♯4, 5): Eyehategod's "Blank" mixes natural
   minor, phrygian ♭2 and the blues ♭5 (Does It Doom podcast lesson), and
   NOLA sludge generally adds tritones and minor 2nds to blues/minor-
   pentatonic cells (melodigging.com sludge and NOLA sludge pages).
+  Reference bands: Melvins and Crowbar (§2b).
 
 ## Preset tables
 
@@ -236,3 +273,5 @@ of specific songs.
 - The Quietus, Stephen O'Malley interview (Ebow guitar, playing amps) — thequietus.com
 - YouTube album releases, official channels only (§6): Southern Lord *Life Metal* full album (jVOWnojv_jQ) and track uploads; Band Official *Black One* tracks (a9FwrBD9TSU); Southern Lord *Monoliths & Dimensions* tracks (*Alice* COz1DFfBgcc), *Kannon* (RMtHXzIsCgs), *Metta, Benevolence* BBC session; Band Official/Sub Pop *sunn O)))* (2026) official audio (XXXQbGvofeo) — youtube.com
 - Ethnomusicology Review, UCLA (tremolo-picked anatomy of "It Took the Night to Believe"); The Vinyl Factory essential-Sunn guide (*Black One*); Southern Lord *Life Metal*/*Pyroclasts* session notes (all-analogue Albini sessions, modal drone practice) — ethnomusicologyreview.ucla.edu, thevinylfactory.com, southernlord.com
+- Arthur Magazine, OM interview ("Most High", 2006) + AllMusic/Pitchfork *Pilgrimage* reviews (Cisneros/Hakius guitarless bass-riff drone, repetition-core) — arthurmag.com, allmusic.com, pitchfork.com
+- Revolver, "How Melvins Invented Sludge" (*Gluey Porch Treatments*, slowing hardcore) — revolvermag.com; Louder, "Crowbar: Bleeding For Metal" (B tuning) — loudersound.com; KaosMetal Crowbar explainer (pile-driver tempo, behind-beat drag) — kaosmetal.com
