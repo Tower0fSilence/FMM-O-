@@ -156,10 +156,14 @@ of specific songs.
 - **Fusion** — `quart` {0,5,10,15} pure stacked fourths (the quartal
   harmony of McLaughlin-era fusion; jazzguitar.be quartal lesson) and
   `m11` {0,3,10,17}.
-- **Prog-psych** — `7#9` {0,4,10,15} is the Hendrix chord: root, major
+- **Psychedelic** — `7#9` {0,4,10,15} is the Hendrix chord: root, major
   third, ♭7 and ♯9 over the root, as in "Purple Haze" (Fender, "What is
-  the 'Hendrix Chord'?"; Van der Bliek, Popular Music 2007). `maj#11`
-  {0,4,7,18} is the dreamy lydian ♯11 colour of psychedelic/prog harmony.
+  the 'Hendrix Chord'?"; Van der Bliek, Popular Music 2007). `7b9`
+  {0,4,7,13} dominant ♭9 is the exotic dominant of sixties psychedelia
+  (the Beatles' "I Want To Tell You" ♭9) and raga-drone harmony.
+- **Progressive** — `maj#11` {0,4,7,18} is the dreamy lydian ♯11 colour,
+  and `7#5` {0,4,8,10} is the dominant-augmented chord of Yes/ELP-era
+  prog harmony.
 - **Spiritual jazz** — `maj9#11` {0,4,11,18} and `sus2` {0,2,7,12}: the
   modal, drone-pedal frameworks of Alice Coltrane's harp/piano harmony
   ("Journey In Satchidananda", tamboura drone) and Pharoah Sanders,
