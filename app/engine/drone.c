@@ -393,7 +393,7 @@ void drone_init(void)
     chord_env = CHORD_PROF[0].atk_start;
     pick_env = 0.0f;
     par.gain = 0.65f; par.detune = 0.35f; par.trem_rate = 0.30f;
-    par.trem_depth = 0.22f; par.sub_vol = 0.5f; par.swell = 0.35f; par.solo_vol = 0.75f;
+    par.trem_depth = 0.10f; par.sub_vol = 0.5f; par.swell = 0.35f; par.solo_vol = 0.75f;
     par_tgt = par;
     env_well = 0.0f; sag = 0.0f; spk_hp = 0.0f;
     trem_phase = 0.0f; air_lp_l = air_lp_r = 0.0f; air_w = 0;
@@ -500,7 +500,7 @@ void drone_render(float *lr, uint32_t n)
     float c_solo_lp, c_hp, c_sag_a, c_sag_r, c_env, c_morph, c_solo_glide, c_airlp;
     float c_chord_atk, c_solo_atk, c_pick, c_vib;
 
-    trem_hz = 0.05f * fm_exp2f(par_tgt.trem_rate * 5.6439f);   /* 0.05..2.5 Hz: slow, never choppy */
+    trem_hz = 0.02f * fm_exp2f(par_tgt.trem_rate * 5.3219f);   /* 0.02..0.8 Hz: very slow swell only */
     /* generative evolution, once per block (timescales are seconds-to-minutes):
      * long LFOs, random-walk drifts, hold-time feedback buildup, voicing steps */
     {
@@ -517,7 +517,7 @@ void drone_render(float *lr, uint32_t n)
         drift_lp = ou_step(drift_lp, 0.05f, 0.10f, dt);
         drift_drv = ou_step(drift_drv, 0.05f, 0.08f, dt);
         for (j = 0; j < 5; j++)
-            drift_cents[j] = 10.0f * ou_step(drift_cents[j] / 10.0f, 0.02f, 0.22f, dt);  /* ~±12 cents */
+            drift_cents[j] = 4.0f * ou_step(drift_cents[j] / 4.0f, 0.02f, 0.22f, dt);  /* ~±5 cents */
         if (n >= gen_timer) {
             gen_step();
             gen_timer_reset();
@@ -531,7 +531,7 @@ void drone_render(float *lr, uint32_t n)
         s2 = fm_sinf(gen_ph[1] * 6.2831853f);
         s3 = fm_sinf(gen_ph[2] * 6.2831853f);
         gen_lp_mult = (0.62f + 0.75f * (0.5f + 0.5f * s1)) * fm_exp2f(drift_lp * 0.25f);
-        gen_det_mult = 0.55f + 0.90f * (0.5f + 0.5f * s2);
+        gen_det_mult = 0.85f + 0.30f * (0.5f + 0.5f * s2);   /* gentle: 0.85..1.15x */
         gen_drv_mult = (0.85f + 0.35f * (0.5f + 0.5f * s3)) * fm_exp2f(drift_drv * 0.15f);
         {
             static const float BOW_PERIOD[5] = {11.0f, 17.0f, 23.0f, 29.0f, 37.0f};
@@ -550,7 +550,7 @@ void drone_render(float *lr, uint32_t n)
                 bow_gain_v[jj] = (0.72f + 0.50f * bp) * fm_exp2f(drift_amp[jj] * 0.25f)
                                * (0.78f + 0.44f * (0.5f + 0.5f * fm_sinf(gen_ph_slow[0] * 6.2831853f)));
                 c_voice_v[jj] = lp_coeff(cp->lp_hz * gen_lp_mult * (0.60f + 0.80f * bp));
-                bow_wobble_v[jj] = 0.09f * fm_sinf(bow_ph[jj] * 6.2831853f);
+                bow_wobble_v[jj] = 0.04f * fm_sinf(bow_ph[jj] * 6.2831853f);   /* ±4 cents */
             }
             bow_noise_gain = 0.020f + 0.050f * (0.5f + 0.5f * fm_sinf(gen_ph_slow[0] * 6.2831853f + 1.57f));
             solo_swell = 0.70f + 0.50f * (0.5f + 0.5f * fm_sinf(gen_ph_slow[0] * 6.2831853f + 1.3f));
@@ -577,7 +577,7 @@ void drone_render(float *lr, uint32_t n)
     for (i = 0; i < n; i++) {
         float sum = 0.0f, ssum = 0.0f, x, y;
         int32_t k;
-        float det_now = 28.0f * par.detune;
+        float det_now = 12.0f * par.detune;   /* ±12 cents max per side (was 28: too drastic) */
 
         par.gain += (par_tgt.gain - par.gain) * 0.002f;
         par.detune += (par_tgt.detune - par.detune) * 0.002f;
@@ -643,7 +643,7 @@ void drone_render(float *lr, uint32_t n)
             if (vib_phase >= 1.0f) vib_phase -= 1.0f;
             am_phase += sp->am_hz / DRONE_SR;
             if (am_phase >= 1.0f) am_phase -= 1.0f;
-            vib_semi = solo_vib_env * sp->vib_cents * fm_sinf(vib_phase * 6.2831853f) / 100.0f;  /* cents -> semitones */
+            vib_semi = solo_vib_env * sp->vib_cents * 0.7f * fm_sinf(vib_phase * 6.2831853f) / 100.0f;  /* cents -> semitones, gentled */
             if (sp->am_depth > 0.0f)
                 am_gain = 1.0f - sp->am_depth * (0.5f - 0.5f * fm_cosf(am_phase * 6.2831853f));
             base = solo_target();

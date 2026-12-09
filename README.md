@@ -166,7 +166,7 @@ through the companion services); swapping the embedded set is a
 | LFO button | solo octave up (0→1→2→0) |
 | GLO button | growl vowel cycle (AH→EH→EE→OH→OO) |
 | EDIT button | cabinet IR (same as SELECT knob) |
-| K1 / K2 / K3 / K4 | GAIN (amp drive) · DETUNE · TREM (rate, max 2.5 Hz) · SUB (sub-bass oscillator level; default = half) |
+| K1 / K2 / K3 / K4 | GAIN (amp drive) · DETUNE (max ±12¢/side) · TREM (rate 0.02–0.8 Hz, depth 10%) · SUB (sub-bass oscillator level; default = half) |
 | SELECT knob | cabinet IR |
 | ALGO knob | solo level |
 | PRESET knob | chord transpose, semitone |

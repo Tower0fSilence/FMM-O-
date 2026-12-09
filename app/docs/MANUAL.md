@@ -43,7 +43,7 @@ next key replaces it.
 ## Controls
 
 - **K1 GAIN · K2 DETUNE · K3 TREM · K4 SUB** — amp drive, spread of the
-  detuned pairs, tremolo rate (slow, max 2.5 Hz), sub-bass oscillator level
+  detuned pairs (max ±12 cents a side), tremolo rate (0.02–0.8 Hz, subtle), sub-bass oscillator level
   (default half). There is no AIR knob any more: the room feedback is fixed
   and subtle internally, and its delays no longer move.
 - **SELECT** (or EDIT) cycles the cabinet IR — six real measured

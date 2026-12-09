@@ -49,7 +49,7 @@ extern const char *const drone_vowel_name[DRONE_NVOWEL];
 typedef struct {
     float gain;        /* 0..1 amp drive */
     float detune;      /* 0..1 spread of detuned pairs, cents */
-    float trem_rate;   /* 0..1 -> 0.05..2.5 Hz (slow; never choppy) */
+    float trem_rate;   /* 0..1 -> 0.02..0.8 Hz (very slow swell only) */
     float trem_depth;  /* 0..1 */
     float sub_vol;     /* 0..1 sub-bass oscillator level (0.5 = half, the default) */
     float swell;       /* 0..1 chord attack 0.05..6 s */

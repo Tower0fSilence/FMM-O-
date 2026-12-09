@@ -47,7 +47,7 @@ static void apply_panel(void)
     p.gain = (float)set.gain / 127.0f;
     p.detune = (float)set.detune / 127.0f;
     p.trem_rate = (float)set.trem / 127.0f;
-    p.trem_depth = 0.22f;                /* gentle by default: drone first, tremolo is the knob's rate */
+    p.trem_depth = 0.10f;                /* subtle by default: drone first, tremolo is the knob's rate */
     p.sub_vol = (float)set.sub_vol / 127.0f;
     p.swell = 0.55f;                     /* fixed slow bow-like attack (feedback bloom) */
     p.solo_vol = (float)set.solo_vol / 127.0f;
