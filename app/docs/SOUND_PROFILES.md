@@ -172,6 +172,15 @@ of specific songs.
   {0,1,2,7} secundal tone cluster over a tonal-centre fifth: Cecil
   Taylor's clusters and Ornette Coleman's pedal-centre harmolodics
   (thejazzpianosite.com free-jazz lessons).
+- **Stoner** — `mpent` {0,3,5,7} minor-pentatonic stack and `dor`
+  {0,3,7,14} dorian add9: stoner riffs are minor-pentatonic/blues power
+  chords, with the dorian major 6th brightening the minor key (Kyuss,
+  Fu Manchu; music-scale.com stoner/desert-rock progressions).
+- **Sludge** — `phr` {0,1,3,7} phrygian minor (♭2) and `blues` {0,3,6,7}
+  minor-blues stack (♭3, ♯4, 5): Eyehategod's "Blank" mixes natural
+  minor, phrygian ♭2 and the blues ♭5 (Does It Doom podcast lesson), and
+  NOLA sludge generally adds tritones and minor 2nds to blues/minor-
+  pentatonic cells (melodigging.com sludge and NOLA sludge pages).
 
 ## Preset tables
 

@@ -116,6 +116,10 @@ sounds as F#m9. OCT+ steps up the list, OCT− steps down, wrapping around.
 | 25 | clus | free jazz — tone cluster over the fifth |
 | 26 | 7#5 | progressive — dominant augmented |
 | 27 | 7b9 | psychedelic — dominant flat nine |
+| 28 | mpent | stoner — minor pentatonic stack |
+| 29 | dor | stoner — dorian add9 |
+| 30 | phr | sludge — phrygian minor (♭2) |
+| 31 | blues | sludge — minor blues stack (♭3, ♯4, 5) |
 
 A sub sine always tracks the chord fundamental (f/2 or f/4, ENV button).
 The **PRESET knob** selects the chord timbre (electric guitar / electric

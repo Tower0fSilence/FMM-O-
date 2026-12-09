@@ -17,7 +17,7 @@ const char *const drone_fund_name[DRONE_NFUND] = {
 };
 const char *const drone_struct_name[DRONE_NSTRUCT] = {
     "5", "m", "5b5", "sus4", "m9", "m13", "maj9", "maj7#11", "-Yo", "-Clus1", "-Clus2", "-In", "mb5", "7b5",
-    "m7b5", "m#5", "dim", "aug", "quart", "m11", "7#9", "maj#11", "maj9#11", "sus2", "wtone", "clus", "7#5", "7b9",
+    "m7b5", "m#5", "dim", "aug", "quart", "m11", "7#9", "maj#11", "maj9#11", "sus2", "wtone", "clus", "7#5", "7b9", "mpent", "dor", "phr", "blues",
 };
 const char *const drone_struct_cat[DRONE_NSTRUCT] = {
     "DOOM METAL", "DOOM METAL", "DOOM METAL", "DOOM METAL",
@@ -28,6 +28,7 @@ const char *const drone_struct_cat[DRONE_NSTRUCT] = {
     "FUSION", "FUSION", "PSYCH", "PROG",
     "SPIRITUAL", "SPIRITUAL", "FREE JAZZ", "FREE JAZZ",
     "PROG", "PSYCH",
+    "STONER", "STONER", "SLUDGE", "SLUDGE",
 };
 const char *const drone_cab_name[DRONE_NCAB] = {
     "COOKIE MONSTER", "OCTOBER 32TH", "KITTEN SLAYER",
@@ -56,6 +57,8 @@ static const int8_t STRUCT_OFF[DRONE_NSTRUCT][4] = {
     {0, 4, 11, 18}, {0, 2, 7, 12},   /* maj9#11, sus2: spiritual jazz */
     {0, 2, 4, 6}, {0, 1, 2, 7},      /* wtone, clus: free jazz */
     {0, 4, 8, 10}, {0, 4, 7, 13},   /* 7#5: prog, 7b9: psych */
+    {0, 3, 5, 7}, {0, 3, 7, 14},    /* mpent, dor: stoner */
+    {0, 1, 3, 7}, {0, 3, 6, 7},     /* phr, blues: sludge */
 };
 /* per-chord-timbre playback offset on the shared sample (E.BASS plays it an octave down) */
 static const int8_t CHORD_INST_OFF[DRONE_NCHORD_INST] = {0, -12, 0, 0, 0, 0, 0, 0, 0};

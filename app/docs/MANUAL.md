@@ -18,7 +18,7 @@ next key replaces it.
   m11 voicings in fusion, the Hendrix 7#9 and 7b9 in psychedelic,
   maj#11 and 7#5 in progressive,
   lydian/open-modal colours in spiritual jazz, and whole-tone/cluster
-  stacks in free jazz. See `docs/SOUND_PROFILES.md` §7. The screen shows the combined chord name (fundamental +
+  stacks in free jazz, minor-pentatonic/dorian in stoner and phrygian/blues-dissonant in sludge. See `docs/SOUND_PROFILES.md` §7. The screen shows the combined chord name (fundamental +
   structure) and the structure's kind. A change morphs slowly, like hands
   moving on strings.
 - **Held chords evolve.** Leave a chord playing for minutes and it keeps
