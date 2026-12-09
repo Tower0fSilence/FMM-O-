@@ -88,17 +88,18 @@ expect rev 0
 tap ARP
 wait 30
 expect rev 1
-# SEQ cycles the feedback fade time: 30S (0) -> 60S (1) -> ... -> 480S (4) -> 30S
-expect fb 0
+# SEQ cycles the SOLO cabinet IR (chord IR is the EDIT button); wraps after 6
+expect cabso 0
 tap SEQ
 wait 30
-expect fb 1
+expect cabso 1
+tap SEQ
 tap SEQ
 tap SEQ
 tap SEQ
 tap SEQ
 wait 30
-expect fb 0
+expect cabso 0
 # the drone is sounding on its own (always-on stack)
 wav drone.wav
 wait 200
@@ -112,6 +113,7 @@ reboot
 wait 600
 expect chord 9
 expect cab 1
+expect cabso 0
 expect chordinst 0
 expect soloinst 4
 expect vowel 1
@@ -224,3 +226,14 @@ wait 30
 expect subdiv 1
 tap FX
 wait 30
+# SCREAM is the last preset (index 11, +12 range): cycle SEL from GROWL(4) to it
+tap SEL
+tap SEL
+tap SEL
+tap SEL
+tap SEL
+tap SEL
+tap SEL
+wait 30
+expect soloinst 11
+expect solo 83

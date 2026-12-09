@@ -206,7 +206,7 @@ through the companion services); swapping the embedded set is a
 | GLO button | growl vowel cycle (AH→EH→EE→OH→OO) |
 | EDIT button | cabinet IR |
 | ARP button | granular reverb level: OFF → SUBTLE (default) → MORE → BIG |
-| SEQ button | feedback fade-in time: 30S → 60S → 120S → 240S → 480S (default 30S) |
+| SEQ button | solo cabinet IR (chord cabinet is EDIT) |
 | K1 / K2 / K3 / K4 | SOLO VOL · FB TIME (feedback fade-in 30–480 s, log) · FB DENSITY (room-feedback amount) · solo instrument (like SEL); on the FX page they edit the solo instrument's timbre |
 | SELECT knob | chord volume |
 | ALGO knob | stage next chord structure (engages on next left key) |

@@ -23,20 +23,19 @@
  * host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 
-#define SET_MAGIC 0x464D4F47u            /* "FMOG" */
+#define SET_MAGIC 0x464D4F48u            /* "FMOH" */
 typedef struct {
     uint32_t magic;
     uint8_t solo_vol, chord_vol, fb_knob, fb_den;   /* panel values 0..127 (home knobs) */
     uint8_t rev_knob, swell, sub_vol;   /* chord reverb (ARP) / chord-page swell + sub level */
     uint8_t ipar[DRONE_NSOLO_INST][7];   /* per-solo-instrument timbre panels (FX page) */
-    uint8_t cab, fund;                     /* fund: left-key fundamental 0..11 */
+    uint8_t cab, cab_solo, fund;           /* fund: left-key fundamental 0..11 */
     uint8_t solo_key;                    /* right-key index from the fixed solo base, 0..28 */
     uint8_t chord_inst, solo_inst;       /* timbre indices (engine tables) */
     uint8_t sub_down;                    /* sub-bass oscillator: 1 = f/2, 2 = f/4 */
     uint8_t solo_oct;                    /* solo's own octave steps, 0..2 */
     uint8_t growl_vowel;                 /* growl vowel shaper: 0..4 (AH EH EE OH OO) */
     uint8_t rev;                         /* granular reverb level: 0 off, 1 subtle (default), 2 more, 3 big */
-    uint8_t fb_idx;                      /* feedback fade time index: 30/60/120/240/480 s (default 30 s) */
     int8_t struct_pend;                  /* staged structure (ALGO knob), engages on next left key */
     int8_t struct_idx;                   /* engaged chord structure (voicing) 0..27 */
 } settings_t;
@@ -49,8 +48,6 @@ static volatile uint8_t panicked;
 static const char *const ENC_NAME[NE] = {"SELECT", "ALGO", "PRESET", "K1", "K2", "K3", "K4"};
 static const char *const REV_NAME[4] = {"OFF", "SUBTLE", "MORE", "BIG"};
 static const uint8_t REV_KNOB[4] = {0, 38, 76, 127};   /* ARP reverb presets on the FX-page knob scale */
-static const char *const FB_NAME[5] = {"30S", "60S", "120S", "240S", "480S"};
-static const uint8_t FB_KNOB[5] = {0, 32, 64, 95, 127};   /* SEQ presets on the K2 log scale */
 static float fb_time_of(uint8_t knob)   /* K2: 0..127 -> 30..480 s feedback fade-in */
 {
     return 30.0f * fm_exp2f((float)knob / 127.0f * 4.0f);
@@ -86,6 +83,7 @@ static void apply_panel(void)
     drone_set_sub_div(set.sub_down);
     drone_set_structure(set.struct_idx);
     drone_set_cab(set.cab);
+    drone_set_cab_solo(set.cab_solo);
 }
 
 static void settings_defaults(void)
@@ -94,21 +92,20 @@ static void settings_defaults(void)
     set.solo_vol = 96; set.chord_vol = 127; set.fb_knob = 0; set.fb_den = 127;
     set.rev_knob = 38; set.swell = 70; set.sub_vol = 64;
     { int j; for (j = 0; j < DRONE_NSOLO_INST; j++) { set.ipar[j][0] = 120; set.ipar[j][1] = 52; set.ipar[j][2] = set.ipar[j][3] = set.ipar[j][4] = set.ipar[j][5] = set.ipar[j][6] = 0; } }
-    set.cab = 0; set.fund = 0;
+    set.cab = 0; set.cab_solo = 0; set.fund = 0;
     set.solo_key = 0;
     set.chord_inst = 0; set.solo_inst = 0;
     set.sub_down = 1; set.solo_oct = 0; set.growl_vowel = 0;
     set.rev = 1;   /* subtle granular reverb by default */
-    set.fb_idx = 0;   /* feedback fades in/out over 30 s by default */
     set.struct_idx = 0; set.struct_pend = 0;
 }
 static void settings_load(void)
 {
     if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC
         || set.solo_vol > 127u || set.chord_vol > 127u || set.fb_knob > 127u || set.fb_den > 127u || set.swell > 127u || set.sub_vol > 127u || set.rev_knob > 127u
-        || set.cab >= DRONE_NCAB || set.fund >= DRONE_NFUND
+        || set.cab >= DRONE_NCAB || set.cab_solo >= DRONE_NCAB || set.fund >= DRONE_NFUND
         || set.solo_key > 28u || set.chord_inst >= DRONE_NCHORD_INST || set.solo_inst >= DRONE_NSOLO_INST
-        || set.sub_down < 1u || set.sub_down > 2u || set.solo_oct > 2u || set.growl_vowel >= DRONE_NVOWEL || set.rev > 3u || set.fb_idx > 4u
+        || set.sub_down < 1u || set.sub_down > 2u || set.solo_oct > 2u || set.growl_vowel >= DRONE_NVOWEL || set.rev > 3u
         || set.struct_idx < 0 || set.struct_idx >= DRONE_NSTRUCT || set.struct_pend < 0 || set.struct_pend >= DRONE_NSTRUCT)
         settings_defaults();
     { int j, bad = 0; for (j = 0; j < DRONE_NSOLO_INST * 7; j++) if (((uint8_t *)set.ipar)[j] > 127u) bad = 1; if (bad) settings_defaults(); }
@@ -260,7 +257,7 @@ static void speak(void)
         text_cat(t, ". REVERB ");
         text_cat(t, REV_NAME[set.rev]);
         text_cat(t, ". FEEDBACK FADE ");
-        text_cat(t, FB_NAME[set.fb_idx]);
+        { char fb[12]; int_text((int32_t)(fb_time_of(set.fb_knob) + 0.5f), fb); text_cat(t, fb); text_cat(t, "S"); }
         text_cat(t, ". SOLO ");
         text_cat(t, drone_solo_inst_name[set.solo_inst]);
         if (set.solo_inst == DRONE_GROWL_INST) {
@@ -342,6 +339,17 @@ static void cycle_cab(int32_t d)
     n[0] = 0;
     text_cat(n, drone_cab_name[set.cab]);
     app_say("CAB IR", n);
+}
+static void cycle_cab_solo(int32_t d)
+{
+    int32_t c = (int32_t)set.cab_solo + d;
+    char n[24];
+    set.cab_solo = (uint8_t)(((c % DRONE_NCAB) + DRONE_NCAB) % DRONE_NCAB);
+    set_dirty = 1;
+    drone_set_cab_solo(set.cab_solo);
+    n[0] = 0;
+    text_cat(n, drone_cab_name[set.cab_solo]);
+    app_say("SOLO CAB", n);
 }
 static void cycle_structure(int32_t d)   /* OCT±: voicing only; fundamental and solo untouched */
 {
@@ -450,12 +458,8 @@ static void input(void)
         }
         else if (k == B_EDIT)
             cycle_cab(1);
-        else if (k == B_SEQ) {
-            set.fb_idx = (uint8_t)((set.fb_idx + 1) % 5);
-            set.fb_knob = FB_KNOB[set.fb_idx];
-            set_dirty = 1;
-            apply_panel();
-            app_say("FB FADE", FB_NAME[set.fb_idx]);
+        else if (k == B_SEQ) {   /* solo cabinet IR (chord IR is EDIT) */
+            cycle_cab_solo(1);
         }
         else if (k == B_ARP) {
             set.rev = (uint8_t)((set.rev + 1) % 4);
@@ -525,7 +529,6 @@ static void input(void)
             app_say("SOLO VOL", t);
         } else if (k == EN_K2) {   /* feedback fade-in time, 30..480 s log (panel 0..127); SEQ steps presets */
             set.fb_knob = (uint8_t)clampi((int32_t)set.fb_knob + 2 * (e > 0 ? 1 : -1), 0, 127);
-            set.fb_idx = (uint8_t)(set.fb_knob < 16 ? 0 : set.fb_knob < 48 ? 1 : set.fb_knob < 80 ? 2 : set.fb_knob < 111 ? 3 : 4);
             set_dirty = 1;
             apply_panel();
             int_text((int32_t)(fb_time_of(set.fb_knob) + 0.5f), t);
@@ -1035,8 +1038,8 @@ int app_expect(const char *what, int *got)
         *got = (int32_t)(drone_solo_midi() + 0.5f);
     else if (!strcmp(what, "rev"))
         *got = set.rev;
-    else if (!strcmp(what, "fb"))
-        *got = set.fb_idx;
+    else if (!strcmp(what, "cabso"))
+        *got = set.cab_solo;
     else if (!strcmp(what, "chordinst"))
         *got = set.chord_inst;
     else if (!strcmp(what, "soloinst"))

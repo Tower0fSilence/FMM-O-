@@ -97,9 +97,9 @@ presets from 7/3 on are appended and append-only.
   *breathy vibrato trailing*, hollow and increasingly synthetic.
 - Morten Gass: organ, Mellotron, Fender Rhodes, Moog, baritone guitar
   (tremolo chords on "Komm Zurück Zu Mir").
-- Encoded: `DARKJAZZ` sax — slow 0.5 s breath swell from 0.12, LP 950,
-  high breath noise, tiny 8¢ vibrato, low drive (clean, distant); `ORGAN`
-  lead — triangle, 0.3 s swell, minimal vibrato; chord `ORG PAD` —
+  Encoded: the `BAR.SAX` base shaped breathy on the FX page (slow swell,
+  LP ~950, high NOISE, tiny VIBRATO, low DRIVE — the old DARKJAZZ preset
+  was dropped in favour of BAR.SAX + FX); `ORGAN` lead — sine-blend,
   1.0 s attack triangle pads for the endless organ/mellotron chord beds.
 
 ## 4. Gagaku
@@ -127,8 +127,9 @@ presets from 7/3 on are appended and append-only.
 - **Cello**: Alison Chesley (Helen Money) "emulate[s] the extreme distortion
   and feedback of an electric guitar played through a giant stack", opening
   for Earth/Neurosis/Shellac with aggressively amplified, looped, distorted
-  cello. → `AMP CELLO`: fast slash attack (0.12 s), drive 1.35, noise 0.08,
-  24¢ vibrato. The original `CELLO` preset stays the classical bowed voice.
+  cello. The `CELLO` preset is the bowed base (its attack spec carries
+  the slash character); the distorted Helen Money route is CELLO + FX
+  DRIVE/FORMANT (the separate AMP CELLO preset was dropped in the trim).
 - **Bassoon**: kept as the reedy double-reed tenor voice (square + nasal
   550 Hz formant); no canonical doom reference — a parameterisation by analogy.
 - **Growl**: noise + vowel shaper (see README) — gated noise exciter through
@@ -231,27 +232,18 @@ of specific songs.
 
 | # | Preset | Basis | Character |
 |---|--------|-------|-----------|
-| 0 | E.GUITAR | generic lead guitar | bright saw, fast |
-| 1 | E.BASS | generic electric bass | sine/saw, dark, strong sub |
-| 2 | CELLO | classical bowed cello | slow swell, 28¢ vibrato, bow noise |
-| 3 | BAR.SAX | baritone sax | square, breathy growl AM |
-| 4 | GROWL | noise + vowel shaper | gated noise + buzz, vowels AH–OO |
-| 5 | BASSOON | bassoon | nasal square, 550 Hz formant |
-| 6 | KB LEAD | synth lead | wide-detune saw/square |
-| 7 | SUNN BOW | bowed/Ebow guitar | 0.8 s swell, 30¢ vib, bow noise |
-| 8 | PEDAL STK | RAT/Life-Pedal → Model T | drive 1.45, dark LP 1850 |
-| 9 | TREM PICK | tremolo picking | 11 Hz AM chop |
-| 10 | SLEEP LD | Pike: compressed sustain lead | drive 1.4, +6 dB @ 650 Hz |
-| 11 | FUZZ DOOM | Electric Wizard stacked fuzz | square, LP 1500, grit, mid formant |
-| 12 | SLUDGE BS | split clean/dirty bass | sine/saw, drive 1.3, sub ×1.25 |
-| 13 | AMP CELLO | Helen Money distorted cello | drive 1.35, noise, slash attack |
-| 14 | DARKJAZZ | Bohren sax | breath swell, LP 950, clean |
-| 15 | HICHIRIKI | gagaku main melody | enbai wobble 35¢, penetrating formants |
-| 16 | RYUTEKI | gagaku bamboo flute | triangle, breath chiff |
-| 17 | ORGAN | Bohren organ | sine-blend swell lead |
-| 18 | BLACK ONE | *Black One* (2005) (§6) | tremolo-picked lead, screech + hiss |
-| 19 | LIFE METAL | *Life Metal*/*Pyroclasts* (2019) (§6) | bright modal lead, tape clarity |
-| 20 | SITAR | sitar | bright pluck, javari buzz, sympathetic shimmer |
+| 0 | E.GUITAR | electric guitar | clean saw lead (craft on FX page) |
+| 1 | E.BASS | electric bass guitar | clean sine-saw bass, −12 range |
+| 2 | CELLO | cello | bowed base (distorted route via FX DRIVE/FORMANT) |
+| 3 | BAR.SAX | baritone saxophone | reed base (breathy Bohren colour via FX NOISE/AM) |
+| 4 | GROWL | growl vocal | false-fold vowel voice |
+| 5 | BASSOON | bassoon | nasal double reed |
+| 6 | SUNN BOW | eBow guitar | slow swell lead |
+| 7 | TREM PICK | electric guitar | tremolo-picked chop (AM via FX) |
+| 8 | FUZZ DOOM | electric guitar | stacked fuzz lead |
+| 9 | ORGAN | organ/keyboard | drawbar sine-blend |
+| 10 | SITAR | sitar | jawari pluck, sympathetic shimmer |
+| 11 | SCREAM | scream vocal | false-fold scream, +12 range |
 
 Factory bases are clean (waveform, register and attack only — no formant
 boost, AM, vibrato, noise or drive colouring); shape each instrument on
@@ -285,14 +277,14 @@ Changing note or chord used to only retarget the steady-state envelopes:
 every instrument faded in the same way. The rebuild gives each instrument
 its own attack, from research into physical and software practice:
 
-- **Bowed strings** (CELLO, AMP CELLO, SUNN BOW). Sample libraries put the
+- **Bowed strings** (CELLO, SUNN BOW). Sample libraries put the
   attack in a short accent overlay (marcato/staccato burst) over a
   soft-started sustain, with ~50 ms of bow pre-roll noise before the tone
   lands (CineStrings SOLO / Impact Soundworks TACT "Smart Attack"
   documentation). Modelled: bow-noise burst (80–90 ms) + brief brightness,
   pitch catch-up scoop settling over ~120 ms, no amplitude decay. The
   eBow (SUNN BOW) is the opposite: near-zero burst, slow pitch settle.
-- **Single reeds** (BAR.SAX, BASSOON, DARKJAZZ, HICHIRIKI). UNSW
+- **Single reeds** (BAR.SAX, BASSOON). UNSW
   measurements (Li et al., ISMRA 2016): tongued attacks rise exponentially
   at 560 dB/s (normal) to 1240 dB/s (sforzando); saxophone tongue contact
   lasts ~25 ms (Frontiers in Psychology, 2014). Modelled: 40–50 ms tongue
@@ -310,7 +302,8 @@ its own attack, from research into physical and software practice:
   sympathetic-string shimmer (wide detune).
 - **Organ / synth lead** (ORGAN, KB LEAD): near-transientless swell
   (organ, tiny key click) or a punchy brightness blip (synth lead).
-- **Flute** (RYUTEKI): breath chiff — short noise burst at onset.
+- **Scream** (preset 11): false-fold scream — harsh onset burst, pitch
+dropping in from above, +12 register.
 - **Chord stack.** The EBow sample loop has no note attack of its own;
   attacks come from the pick transient, now per timbre: E.GUITAR a hard
   35 ms bright pick, E.BASS a rounder 60 ms thump, PAD/SHO PAD/ORG PAD
@@ -378,6 +371,19 @@ selection; `drone_set_solo_params` rebuilds the live profile). Global
 amp/FX parameters (gain, distortion, detune spread, tremolo, sub
 level, reverb wets) keep the fixed defaults they had when the FX page
 was global.
+
+## 11. Trim, scream, and per-section cabinets
+
+Solo palette trimmed from 21 to 12 at the user's direction (dropped:
+KB LEAD, PEDAL STK, SLEEP LD, SLUDGE BS, AMP CELLO, DARKJAZZ,
+HICHIRIKI, RYUTEKI, BLACK ONE, LIFE METAL — the last two survive as
+chord timbres). AMP CELLO's distorted-cello recipe and DARKJAZZ's
+breathy Bohren sax are reachable from the CELLO and BAR.SAX bases on
+the FX page. **SCREAM** (preset 11) added: false-fold scream voice,
++12 register, harsh onset. Cabinets are now per-section: chord stack
+and solo voice each run through their own amp/cabinet chain with
+their own IR (EDIT selects the chord IR, SEQ the solo IR), summed
+after the cabinets.
 
 ## Sources
 

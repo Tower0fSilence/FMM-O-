@@ -26,7 +26,7 @@ next key replaces it.
   LFOs plus random walks), an extension voice steps a semitone or two every
   half-minute or so, and the room feedback fades slowly in and out over
   the hold (the **K2** knob sets the fade-in time, 30 s by default up to
-  480 s; **SEQ** steps 30/60/120/240/480 s) — watch the `HOLD` clock. The chord itself never changes identity;
+  480 s; **SEQ** cycles the solo cabinet IR) — watch the `HOLD` clock. The chord itself never changes identity;
   only the next key replaces it.
 - **Right keys are solo only** — a sustaining lead in the chosen timbre. It
   is a separate instrument with its own fixed base (B3 upwards): changing
@@ -47,10 +47,9 @@ next key replaces it.
   transient, bright), electric bass guitar (dark, fundamental-heavy), pad
   (slow swell), plus SUNN GTR, FUZZ GTR, SHO PAD, ORG PAD, BLACK ONE and
   LIFE METAL (the last two from the official album releases).
-- **SEL** cycles the solo preset (21): electric guitar, bass guitar, cello,
-  baritone saxophone, growl vocal, bassoon, lead keyboard, and the research
-  presets SUNN BOW, PEDAL STK, TREM PICK, SLEEP LD, FUZZ DOOM, SLUDGE BS,
-  AMP CELLO, DARKJAZZ, HICHIRIKI, RYUTEKI, ORGAN, BLACK ONE, LIFE METAL, SITAR — see
+- **SEL** cycles the solo preset (12): electric guitar, bass guitar, cello,
+  baritone saxophone, growl vocal, bassoon, eBow guitar, tremolo-picked
+guitar, stacked fuzz lead, organ, sitar and scream vocal — see
   `docs/SOUND_PROFILES.md` for the evidence behind each. Each preset plays
   in its own register (bass-family presets an octave below the key base,
   hichiriki/ryūteki an octave above); the screen note name always shows
