@@ -15,8 +15,9 @@ next key replaces it.
 - **Held chords evolve.** Leave a chord playing for minutes and it keeps
   moving on its own: detune, brightness and drive drift slowly (long-period
   LFOs plus random walks), an extension voice steps a semitone or two every
-  half-minute or so, and the room feedback builds the longer the chord
-  holds — watch the `HOLD` clock. The chord itself never changes identity;
+  half-minute or so, and the room feedback fades slowly in and out over
+  the hold (the **SEQ** button sets the fade-in time: 30 s by default,
+  up to 480 s) — watch the `HOLD` clock. The chord itself never changes identity;
   only the next key replaces it.
 - **Right keys are solo only** — a sustaining lead in the chosen timbre. Its
   pitch is counted from a floor that stays at least one octave above the top

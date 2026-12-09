@@ -21,8 +21,9 @@
  * three incommensurate long LFOs (47/83/131 s) and slow random-walk drifts
  * move detune, brightness, drive and per-voice tuning; every ~18-50 s an
  * extension voice steps a semitone or two and glides there; and the room-air
- * feedback gain builds with hold time (x0.55 -> x1.0 over ~3 min, capped
- * below instability) — feedback after some time, as in a real amp/room.
+ * feedback gain fades slowly in and out over the hold (triangle cycle of
+ * fb_time seconds up, fb_time down; fb_time adjustable, 30 s minimum) —
+ * feedback after some time, ebbing and swelling as in a real amp/room.
  * The chord identity never changes on its own: root and palette stay put
  * until the next key.
  */
@@ -53,6 +54,7 @@ typedef struct {
     float trem_depth;  /* 0..1 */
     float sub_vol;     /* 0..1 sub-bass oscillator level (0.5 = half, the default) */
     float rev_wet;     /* 0..0.4 granular reverb wet gain (0.12 = subtle, the default) */
+    float fb_time;     /* seconds for room feedback to fade fully in (and out), >= 30 */
     float swell;       /* 0..1 chord attack 0.05..6 s */
     float solo_vol;    /* 0..1 solo voice level into the amp */
 } drone_params_t;

@@ -18,7 +18,7 @@ int main(void)
     double peak_all = 0.0;
     drone_init();
     p.gain = 88.0f / 127.0f; p.detune = 45.0f / 127.0f; p.trem_rate = 38.0f / 127.0f;
-    p.trem_depth = 0.55f; p.sub_vol = 64.0f / 127.0f; p.rev_wet = 0.12f; p.swell = 0.35f; p.solo_vol = 96.0f / 127.0f;
+    p.trem_depth = 0.55f; p.sub_vol = 64.0f / 127.0f; p.rev_wet = 0.12f; p.fb_time = 30.0f; p.swell = 0.35f; p.solo_vol = 96.0f / 127.0f;
     drone_params(&p);
     drone_set_chord(0);            /* E5, floor = 28+19+12 = 59 */
     drone_set_cab(0);

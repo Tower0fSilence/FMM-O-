@@ -18,7 +18,7 @@
  * host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 
-#define SET_MAGIC 0x464D4F36u            /* "FMO6" */
+#define SET_MAGIC 0x464D4F37u            /* "FMO7" */
 typedef struct {
     uint32_t magic;
     uint8_t gain, detune, trem, sub_vol, solo_vol;   /* panel values 0..127 (K4 = SUB level) */
@@ -29,6 +29,7 @@ typedef struct {
     uint8_t solo_oct;                    /* extra octaves above the floor, 0..2 */
     uint8_t growl_vowel;                 /* growl vowel shaper: 0..4 (AH EH EE OH OO) */
     uint8_t rev;                         /* granular reverb level: 0 off, 1 subtle (default), 2 more, 3 big */
+    uint8_t fb_idx;                      /* feedback fade time index: 30/60/120/240/480 s (default 30 s) */
     int8_t transpose;                    /* chord root transpose, semitones -12..12 */
     int8_t goct;                         /* global octave -1..1 */
 } settings_t;
@@ -40,6 +41,8 @@ static const char *const ENC_NAME[NE] = {"SELECT", "ALGO", "PRESET", "K1", "K2",
 static const char *const PAR_NAME[4] = {"GAIN", "DETUNE", "TREM", "SUB"};
 static const char *const REV_NAME[4] = {"OFF", "SUBTLE", "MORE", "BIG"};
 static const float REV_WET[4] = {0.0f, 0.12f, 0.24f, 0.40f};
+static const char *const FB_NAME[5] = {"30S", "60S", "120S", "240S", "480S"};
+static const float FB_TIME[5] = {30.0f, 60.0f, 120.0f, 240.0f, 480.0f};
 
 static int32_t clampi(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -53,6 +56,7 @@ static void apply_panel(void)
     p.trem_depth = 0.10f;                /* subtle by default: drone first, tremolo is the knob's rate */
     p.sub_vol = (float)set.sub_vol / 127.0f;
     p.rev_wet = REV_WET[set.rev];
+    p.fb_time = FB_TIME[set.fb_idx];
     p.swell = 0.55f;                     /* fixed slow bow-like attack (feedback bloom) */
     p.solo_vol = (float)set.solo_vol / 127.0f;
     drone_params(&p);
@@ -77,6 +81,7 @@ static void settings_defaults(void)
     set.chord_inst = 0; set.solo_inst = 0;
     set.sub_down = 1; set.solo_oct = 0; set.growl_vowel = 0;
     set.rev = 1;   /* subtle granular reverb by default */
+    set.fb_idx = 0;   /* feedback fades in/out over 30 s by default */
     set.transpose = 0; set.goct = 0;
 }
 static void settings_load(void)
@@ -85,7 +90,7 @@ static void settings_load(void)
         || set.gain > 127u || set.detune > 127u || set.trem > 127u || set.sub_vol > 127u || set.solo_vol > 127u
         || set.cab >= DRONE_NCAB || set.chord >= DRONE_NCHORD
         || set.solo_key > 28u || set.chord_inst >= DRONE_NCHORD_INST || set.solo_inst >= DRONE_NSOLO_INST
-        || set.sub_down < 1u || set.sub_down > 2u || set.solo_oct > 2u || set.growl_vowel >= DRONE_NVOWEL || set.rev > 3u
+        || set.sub_down < 1u || set.sub_down > 2u || set.solo_oct > 2u || set.growl_vowel >= DRONE_NVOWEL || set.rev > 3u || set.fb_idx > 4u
         || set.transpose < -12 || set.transpose > 12 || set.goct < -1 || set.goct > 1)
         settings_defaults();
 }
@@ -215,6 +220,8 @@ static void speak(void)
         text_cat(t, drone_cab_name[set.cab]);
         text_cat(t, ". REVERB ");
         text_cat(t, REV_NAME[set.rev]);
+        text_cat(t, ". FEEDBACK FADE ");
+        text_cat(t, FB_NAME[set.fb_idx]);
         text_cat(t, ". SOLO ");
         text_cat(t, drone_solo_inst_name[set.solo_inst]);
         if (set.solo_inst == DRONE_GROWL_INST) {
@@ -363,6 +370,12 @@ static void input(void)
         }
         else if (k == B_EDIT)
             cycle_cab(1);
+        else if (k == B_SEQ) {
+            set.fb_idx = (uint8_t)((set.fb_idx + 1) % 5);
+            set_dirty = 1;
+            apply_panel();
+            app_say("FB FADE", FB_NAME[set.fb_idx]);
+        }
         else if (k == B_ARP) {
             set.rev = (uint8_t)((set.rev + 1) % 4);
             set_dirty = 1;
@@ -490,6 +503,13 @@ static void draw(void)
         }
         cv_text(150, 106, &FONT_XS, "OCT", C_GRAY);
         cv_text(178, 106, &FONT_XS, o, C_HI);
+        {
+            char fb[8];
+            fb[0] = 0;
+            text_cat(fb, "FB ");
+            text_cat(fb, FB_NAME[set.fb_idx]);
+            cv_text(196, 106, &FONT_XS, fb, C_DIM);
+        }
     }
     cv_blit(0, 48);
 
@@ -609,6 +629,8 @@ int app_expect(const char *what, int *got)
         *got = set.sub_vol;
     else if (!strcmp(what, "rev"))
         *got = set.rev;
+    else if (!strcmp(what, "fb"))
+        *got = set.fb_idx;
     else if (!strcmp(what, "solovol"))
         *got = set.solo_vol;
     else if (!strcmp(what, "chordinst"))

@@ -84,6 +84,17 @@ expect rev 0
 tap ARP
 wait 30
 expect rev 1
+# SEQ cycles the feedback fade time: 30S (0) -> 60S (1) -> ... -> 480S (4) -> 30S
+expect fb 0
+tap SEQ
+wait 30
+expect fb 1
+tap SEQ
+tap SEQ
+tap SEQ
+tap SEQ
+wait 30
+expect fb 0
 # the drone is sounding on its own (always-on stack)
 wav drone.wav
 wait 200
@@ -116,4 +127,4 @@ expect hold <10
 expect aireff <30
 listen
 wait 100
-said FMM-O)))). CHORD Em DOOM METAL. CABINET OCTOBER 32TH. REVERB SUBTLE. SOLO GROWL EH E5
+said FMM-O)))). CHORD Em DOOM METAL. CABINET OCTOBER 32TH. REVERB SUBTLE. FEEDBACK FADE 30S. SOLO GROWL EH E5

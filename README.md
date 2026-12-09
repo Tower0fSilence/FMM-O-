@@ -106,9 +106,10 @@ long LFOs (47/83/131 s) and slow random-walk drifts modulate detune,
 brightness (voice lowpass), drive and sub level; each voice's tuning wanders
 a few cents; every ~18–50 s an extension voice steps ±1–2 semitones and
 glides there (the chord's colour evolves, its identity doesn't); and the
-room-air feedback gain **builds with hold time** (×0.55 → ×1.0 over ~3
-minutes, capped below instability) — feedback after some time, like a real
-amp coupling to the room. On top of that, a **slow swelling layer** keeps
+room-air feedback **fades slowly in and out** over the hold (triangle
+cycle: in over the fade time, back out over the same time, repeating) —
+the fade-in time is adjustable with the SEQ button (**30 s** / 60 / 120 /
+240 / 480 s, default 30 s, shown as `FB 30S` on screen). On top of that, a **slow swelling layer** keeps
 the sound breathing like a bow/feedback actually does: per-voice bow
 pressure (11–37 s periods, coherently shared) swells amplitude *and*
 brightness together with bow-noise riding the pressure, pitch wobbles a
@@ -168,6 +169,7 @@ through the companion services); swapping the embedded set is a
 | GLO button | growl vowel cycle (AH→EH→EE→OH→OO) |
 | EDIT button | cabinet IR (same as SELECT knob) |
 | ARP button | granular reverb level: OFF → SUBTLE (default) → MORE → BIG |
+| SEQ button | feedback fade-in time: 30S → 60S → 120S → 240S → 480S (default 30S) |
 | K1 / K2 / K3 / K4 | GAIN (amp drive) · DETUNE (max ±12¢/side) · TREM (rate 0.02–0.8 Hz, depth 10%) · SUB (sub-bass oscillator level; default = half) |
 | SELECT knob | cabinet IR |
 | ALGO knob | solo level |

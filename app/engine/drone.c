@@ -117,6 +117,7 @@ static float drift_cents[5];               /* per-voice tuning drift, cents */
 static int gen_delta[2];                   /* generative steps for chord voices 3,4 */
 static uint32_t gen_timer;                 /* samples until the next voicing step */
 static float air_eff_cur;                  /* effective air feedback, for the UI/tests */
+static float fb_phase;                     /* feedback fade cycle position 0..2 (in, out) */
 static float env_well, sag, spk_hp, trem_phase;
 static float air_lp_l, air_lp_r, level_env;
 #define AIR_FIXED 0.20f   /* internal room-air amount (no knob): subtle, hold-built */
@@ -230,6 +231,7 @@ static void gen_reset(void)
 {
     int v;
     hold_sec = 0.0f;
+    fb_phase = 0.0f;
     gen_delta[0] = gen_delta[1] = 0;
     for (v = 0; v < 5; v++)
         drift_cents[v] = 0.0f;
@@ -404,7 +406,7 @@ void drone_init(void)
     chord_env = CHORD_PROF[0].atk_start;
     pick_env = 0.0f;
     par.gain = 0.65f; par.detune = 0.35f; par.trem_rate = 0.30f;
-    par.trem_depth = 0.10f; par.sub_vol = 0.5f; par.rev_wet = 0.12f; par.swell = 0.35f; par.solo_vol = 0.75f;
+    par.trem_depth = 0.10f; par.sub_vol = 0.5f; par.rev_wet = 0.12f; par.fb_time = 30.0f; par.swell = 0.35f; par.solo_vol = 0.75f;
     par_tgt = par;
     env_well = 0.0f; sag = 0.0f; spk_hp = 0.0f;
     trem_phase = 0.0f; air_lp_l = air_lp_r = 0.0f; air_w = 0;
@@ -563,8 +565,10 @@ void drone_render(float *lr, uint32_t n)
         } else {
             gen_timer -= n;
         }
-        holdf = 1.0f - fm_exp2f(-1.442695f * hold_sec / 75.0f);   /* saturates ~3 min */
-        air_eff_cur = 0.82f * AIR_FIXED * (0.55f + 0.45f * holdf);
+        fb_phase += dt / par.fb_time;                /* fade in over fb_time, out over fb_time */
+        if (fb_phase >= 2.0f) fb_phase -= 2.0f;
+        holdf = 0.45f + 0.55f * (fb_phase < 1.0f ? fb_phase : 2.0f - fb_phase);
+        air_eff_cur = 0.82f * AIR_FIXED * holdf;
         air_fb = air_eff_cur;
         s1 = fm_sinf(gen_ph[0] * 6.2831853f);
         s2 = fm_sinf(gen_ph[1] * 6.2831853f);
@@ -597,7 +601,7 @@ void drone_render(float *lr, uint32_t n)
         }
         gen_sub_mult = 0.92f + 0.16f * (0.5f + 0.5f * s2);
         gen_g34 = 0.85f + 0.30f * (0.5f + 0.5f * s1);
-        air_wet = 0.55f * AIR_FIXED * (0.55f + 0.45f * holdf);
+        air_wet = 0.55f * AIR_FIXED * holdf;
         sub_post = ((sub_down == 2) ? 0.13f : 0.19f) * par.sub_vol * 2.0f;  /* default 0.5 = half of before */
     }
     c_solo_lp = lp_coeff(sp->lp_hz);
@@ -624,6 +628,7 @@ void drone_render(float *lr, uint32_t n)
         par.trem_depth += (par_tgt.trem_depth - par.trem_depth) * 0.002f;
         par.sub_vol += (par_tgt.sub_vol - par.sub_vol) * 0.002f;
         par.rev_wet += (par_tgt.rev_wet - par.rev_wet) * 0.002f;
+        par.fb_time += (par_tgt.fb_time - par.fb_time) * 0.002f;
         par.swell += (par_tgt.swell - par.swell) * 0.002f;
         par.solo_vol += (par_tgt.solo_vol - par.solo_vol) * 0.002f;
 
