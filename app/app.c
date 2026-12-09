@@ -12,8 +12,8 @@
  * Instruments: FX button = chord timbre (guitar/bass/pad), SEL button =
  * solo timbre (7 voices), ENV button = sub-bass f/2 <-> f/4, LFO button =
  * solo octave up, GLO button = growl vowel (a new solo key also advances
- * it while GROWL is active), EDIT = cabinet (as SELECT).
- * Knobs: K1 GAIN, K2 DETUNE, K3 TREM, K4 AIR, SELECT = cabinet IR,
+ * it while GROWL is active), EDIT = cabinet IR.
+ * Knobs: K1 GAIN, K2 DETUNE, K3 TREM, K4 SUB, SELECT = chord volume,
  * PRESET knob = chord timbre (like FX), ALGO knob = next structure
  * (staged, engages on the next left key), OCT± = structure now,
  * HOME = reset structure+fundamental. No transpose/solo-level knobs.
@@ -21,10 +21,10 @@
  * host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 
-#define SET_MAGIC 0x464D4F41u            /* "FMOA" */
+#define SET_MAGIC 0x464D4F42u            /* "FMOB" */
 typedef struct {
     uint32_t magic;
-    uint8_t gain, detune, trem, sub_vol;   /* panel values 0..127 (K4 = SUB level) */
+    uint8_t gain, detune, trem, sub_vol, chord_vol; /* panel values 0..127 (K4 = SUB, SELECT = chord vol) */
     uint8_t cab, fund;                     /* fund: left-key fundamental 0..11 */
     uint8_t solo_key;                    /* right-key index from the fixed solo base, 0..28 */
     uint8_t chord_inst, solo_inst;       /* timbre indices (engine tables) */
@@ -63,6 +63,7 @@ static void apply_panel(void)
     p.fb_time = FB_TIME[set.fb_idx];
     p.swell = 0.55f;                     /* fixed slow bow-like attack (feedback bloom) */
     p.solo_vol = 0.75f;                /* fixed level: ALGO is the structure selector now */
+    p.chord_vol = (float)set.chord_vol / 127.0f;
     drone_params(&p);
     drone_set_fundamental(set.fund);
     drone_set_solo_key(set.solo_key);
@@ -78,7 +79,7 @@ static void apply_panel(void)
 static void settings_defaults(void)
 {
     set.magic = SET_MAGIC;
-    set.gain = 88; set.detune = 45; set.trem = 38; set.sub_vol = 64;
+    set.gain = 88; set.detune = 45; set.trem = 38; set.sub_vol = 64; set.chord_vol = 127;
     set.cab = 0; set.fund = 0;
     set.solo_key = 0;
     set.chord_inst = 0; set.solo_inst = 0;
@@ -90,7 +91,7 @@ static void settings_defaults(void)
 static void settings_load(void)
 {
     if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC
-        || set.gain > 127u || set.detune > 127u || set.trem > 127u || set.sub_vol > 127u
+        || set.gain > 127u || set.detune > 127u || set.trem > 127u || set.sub_vol > 127u || set.chord_vol > 127u
         || set.cab >= DRONE_NCAB || set.fund >= DRONE_NFUND
         || set.solo_key > 28u || set.chord_inst >= DRONE_NCHORD_INST || set.solo_inst >= DRONE_NSOLO_INST
         || set.sub_down < 1u || set.sub_down > 2u || set.solo_oct > 2u || set.growl_vowel >= DRONE_NVOWEL || set.rev > 3u || set.fb_idx > 4u
@@ -422,8 +423,12 @@ static void input(void)
         if ((e = plat_enc((int)k)) == 0)
             continue;
         ui.redraw = 1;
-        if (k == EN_SELECT) {
-            cycle_cab(e > 0 ? 1 : -1);
+        if (k == EN_SELECT) {   /* chord volume (cabinet IR is the EDIT button now) */
+            set.chord_vol = (uint8_t)clampi((int32_t)set.chord_vol + 2 * (e > 0 ? 1 : -1), 0, 127);
+            set_dirty = 1;
+            apply_panel();
+            int_text(set.chord_vol, t);
+            app_say("CHORD VOL", t);
             continue;
         }
         if (k == EN_PRESET) {   /* chord timbre: electric guitar / bass / pad (like FX) */
@@ -911,6 +916,8 @@ int app_expect(const char *what, int *got)
         *got = set.growl_vowel;
     else if (!strcmp(what, "pend"))
         *got = set.struct_pend;
+    else if (!strcmp(what, "chordvol"))
+        *got = set.chord_vol;
     else if (!strcmp(what, "struct"))
         *got = set.struct_idx;
     else if (!strcmp(what, "dirty"))

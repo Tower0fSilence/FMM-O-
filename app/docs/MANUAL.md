@@ -56,7 +56,8 @@ next key replaces it.
   detuned pairs (max ±12 cents a side), tremolo rate (0.02–0.8 Hz, subtle), sub-bass oscillator level
   (default half). There is no AIR knob any more: the room feedback is fixed
   and subtle internally, and its delays no longer move.
-- **SELECT** (or EDIT) cycles the cabinet IR — six real measured
+- **SELECT** is the chord volume (the chord stack's level into the amp;
+  the solo keeps its fixed level). **EDIT** cycles the cabinet IR — six real measured
   responses (Jester Dyne Brutal Pack, CC0): COOKIE MONSTER (V30/SM57),
   OCTOBER 32TH (DV-77/SM57), KITTEN SLAYER (Rockdriver/e606),
   KAIJU TAMER, WORLD COLLIDER (V30/SM57), BIG BUBBA (mixed speakers).

@@ -175,7 +175,7 @@ Brutal Pack (oversized BG412S 4×12; Celestion V30, Eminence DV-77 and
 Rockdriver Junior speakers), processed by `tools/convert_ir.py`:
 onset-trimmed, first 1024 taps (23 ms — the room tail is dropped, the
 engine's air delays do the room), tapered, RMS-matched across slots so
-level holds when switching. SELECT cycles them mid-drone (23 ms
+level holds when switching. The EDIT button cycles them mid-drone (23 ms
 crossfade, no click):
 
 `COOKIE MONSTER` · `OCTOBER 32TH` · `KITTEN SLAYER` · `KAIJU TAMER` ·
@@ -197,11 +197,11 @@ through the companion services); swapping the embedded set is a
 | ENV button | sub-bass oscillator f/2 ↔ f/4 |
 | LFO button | solo octave up (0→1→2→0) |
 | GLO button | growl vowel cycle (AH→EH→EE→OH→OO) |
-| EDIT button | cabinet IR (same as SELECT knob) |
+| EDIT button | cabinet IR |
 | ARP button | granular reverb level: OFF → SUBTLE (default) → MORE → BIG |
 | SEQ button | feedback fade-in time: 30S → 60S → 120S → 240S → 480S (default 30S) |
 | K1 / K2 / K3 / K4 | GAIN (amp drive) · DETUNE (max ±12¢/side) · TREM (rate 0.02–0.8 Hz, depth 10%) · SUB (sub-bass oscillator level; default = half) |
-| SELECT knob | cabinet IR |
+| SELECT knob | chord volume |
 | ALGO knob | stage next chord structure (engages on next left key) |
 | PRESET knob | chord timbre (guitar/bass/pad profiles) |
 | OCT− / OCT+ | cycle chord structure down/up (fundamental and solo unaffected) |

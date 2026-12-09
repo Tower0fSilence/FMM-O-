@@ -422,7 +422,7 @@ void drone_init(void)
     chord_env = CHORD_PROF[0].atk_start;
     pick_env = 0.0f;
     par.gain = 0.65f; par.detune = 0.35f; par.trem_rate = 0.30f;
-    par.trem_depth = 0.10f; par.sub_vol = 0.5f; par.rev_wet = 0.12f; par.fb_time = 30.0f; par.swell = 0.35f; par.solo_vol = 0.75f;
+    par.trem_depth = 0.10f; par.sub_vol = 0.5f; par.rev_wet = 0.12f; par.fb_time = 30.0f; par.swell = 0.35f; par.solo_vol = 0.75f; par.chord_vol = 1.0f;
     par_tgt = par;
     env_well = 0.0f; sag = 0.0f; spk_hp = 0.0f;
     trem_phase = 0.0f; air_lp_l = air_lp_r = 0.0f; air_w = 0;
@@ -678,6 +678,7 @@ void drone_render(float *lr, uint32_t n)
         par.fb_time += (par_tgt.fb_time - par.fb_time) * 0.002f;
         par.swell += (par_tgt.swell - par.swell) * 0.002f;
         par.solo_vol += (par_tgt.solo_vol - par.solo_vol) * 0.002f;
+        par.chord_vol += (par_tgt.chord_vol - par.chord_vol) * 0.002f;
 
         env_well += (1.0f - env_well) * c_env;
         chord_env += (1.0f - chord_env) * c_chord_atk;
@@ -720,8 +721,8 @@ void drone_render(float *lr, uint32_t n)
             else
                 sum += CHORD_GAIN[v] * chord_v[v].lp * bow_gain_v[v] * ((v >= 3) ? gen_g34 : 1.0f);
         }
-        sum *= chord_env;
-        sub_sine *= chord_env;
+        sum *= chord_env * par.chord_vol;       /* SELECT knob: chord section level (incl. reverb tap) */
+        sub_sine *= chord_env * par.chord_vol;
         {
             int32_t qi = (int32_t)(sum * 0.25f * 32767.0f);
             qi = qi < -32768 ? -32768 : qi > 32767 ? 32767 : qi;

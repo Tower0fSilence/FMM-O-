@@ -62,6 +62,7 @@ typedef struct {
     float fb_time;     /* seconds for room feedback to fade fully in (and out), >= 30 */
     float swell;       /* 0..1 chord attack 0.05..6 s */
     float solo_vol;    /* 0..1 solo voice level into the amp */
+    float chord_vol;   /* 0..1 chord stack level (SELECT knob) */
 } drone_params_t;
 
 void drone_init(void);

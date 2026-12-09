@@ -57,8 +57,8 @@ tap LFO
 wait 30
 expect soloct 1
 expect solo 79
-# SELECT cycles the cabinet IR (COOKIE MONSTER -> OCTOBER 32TH)
-turn SELECT 1
+# EDIT cycles the cabinet IR (COOKIE MONSTER -> OCTOBER 32TH); SELECT is chord volume now
+tap EDIT
 wait 30
 expect cab 1
 # OCT+ cycles the chord structure only: fundamental and solo must not move
@@ -183,3 +183,8 @@ expect struct 1
 key 3 up
 wait 30
 expect struct 1
+# SELECT knob = chord volume (cabinet IR moved to the EDIT button)
+expect chordvol 127
+turn SELECT -3
+wait 30
+expect chordvol 121
