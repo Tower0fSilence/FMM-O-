@@ -50,6 +50,15 @@ static const int8_t SOLO_SEMI_OFF[DRONE_NSOLO_INST] = {
     0, -12, -12, -12, -12, -12, 0,    /* E.GUITAR E.BASS CELLO BAR.SAX GROWL BASSOON SUNN BOW */
     0, 0, 0, 0, 12,                  /* TREM PICK FUZZ DOOM ORGAN SITAR SCREAM */
 };
+/* per-instrument pitch glide rates (Hz) and sympathetic-resonance amounts */
+static const float SOLO_GLIDE[DRONE_NSOLO_INST] = {
+    9.0f, 7.0f, 2.5f, 5.0f, 3.0f, 5.0f, 1.2f,   /* E.GUITAR E.BASS CELLO BAR.SAX GROWL BASSOON SUNN BOW */
+    9.0f, 6.0f, 3.0f, 7.0f, 4.0f,               /* TREM PICK FUZZ DOOM ORGAN SITAR SCREAM */
+};
+static const float SOLO_SYMP[DRONE_NSOLO_INST] = {
+    0.12f, 0.05f, 0.18f, 0.05f, 0.0f, 0.06f, 0.10f,
+    0.10f, 0.08f, 0.04f, 0.35f, 0.0f,
+};
 
 /* waveform codes */
 enum { WV_SAW = 0, WV_SQUARE = 1, WV_TRI = 2, WV_SINE_SAW = 3, WV_SAW_SQUARE = 4 };
@@ -136,6 +145,9 @@ static int chord_inst, solo_inst, sub_down = 1;    /* sub oscillator: 1 = f/2, 2
 static int solo_key_idx, solo_oct;
 static float solo_vib_env, solo_env, chord_env, pick_env;
 static float atk_burst, atk_scoop, atk_decay;   /* per-note attack envelopes (solo) */
+static float atk_hum_burst = 1.0f, atk_hum_bright = 1.0f, atk_det_jit = 0.0f, atk_lp_jit = 1.0f;   /* round-robin humanisation */
+static float symp_ph2, symp_ph3, symp_ph4, symp_env;   /* sympathetic resonance partials */
+static float jit_c, jit_a;   /* growl/scream pitch + amplitude jitter (OU walks) */
 static drone_params_t par, par_tgt;
 /* generative chord evolution state (see drone.h) */
 static float hold_sec;                     /* time since the chord was set */
@@ -465,7 +477,7 @@ void drone_init(void)
         solo_v[v].semi = solo_target() + (v == 0 ? -12.0f : 0.0f);
     }
     solo_vib_env = 0.0f;
-    atk_burst = 0.0f; atk_scoop = 0.0f; atk_decay = 1.0f;
+    atk_burst = 0.0f; atk_scoop = 0.0f; atk_decay = 1.0f; symp_env = 0.0f; jit_c = jit_a = 0.0f;
     gen_ph[0] = gen_ph[1] = gen_ph[2] = 0.0f;
     gen_ph_slow[0] = gen_ph_slow[1] = gen_ph_slow[2] = 0.0f;
     for (v = 0; v < 5; v++) { bow_ph[v] = (float)v * 0.17f; drift_amp[v] = 0.0f; }
@@ -495,7 +507,7 @@ void drone_params(const drone_params_t *p) { par_tgt = *p; }
 static void chord_retarget(void)   /* fundamental or structure changed: fresh attack + evolution */
 {
     chord_env = CHORD_PROF[chord_inst].atk_start;
-    pick_env = CHORD_ATK[chord_inst].burst;
+    pick_env = CHORD_ATK[chord_inst].burst * (0.85f + 0.3f * rand01());
     gen_reset();
 }
 void drone_set_fundamental(int idx)   /* left keys: fundamental only, structure unchanged */
@@ -518,11 +530,16 @@ void drone_set_transpose(int semi)
 {
     transpose_semi = semi < -12 ? -12 : semi > 12 ? 12 : semi;
 }
-static void solo_retarget_atk(void)   /* a new solo note/instrument re-fires its attack */
+static void solo_retarget_atk(void)   /* a new solo note/instrument re-fires its attack (round-robin humanised) */
 {
     atk_burst = 1.0f;
     atk_scoop = 1.0f;
     atk_decay = 1.0f;
+    symp_env = 0.0f;
+    atk_hum_burst = 0.82f + 0.36f * rand01();
+    atk_hum_bright = 0.85f + 0.30f * rand01();
+    atk_det_jit = (rand01() * 2.0f - 1.0f) * 5.0f;
+    atk_lp_jit = 0.9f + 0.2f * rand01();
 }
 void drone_set_solo_key(int idx)
 {
@@ -559,7 +576,7 @@ void drone_set_chord_inst(int idx)
 {
     chord_inst = ((idx % DRONE_NCHORD_INST) + DRONE_NCHORD_INST) % DRONE_NCHORD_INST;
     chord_env = CHORD_PROF[chord_inst].atk_start;
-    pick_env = CHORD_ATK[chord_inst].burst;
+    pick_env = CHORD_ATK[chord_inst].burst * (0.85f + 0.3f * rand01());
 }
 static void solo_live_rebuild(void)
 {
@@ -705,7 +722,7 @@ void drone_render(float *lr, uint32_t n)
     float gen_lp_mult, gen_det_mult, gen_drv_mult, gen_sub_mult, gen_g34, air_wet;
     float c_voice_v[5], bow_gain_v[5], bow_wobble_v[5], bow_noise_gain, solo_swell, room_swell, sub_post;
     float c_solo_lp, c_hp, c_sag_a, c_sag_r, c_env, c_morph, c_solo_glide, c_airlp;
-    float c_chord_atk, c_solo_atk, c_pick, c_vib, c_atk_burst, c_atk_scoop, c_atk_decay;
+    float c_chord_atk, c_solo_atk, c_pick, c_vib, c_atk_burst, c_atk_scoop, c_atk_decay, c_symp;
 
     trem_hz = 0.02f * fm_exp2f(par_tgt.trem_rate * 5.3219f);   /* 0.02..0.8 Hz: very slow swell only */
     /* generative evolution, once per block (timescales are seconds-to-minutes):
@@ -770,13 +787,13 @@ void drone_render(float *lr, uint32_t n)
         air_wet = 0.55f * AIR_FIXED * par.fb_density * holdf;
         sub_post = ((sub_down == 2) ? 0.13f : 0.19f) * par.sub_vol * 2.0f;  /* default 0.5 = half of before */
     }
-    c_solo_lp = lp_coeff(sp->lp_hz * (1.0f + sa->bright * atk_burst));
+    c_solo_lp = lp_coeff(sp->lp_hz * atk_lp_jit * (1.0f + sa->bright * atk_hum_bright * atk_burst));
     c_hp = lp_coeff(20.0f);
     c_sag_a = lp_coeff(25.0f);     /* slow AGC attack: never follows sub/fundamental cycles */
     c_sag_r = lp_coeff(1.2f);      /* slow sag release: the amp breathes */
     c_env = tau_coeff(0.05f + 5.95f * par_tgt.swell * par_tgt.swell);
     c_morph = lp_coeff(0.35f);
-    c_solo_glide = lp_coeff(1.8f);
+    c_solo_glide = lp_coeff(SOLO_GLIDE[solo_inst]);
     c_airlp = lp_coeff(1800.0f);
     c_chord_atk = tau_coeff(cp->atk_tau);
     c_solo_atk = tau_coeff(sp->atk_tau);
@@ -785,6 +802,7 @@ void drone_render(float *lr, uint32_t n)
     c_atk_burst = tau_coeff(sa->burst_tau);
     c_atk_scoop = tau_coeff(sa->scoop_tau);
     c_atk_decay = tau_coeff(sa->decay_tau);
+    c_symp = tau_coeff(0.22f);
 
     float trem_gl, trem_gr, vib_semi_blk;
     float dt_solo[3], step_chord[5], dt_sub;
@@ -799,6 +817,14 @@ void drone_render(float *lr, uint32_t n)
         vib_phase_g += (float)n * sp->vib_hz / DRONE_SR;
         if (vib_phase_g >= 1.0f) vib_phase_g -= 1.0f;
         vib_semi_blk = solo_vib_env * sp->vib_cents * 0.7f * fm_sinf(vib_phase_g * 6.2831853f) / 100.0f;
+        if (solo_inst == DRONE_GROWL_INST || solo_inst == DRONE_NSOLO_INST - 1) {   /* GROWL/SCREAM: false-fold irregularity */
+            float bdt = (float)n / DRONE_SR;
+            jit_c = 22.0f * ou_step(jit_c / 22.0f, 0.6f, 0.35f, bdt);
+            jit_a = 0.16f * ou_step(jit_a / 0.16f, 0.6f, 0.35f, bdt);
+        } else {
+            jit_c = 0.0f;
+            jit_a = 0.0f;
+        }
         for (vv = 0; vv < 3; vv++)
             dt_solo[vv] = 440.0f * fm_exp2f((solo_v[vv].semi - 69.0f) / 12.0f) / DRONE_SR;
         dt_sub = 440.0f * fm_exp2f((chord_v[0].semi - 69.0f) / 12.0f) / DRONE_SR;
@@ -834,6 +860,7 @@ void drone_render(float *lr, uint32_t n)
         atk_burst += (0.0f - atk_burst) * c_atk_burst;
         atk_scoop += (0.0f - atk_scoop) * c_atk_scoop;
         atk_decay += (sa->decay_to - atk_decay) * c_atk_decay;
+        symp_env += (1.0f - symp_env) * c_symp;
 
         float sub_sine = 0.0f;
         /* chord stack: sub-bass sine (always, routed after sag) + 4 sampled voices.
@@ -884,11 +911,11 @@ void drone_render(float *lr, uint32_t n)
             base = solo_target();
             for (v = 0; v < 3; v++) {
                 float tgt = base + (v == 0 ? -12.0f : 0.0f)
-                    + (v == 1 ? -det_now * sp->det_scale / 100.0f : 0.0f)
-                    + (v == 2 ? det_now * sp->det_scale / 100.0f : 0.0f);
+                    + (v == 1 ? -(det_now * sp->det_scale + atk_det_jit) / 100.0f : 0.0f)
+                    + (v == 2 ? (det_now * sp->det_scale + atk_det_jit) / 100.0f : 0.0f);
                 float dt = dt_solo[v], s;
                 if (v > 0)
-                    tgt += vib_semi + sa->scoop_c * atk_scoop * 0.01f;
+                    tgt += vib_semi + (sa->scoop_c * atk_scoop + jit_c) * 0.01f;
                 solo_v[v].semi += (tgt - solo_v[v].semi) * c_solo_glide;
                 solo_v[v].phase += dt;
                 if (solo_v[v].phase >= 1.0f) solo_v[v].phase -= 1.0f;
@@ -899,7 +926,15 @@ void drone_render(float *lr, uint32_t n)
                 solo_v[v].lp += (s - solo_v[v].lp) * c_solo_lp;
                 ssum += SOLO_GAIN[v] * solo_v[v].lp * (v == 0 ? sp->sub_scale : 1.0f);
             }
-            ssum += sa->burst * atk_burst * rng_noise();   /* instrument attack transient */
+            if (SOLO_SYMP[solo_inst] > 0.001f) {   /* sympathetic resonance: body/string partials build up after the attack */
+                float dt1 = dt_solo[1];
+                symp_ph2 += dt1 * 2.0f; if (symp_ph2 >= 1.0f) symp_ph2 -= 1.0f;
+                symp_ph3 += dt1 * 3.0f; if (symp_ph3 >= 1.0f) symp_ph3 -= 1.0f;
+                symp_ph4 += dt1 * 4.0f; if (symp_ph4 >= 1.0f) symp_ph4 -= 1.0f;
+                ssum += SOLO_SYMP[solo_inst] * symp_env
+                      * (fm_sinf(symp_ph2 * 6.2831853f) + 0.6f * fm_sinf(symp_ph3 * 6.2831853f) + 0.4f * fm_sinf(symp_ph4 * 6.2831853f)) * 0.5f;
+            }
+            ssum += sa->burst * atk_hum_burst * atk_burst * rng_noise();   /* instrument attack transient (humanised) */
             if (solo_inst == DRONE_GROWL_INST) {
                 /* growl = buzz + gated noise exciter through the vowel shaper.
                  * The noise bursts sync with the AM roughness pulse, and the
@@ -910,11 +945,11 @@ void drone_render(float *lr, uint32_t n)
                     if (vowel_mix > 1.0f) vowel_mix = 1.0f;
                 }
                 ssum += rng_noise() * (0.05f + 0.32f * pulse) * solo_env;
-                ssum = vowel_apply(ssum) * solo_env * am_gain * solo_swell * 0.8f * atk_decay;
+                ssum = vowel_apply(ssum) * solo_env * am_gain * solo_swell * 0.8f * atk_decay * (1.0f + jit_a);
             } else {
                 if (sp->noise > 0.0f)
                     ssum += sp->noise * 0.15f * solo_env * rng_noise();
-                ssum = form_apply(ssum) * solo_env * am_gain * solo_swell * atk_decay;
+                ssum = form_apply(ssum) * solo_env * am_gain * solo_swell * atk_decay * (1.0f + jit_a);
             }
         }
 

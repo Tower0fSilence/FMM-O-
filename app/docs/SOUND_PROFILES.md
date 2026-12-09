@@ -388,6 +388,36 @@ and solo voice each run through their own amp/cabinet chain with
 their own IR (EDIT selects the chord IR, SEQ the solo IR), summed
 after the cabinets.
 
+## 12. Software-version techniques applied
+
+Beyond the physical/excitation research in §9–10, the rebuild adopts
+techniques from how software instruments are actually built:
+
+- **Round-robin humanisation** (sample-library practice: no two attacks
+  identical): every solo/chord retarget randomises burst strength
+  (±18%), attack brightness and pair detune (±5¢), and cutoff (±10%).
+- **Per-note physical parameters** (Pianoteq PRO's per-note editing):
+  glide rate is per instrument — fast (7–9 Hz) for plucked/synth,
+  slow (1.2–3 Hz) for eBow/cello swell — instead of one global glide.
+- **Sympathetic resonance** (Pianoteq's modelled sympathetic
+  resonances; sitar taraf strings): body partials at 2f/3f/4f that build
+  up over ~0.2 s after the attack, strongest on SITAR, present on
+  cello/guitar bodies, absent on voices.
+- **Vocal irregularity** (growl/scream false-fold research, §9): slow
+  random-walk pitch jitter (±22¢) and amplitude shimmer (±16%) on
+  GROWL/SCREAM only, on top of their AM/noise character.
+- **Smart-attack overlays** (CineStrings/Impact Soundworks TACT): the
+  burst transient is a separate short layer over the soft-started
+  sustain — already the §9 attack model, retained here.
+
+Implemented in `drone.c` (`SOLO_GLIDE`, `SOLO_SYMP`, humanisation in
+`solo_retarget_atk`, vocal jitter in the render loop). Physical
+modelling references: Karplus–Strong/digital-waveguide excitation for
+plucks, slip-stick bow excitation with bridge/soundboard resonance
+stages for bowed strings (Wikipedia, "Physical modelling synthesis";
+Pianoteq product literature on sympathetic resonance and per-note
+parameters).
+
 ## Sources
 
 - Guitar World, Sunn O))) gear interview (drop A, Travis Bean, RAT/Life Pedal, Model T wall) — guitarworld.com/artists/guitarists/sunn-o-stephen-omalley-greg-anderson
