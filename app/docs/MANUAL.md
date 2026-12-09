@@ -91,7 +91,9 @@ drone never releases.
 
 Sub sine at the chord fundamental (f/2 or f/4) under four voices playing a
 real EBow guitar recording looped and pitch-tracked to the chord; a detuned pair for the solo (no sub octave), through the chosen
-timbre's filter, vibrato and (for voices like the growl) formants. Together
+timbre's filter, vibrato and (for voices like the growl) formants. Note
+and chord changes carry instrument-shaped attacks (pick/bow/tongue
+transients, pluck decay, pitch scoop). Together
 into one amp: drive, soft clip, supply sag, second clip, the cabinet IR (a
 real measured cabinet IR convolution, 1024 taps), a 20 Hz highpass,
 slow stereo tremolo and two static feedback delays for room air, plus a

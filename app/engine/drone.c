@@ -87,38 +87,78 @@ typedef struct {
 static const prof_t CHORD_PROF[DRONE_NCHORD_INST] = {
     /* lp, drive, det, wave, atk_tau, atk_start, sub, vib_c, vib_hz, noise(pick), am_d, am_hz, formants... */
     {3000, 1.15f, 1.00f, WV_SAW,      0.60f, 0.35f, 1.00f, 0, 5, 0.25f, 0, 0, 1000, 0, 1, 1000, 0, 1},
-    {550,  0.90f, 0.45f, WV_SINE_SAW, 0.30f, 0.45f, 1.20f, 0, 5, 0.15f, 0, 0, 1000, 0, 1, 1000, 0, 1},
-    {800,  0.75f, 1.60f, WV_TRI,      2.20f, 0.12f, 0.85f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},
-    {1500, 1.45f, 1.10f, WV_SAW,      1.20f, 0.22f, 1.00f, 0, 5, 0.20f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* SUNN GTR: feedback-swelling stack */
+    {550,  0.90f, 0.45f, WV_SINE_SAW, 0.30f, 0.45f, 1.45f, 0, 5, 0.15f, 0, 0, 1000, 0, 1, 1000, 0, 1},
+    {650,  0.75f, 1.60f, WV_TRI,      2.20f, 0.12f, 0.70f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},
+    {1500, 1.45f, 1.10f, WV_SAW,      1.60f, 0.22f, 1.00f, 0, 5, 0.20f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* SUNN GTR: feedback-swelling stack */
     {1300, 1.70f, 0.80f, WV_SQUARE,   0.50f, 0.50f, 1.10f, 0, 5, 0.30f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* FUZZ GTR */
-    {900,  0.70f, 2.00f, WV_TRI,      2.20f, 0.05f, 0.90f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* SHO PAD: aitake breath, te-utsuri slow */
-    {1000, 0.80f, 1.30f, WV_TRI,      1.60f, 0.20f, 0.95f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* ORG PAD: endless organ/mellotron chords */
+    {750,  0.70f, 2.00f, WV_TRI,      2.20f, 0.05f, 0.90f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* SHO PAD: aitake breath, te-utsuri slow */
+    {850,  0.80f, 1.30f, WV_TRI,      1.60f, 0.20f, 0.95f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* ORG PAD: endless organ/mellotron chords */
     {1700, 1.50f, 1.00f, WV_SAW,      0.05f, 0.80f, 1.05f, 0, 5, 0.30f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* BLACK ONE (2005): low droning riff under screeching feedback */
     {3400, 1.15f, 1.10f, WV_SAW,      0.50f, 0.30f, 1.00f, 0, 5, 0.12f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* LIFE METAL (2019): Albini all-analogue luminous stack */
 };
 static const prof_t SOLO_PROF[DRONE_NSOLO_INST] = {
-    {3200, 1.15f, 1.00f, WV_SAW,       0.25f, 0.50f, 1.00f, 18, 5.5f, 0.02f, 0.00f, 0,  1000, 0, 1,   1000, 0, 1},
-    {900,  0.90f, 0.50f, WV_SINE_SAW,  0.20f,  0.50f, 1.20f, 8,  4.5f, 0.01f, 0.00f, 0,  1000, 0, 1,   1000, 0, 1},
-    {1700, 0.85f, 0.70f, WV_SAW,       0.35f,  0.15f, 0.90f, 28, 5.0f, 0.05f, 0.00f, 0,  1000, 0, 1,   1000, 0, 1},
-    {1600, 1.00f, 0.60f, WV_SQUARE,    0.18f,  0.30f, 0.80f, 12, 5.0f, 0.04f, 0.18f, 21, 900,  3, 1.2f, 1800, 2, 1},
-    {1900, 1.35f, 0.40f, WV_SAW_SQUARE,0.10f,  0.40f, 0.70f, 6,  6.0f, 0.08f, 0.50f, 27, 700,  7, 1.2f, 1150, 5, 1.5f},
-    {1250, 0.95f, 0.50f, WV_SQUARE,    0.22f,  0.25f, 0.80f, 16, 4.8f, 0.03f, 0.06f, 18, 550,  5, 1.4f, 1200, 2, 1},
-    {4200, 1.05f, 1.90f, WV_SAW_SQUARE,0.08f,  0.60f, 0.80f, 20, 6.0f, 0.00f, 0.00f, 0,  1000, 0, 1,   1000, 0, 1},
+    {3800, 1.30f, 1.00f, WV_SAW,       0.25f, 0.50f, 1.00f, 18, 5.5f, 0.02f, 0.00f, 0,  900,  3, 1,   3200, 2, 1},
+    {650,  0.85f, 0.50f, WV_SINE_SAW,  0.20f,  0.50f, 1.20f, 4,  4.5f, 0.01f, 0.00f, 0,  250,  4, 1.2f, 900,  2, 1},
+    {2100, 0.85f, 0.70f, WV_SAW,       0.35f,  0.15f, 0.90f, 28, 5.0f, 0.09f, 0.00f, 0,  450,  4, 1.5f, 2400, 3, 1.2f},
+    {1400, 1.00f, 0.60f, WV_SQUARE,    0.18f,  0.30f, 0.80f, 12, 5.0f, 0.04f, 0.18f, 21, 1000, 5, 1.2f, 2100, 3, 1},
+    {1700, 1.35f, 0.40f, WV_SAW_SQUARE,0.10f,  0.40f, 0.70f, 6,  6.0f, 0.08f, 0.50f, 27, 700,  7, 1.2f, 1150, 5, 1.5f},
+    {1100, 0.95f, 0.50f, WV_SQUARE,    0.22f,  0.25f, 0.80f, 16, 4.8f, 0.03f, 0.06f, 18, 600,  6, 1.4f, 1400, 3, 1},
+    {4200, 1.05f, 1.90f, WV_SAW_SQUARE,0.08f,  0.60f, 0.80f, 20, 6.0f, 0.00f, 0.00f, 0,  2800, 3, 1.5f, 1000, 0, 1},
     /* --- research profiles (docs/SOUND_PROFILES.md); indices 0..6 stay stable --- */
-    {2200, 1.25f, 0.80f, WV_SAW,       0.80f,  0.08f, 0.90f, 30, 4.5f, 0.04f, 0.00f, 0,  1000, 0, 1,   1000, 0, 1},   /* SUNN BOW: bowed/ebow guitar, slow swell */
-    {1850, 1.45f, 0.60f, WV_SAW,       0.30f,  0.55f, 1.00f, 8,  5.0f, 0.03f, 0.08f, 19, 900,  3, 1,   2400, 2, 1},   /* PEDAL STK: saturated pedal into stack, rolled-off top */
+    {1800, 1.25f, 1.30f, WV_SAW,       0.80f,  0.08f, 0.90f, 30, 4.5f, 0.04f, 0.00f, 0,  1200, 3, 1.2f, 1000, 0, 1},   /* SUNN BOW: bowed/ebow guitar, slow swell */
+    {1600, 1.45f, 0.60f, WV_SAW,       0.30f,  0.55f, 1.00f, 8,  5.0f, 0.03f, 0.08f, 19, 900,  3, 1,   2400, 2, 1},   /* PEDAL STK: saturated pedal into stack, rolled-off top */
     {3400, 1.20f, 0.80f, WV_SAW,       0.10f,  0.60f, 1.00f, 10, 5.5f, 0.03f, 0.55f, 11, 1000, 0, 1,   1000, 0, 1},   /* TREM PICK: tremolo-picked chop (AM) */
-    {2600, 1.40f, 0.70f, WV_SAW,       0.25f,  0.55f, 1.00f, 8,  4.8f, 0.02f, 0.00f, 0,  650,  6, 1.1f, 2500, 2, 1},   /* SLEEP LD: compressed endless sustain, mid-forward */
-    {1500, 1.60f, 0.50f, WV_SQUARE,    0.30f,  0.55f, 1.10f, 6,  5.0f, 0.06f, 0.10f, 19, 700,  4, 1,   1800, -2, 1},  /* FUZZ DOOM: stacked vintage fuzz, dark, gritty */
-    {1100, 1.30f, 0.40f, WV_SINE_SAW,  0.15f,  0.55f, 1.25f, 5,  4.5f, 0.07f, 0.00f, 0,  700,  3, 1,   1000, 0, 1},   /* SLUDGE BS: split clean/dirty distorted bass */
-    {2400, 1.35f, 0.60f, WV_SAW,       0.12f,  0.30f, 0.90f, 24, 5.0f, 0.08f, 0.06f, 23, 450,  4, 1,   1600, 2, 1},   /* AMP CELLO: cello through a guitar stack (Helen Money) */
-    {950,  0.70f, 0.35f, WV_SQUARE,    0.50f,  0.12f, 0.70f, 8,  4.0f, 0.09f, 0.08f, 15, 600,  3, 1.2f, 1100, 2, 1},   /* DARKJAZZ: breathy Bohren-style sax, slow swell */
+    {2600, 1.50f, 0.70f, WV_SAW,       0.25f,  0.55f, 1.00f, 8,  4.8f, 0.02f, 0.00f, 0,  650,  6, 1.1f, 2500, 2, 1},   /* SLEEP LD: compressed endless sustain, mid-forward */
+    {1200, 1.75f, 0.50f, WV_SQUARE,    0.30f,  0.55f, 1.10f, 6,  5.0f, 0.06f, 0.10f, 19, 700,  4, 1,   1800, -2, 1},  /* FUZZ DOOM: stacked vintage fuzz, dark, gritty */
+    {800,  1.30f, 0.40f, WV_SINE_SAW,  0.15f,  0.55f, 1.25f, 5,  4.5f, 0.07f, 0.00f, 0,  700,  3, 1,   1000, 0, 1},   /* SLUDGE BS: split clean/dirty distorted bass */
+    {2600, 1.35f, 0.60f, WV_SAW,       0.12f,  0.30f, 0.90f, 24, 5.0f, 0.08f, 0.06f, 23, 450,  5, 1.2f, 2600, 3, 1},   /* AMP CELLO: cello through a guitar stack (Helen Money) */
+    {850,  0.70f, 0.35f, WV_SQUARE,    0.50f,  0.12f, 0.70f, 8,  4.0f, 0.09f, 0.08f, 15, 600,  3, 1.2f, 1100, 2, 1},   /* DARKJAZZ: breathy Bohren-style sax, slow swell */
     {3200, 0.95f, 0.15f, WV_SQUARE,    0.06f,  0.60f, 0.60f, 35, 4.2f, 0.07f, 0.12f, 24, 1500, 6, 2,   2600, 5, 2},   /* HICHIRIKI: penetrating reed, enbai wobble */
-    {2800, 0.65f, 0.70f, WV_TRI,       0.15f,  0.20f, 0.60f, 24, 5.5f, 0.12f, 0.00f, 0,  1800, 3, 1.5f, 3000, 2, 1},   /* RYUTEKI: bamboo flute, breath chiff */
-    {1350, 0.80f, 1.20f, WV_TRI,       0.30f,  0.15f, 0.85f, 4,  4.0f, 0.00f, 0.00f, 0,  500,  3, 1,   1200, 2, 1},   /* ORGAN: church organ lead (Bohren) */
+    {2400, 0.65f, 0.70f, WV_TRI,       0.15f,  0.20f, 0.60f, 24, 5.5f, 0.12f, 0.00f, 0,  1600, 2, 1.5f, 3000, 2, 1},   /* RYUTEKI: bamboo flute, breath chiff */
+    {1900, 0.80f, 1.20f, WV_SINE_SAW,  0.30f,  0.15f, 0.85f, 2,  4.0f, 0.00f, 0.00f, 0,  500,  3, 1,   2800, 2, 1},   /* ORGAN: drawbar sine-blend lead (Bohren) */
     {2900, 1.55f, 0.70f, WV_SAW,       0.03f,  0.85f, 1.00f, 10, 5.5f, 0.07f, 0.50f, 12, 900,  5, 1.2f, 2600, 3, 1},   /* BLACK ONE (2005): tremolo-picked lead over the drone */
-    {3200, 1.25f, 0.80f, WV_SAW,       0.20f,  0.35f, 0.95f, 18, 5.0f, 0.02f, 0.12f, 7,  750,  4, 1,   2800, 2, 1},   /* LIFE METAL (2019): bright modal lead, tape clarity */
-    {3600, 1.05f, 1.60f, WV_SAW,       0.06f,  0.75f, 0.70f, 6,  5.0f, 0.14f, 0.08f, 9,  2800, 6, 2,   4200, 4, 2},   /* SITAR: bright pluck, javari buzz, sympathetic shimmer */
+    {3600, 1.25f, 0.80f, WV_SAW,       0.20f,  0.35f, 0.95f, 18, 5.0f, 0.02f, 0.12f, 7,  750,  4, 1,   2800, 2, 1},   /* LIFE METAL (2019): bright modal lead, tape clarity */
+    {4200, 1.05f, 1.60f, WV_SAW,       0.06f,  0.75f, 0.70f, 6,  5.0f, 0.14f, 0.08f, 9,  2800, 7, 2,   4200, 4, 2},   /* SITAR: bright pluck, jawari buzz, sympathetic shimmer */
+};
+
+/* Per-instrument attacks (docs/SOUND_PROFILES.md section 9): transient noise
+ * burst level + decay tau, brightness boost while the burst rings, pitch
+ * scoop (cents, settles to 0) and pluck decay to a sustain level. */
+typedef struct { float burst, burst_tau, bright, scoop_c, scoop_tau, decay_to, decay_tau; } atk_t;
+static const atk_t SOLO_ATK[DRONE_NSOLO_INST] = {
+    /*burst tau   bright scoop tau_scoop decay_to tau_d     instrument */
+    {0.55f, 0.045f, 1.2f, -6.0f, 0.06f, 0.72f, 0.50f},   /* E.GUITAR: pick strike, bright->mellow decay */
+    {0.40f, 0.060f, 0.6f, -4.0f, 0.08f, 0.80f, 0.35f},   /* E.BASS: finger/pick thump */
+    {0.35f, 0.090f, 0.5f, -10.0f, 0.12f, 1.00f, 0.20f},  /* CELLO: bow accent overlay + catch scoop */
+    {0.30f, 0.040f, 0.4f, -14.0f, 0.09f, 1.00f, 0.20f},  /* BAR.SAX: tongued reed */
+    {0.80f, 0.080f, 0.3f, 18.0f, 0.10f, 1.00f, 0.20f},   /* GROWL: grunt onset, pitch locks down */
+    {0.25f, 0.050f, 0.3f, -12.0f, 0.10f, 1.00f, 0.20f},  /* BASSOON: soft reed tongue */
+    {0.15f, 0.020f, 0.8f, 0.0f, 0.05f, 1.00f, 0.20f},    /* KB LEAD: synth filter blip */
+    {0.02f, 0.300f, 0.1f, -8.0f, 0.40f, 1.00f, 0.20f},   /* SUNN BOW: ebow swell, no transient */
+    {0.30f, 0.050f, 0.9f, -5.0f, 0.06f, 0.85f, 0.30f},   /* PEDAL STK */
+    {0.45f, 0.040f, 1.0f, -6.0f, 0.05f, 0.80f, 0.25f},   /* TREM PICK */
+    {0.25f, 0.070f, 0.5f, -8.0f, 0.15f, 1.00f, 0.20f},   /* SLEEP LD: compressed bloom */
+    {0.50f, 0.060f, 0.4f, -5.0f, 0.08f, 0.85f, 0.40f},   /* FUZZ DOOM */
+    {0.50f, 0.070f, 0.2f, -10.0f, 0.12f, 0.80f, 0.30f},  /* SLUDGE BS */
+    {0.40f, 0.080f, 0.7f, -12.0f, 0.12f, 1.00f, 0.20f},  /* AMP CELLO: harsh bow accent */
+    {0.12f, 0.150f, 0.15f, -10.0f, 0.25f, 1.00f, 0.20f}, /* DARKJAZZ: breathy slow tongue */
+    {0.35f, 0.050f, 0.5f, -20.0f, 0.10f, 1.00f, 0.20f},  /* HICHIRIKI: forceful reed, enbai settle */
+    {0.30f, 0.060f, 0.3f, -6.0f, 0.08f, 1.00f, 0.20f},   /* RYUTEKI: breath chiff */
+    {0.05f, 0.030f, 0.1f, 0.0f, 0.05f, 1.00f, 0.20f},    /* ORGAN: soft onset, key click */
+    {0.50f, 0.040f, 1.1f, -6.0f, 0.05f, 0.80f, 0.30f},   /* BLACK ONE */
+    {0.40f, 0.050f, 1.0f, -5.0f, 0.06f, 0.90f, 0.40f},   /* LIFE METAL */
+    {0.70f, 0.090f, 1.4f, -4.0f, 0.05f, 0.62f, 0.70f},   /* SITAR: pluck + javari buzz, long decay */
+};
+static const atk_t CHORD_ATK[DRONE_NCHORD_INST] = {
+    {1.00f, 0.035f, 1.2f, 0.0f, 0.05f, 1.00f, 0.20f},    /* E.GUITAR: hard pick */
+    {0.70f, 0.060f, 0.5f, 0.0f, 0.05f, 1.00f, 0.20f},    /* E.BASS: round thump */
+    {0.08f, 0.500f, 0.1f, 0.0f, 0.05f, 1.00f, 0.20f},    /* PAD: slow swell */
+    {0.35f, 0.300f, 0.4f, 0.0f, 0.05f, 1.00f, 0.20f},    /* SUNN GTR: feedback bloom */
+    {0.90f, 0.045f, 0.8f, 0.0f, 0.05f, 1.00f, 0.20f},    /* FUZZ GTR */
+    {0.04f, 0.800f, 0.05f, 0.0f, 0.05f, 1.00f, 0.20f},   /* SHO PAD: aitake bloom */
+    {0.06f, 0.600f, 0.08f, 0.0f, 0.05f, 1.00f, 0.20f},   /* ORG PAD */
+    {0.80f, 0.040f, 1.0f, 0.0f, 0.05f, 1.00f, 0.20f},    /* BLACK ONE */
+    {0.70f, 0.050f, 1.1f, 0.0f, 0.05f, 1.00f, 0.20f},    /* LIFE METAL */
 };
 
 typedef struct {
@@ -133,6 +173,7 @@ static int fund_idx, struct_idx, transpose_semi, cab_idx, cab_prev;
 static int chord_inst, solo_inst, sub_down = 1;    /* sub oscillator: 1 = f/2, 2 = f/4 */
 static int solo_key_idx, solo_oct;
 static float solo_vib_env, solo_env, chord_env, pick_env;
+static float atk_burst, atk_scoop, atk_decay;   /* per-note attack envelopes (solo) */
 static drone_params_t par, par_tgt;
 /* generative chord evolution state (see drone.h) */
 static float hold_sec;                     /* time since the chord was set */
@@ -428,6 +469,7 @@ void drone_init(void)
         solo_v[v].semi = solo_target() + (v == 0 ? -12.0f : 0.0f);
     }
     solo_vib_env = 0.0f;
+    atk_burst = 0.0f; atk_scoop = 0.0f; atk_decay = 1.0f;
     gen_ph[0] = gen_ph[1] = gen_ph[2] = 0.0f;
     gen_ph_slow[0] = gen_ph_slow[1] = gen_ph_slow[2] = 0.0f;
     for (v = 0; v < 5; v++) { bow_ph[v] = (float)v * 0.17f; drift_amp[v] = 0.0f; }
@@ -457,7 +499,7 @@ void drone_params(const drone_params_t *p) { par_tgt = *p; }
 static void chord_retarget(void)   /* fundamental or structure changed: fresh attack + evolution */
 {
     chord_env = CHORD_PROF[chord_inst].atk_start;
-    pick_env = 1.0f;
+    pick_env = CHORD_ATK[chord_inst].burst;
     gen_reset();
 }
 void drone_set_fundamental(int idx)   /* left keys: fundamental only, structure unchanged */
@@ -480,11 +522,18 @@ void drone_set_transpose(int semi)
 {
     transpose_semi = semi < -12 ? -12 : semi > 12 ? 12 : semi;
 }
+static void solo_retarget_atk(void)   /* a new solo note/instrument re-fires its attack */
+{
+    atk_burst = 1.0f;
+    atk_scoop = 1.0f;
+    atk_decay = 1.0f;
+}
 void drone_set_solo_key(int idx)
 {
     solo_key_idx = idx < 0 ? 0 : idx > 28 ? 28 : idx;
     solo_vib_env = 0.0f;
     solo_env = SOLO_PROF[solo_inst].atk_start;
+    solo_retarget_atk();
 }
 void drone_set_solo_oct(int oct) { solo_oct = oct < 0 ? 0 : oct > 2 ? 2 : oct; }
 void drone_set_solo_abs(float midi)
@@ -505,7 +554,7 @@ void drone_set_chord_inst(int idx)
 {
     chord_inst = ((idx % DRONE_NCHORD_INST) + DRONE_NCHORD_INST) % DRONE_NCHORD_INST;
     chord_env = CHORD_PROF[chord_inst].atk_start;
-    pick_env = 1.0f;
+    pick_env = CHORD_ATK[chord_inst].burst;
 }
 void drone_set_solo_inst(int idx)
 {
@@ -513,6 +562,7 @@ void drone_set_solo_inst(int idx)
     form_set(&SOLO_PROF[solo_inst]);
     solo_env = SOLO_PROF[solo_inst].atk_start;
     solo_vib_env = 0.0f;
+    solo_retarget_atk();
 }
 void drone_set_sub_div(int down_oct)
 {
@@ -620,11 +670,12 @@ void drone_render(float *lr, uint32_t n)
     int v;
     const prof_t *cp = &CHORD_PROF[chord_inst];
     const prof_t *sp = &SOLO_PROF[solo_inst];
+    const atk_t *sa = &SOLO_ATK[solo_inst];
     float trem_hz, air_fb;
     float gen_lp_mult, gen_det_mult, gen_drv_mult, gen_sub_mult, gen_g34, air_wet;
     float c_voice_v[5], bow_gain_v[5], bow_wobble_v[5], bow_noise_gain, solo_swell, room_swell, sub_post;
     float c_solo_lp, c_hp, c_sag_a, c_sag_r, c_env, c_morph, c_solo_glide, c_airlp;
-    float c_chord_atk, c_solo_atk, c_pick, c_vib;
+    float c_chord_atk, c_solo_atk, c_pick, c_vib, c_atk_burst, c_atk_scoop, c_atk_decay;
 
     trem_hz = 0.02f * fm_exp2f(par_tgt.trem_rate * 5.3219f);   /* 0.02..0.8 Hz: very slow swell only */
     /* generative evolution, once per block (timescales are seconds-to-minutes):
@@ -677,7 +728,7 @@ void drone_render(float *lr, uint32_t n)
                 drift_amp[jj] = ou_step(drift_amp[jj], 0.08f, 0.18f, dt);
                 bow_gain_v[jj] = (0.72f + 0.50f * bp) * fm_exp2f(drift_amp[jj] * 0.25f)
                                * (0.78f + 0.44f * (0.5f + 0.5f * fm_sinf(gen_ph_slow[0] * 6.2831853f)));
-                c_voice_v[jj] = lp_coeff(cp->lp_hz * gen_lp_mult * (0.60f + 0.80f * bp));
+                c_voice_v[jj] = lp_coeff(cp->lp_hz * gen_lp_mult * (0.60f + 0.80f * bp) * (1.0f + CHORD_ATK[chord_inst].bright * pick_env));
                 bow_wobble_v[jj] = 0.04f * fm_sinf(bow_ph[jj] * 6.2831853f);   /* ±4 cents */
             }
             bow_noise_gain = 0.020f + 0.050f * (0.5f + 0.5f * fm_sinf(gen_ph_slow[0] * 6.2831853f + 1.57f));
@@ -689,7 +740,7 @@ void drone_render(float *lr, uint32_t n)
         air_wet = 0.55f * AIR_FIXED * par.fb_density * holdf;
         sub_post = ((sub_down == 2) ? 0.13f : 0.19f) * par.sub_vol * 2.0f;  /* default 0.5 = half of before */
     }
-    c_solo_lp = lp_coeff(sp->lp_hz);
+    c_solo_lp = lp_coeff(sp->lp_hz * (1.0f + sa->bright * atk_burst));
     c_hp = lp_coeff(20.0f);
     c_sag_a = lp_coeff(25.0f);     /* slow AGC attack: never follows sub/fundamental cycles */
     c_sag_r = lp_coeff(1.2f);      /* slow sag release: the amp breathes */
@@ -699,8 +750,11 @@ void drone_render(float *lr, uint32_t n)
     c_airlp = lp_coeff(1800.0f);
     c_chord_atk = tau_coeff(cp->atk_tau);
     c_solo_atk = tau_coeff(sp->atk_tau);
-    c_pick = tau_coeff(0.03f);
+    c_pick = tau_coeff(CHORD_ATK[chord_inst].burst_tau);
     c_vib = lp_coeff(0.25f);
+    c_atk_burst = tau_coeff(sa->burst_tau);
+    c_atk_scoop = tau_coeff(sa->scoop_tau);
+    c_atk_decay = tau_coeff(sa->decay_tau);
 
     float trem_gl, trem_gr, vib_semi_blk;
     float dt_solo[3], step_chord[5], dt_sub;
@@ -747,6 +801,9 @@ void drone_render(float *lr, uint32_t n)
         if (solo_vib_env < 1.0f)
             solo_vib_env += (1.0f - solo_vib_env) * c_vib;
         pick_env += (0.0f - pick_env) * c_pick;
+        atk_burst += (0.0f - atk_burst) * c_atk_burst;
+        atk_scoop += (0.0f - atk_scoop) * c_atk_scoop;
+        atk_decay += (sa->decay_to - atk_decay) * c_atk_decay;
 
         float sub_sine = 0.0f;
         /* chord stack: sub-bass sine (always, routed after sag) + 4 sampled voices.
@@ -801,7 +858,7 @@ void drone_render(float *lr, uint32_t n)
                     + (v == 2 ? det_now * sp->det_scale / 100.0f : 0.0f);
                 float dt = dt_solo[v], s;
                 if (v > 0)
-                    tgt += vib_semi;
+                    tgt += vib_semi + sa->scoop_c * atk_scoop * 0.01f;
                 solo_v[v].semi += (tgt - solo_v[v].semi) * c_solo_glide;
                 solo_v[v].phase += dt;
                 if (solo_v[v].phase >= 1.0f) solo_v[v].phase -= 1.0f;
@@ -812,6 +869,7 @@ void drone_render(float *lr, uint32_t n)
                 solo_v[v].lp += (s - solo_v[v].lp) * c_solo_lp;
                 ssum += SOLO_GAIN[v] * solo_v[v].lp * (v == 0 ? sp->sub_scale : 1.0f);
             }
+            ssum += sa->burst * atk_burst * rng_noise();   /* instrument attack transient */
             if (solo_inst == DRONE_GROWL_INST) {
                 /* growl = buzz + gated noise exciter through the vowel shaper.
                  * The noise bursts sync with the AM roughness pulse, and the
@@ -822,11 +880,11 @@ void drone_render(float *lr, uint32_t n)
                     if (vowel_mix > 1.0f) vowel_mix = 1.0f;
                 }
                 ssum += rng_noise() * (0.05f + 0.32f * pulse) * solo_env;
-                ssum = vowel_apply(ssum) * solo_env * am_gain * solo_swell * 0.8f;
+                ssum = vowel_apply(ssum) * solo_env * am_gain * solo_swell * 0.8f * atk_decay;
             } else {
                 if (sp->noise > 0.0f)
                     ssum += sp->noise * 0.15f * solo_env * rng_noise();
-                ssum = form_apply(ssum) * solo_env * am_gain * solo_swell;
+                ssum = form_apply(ssum) * solo_env * am_gain * solo_swell * atk_decay;
             }
         }
 

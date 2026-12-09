@@ -248,7 +248,7 @@ of specific songs.
 | 14 | DARKJAZZ | Bohren sax | breath swell, LP 950, clean |
 | 15 | HICHIRIKI | gagaku main melody | enbai wobble 35¢, penetrating formants |
 | 16 | RYUTEKI | gagaku bamboo flute | triangle, breath chiff |
-| 17 | ORGAN | Bohren church organ | triangle swell lead |
+| 17 | ORGAN | Bohren organ | sine-blend swell lead |
 | 18 | BLACK ONE | *Black One* (2005) (§6) | tremolo-picked lead, screech + hiss |
 | 19 | LIFE METAL | *Life Metal*/*Pyroclasts* (2019) (§6) | bright modal lead, tape clarity |
 | 20 | SITAR | sitar | bright pluck, javari buzz, sympathetic shimmer |
@@ -274,6 +274,93 @@ attack and sub weight (`CHORD_PROF`).
 | 6 | ORG PAD | endless organ chords | 1.0 s triangle pad |
 | 7 | BLACK ONE | *Black One* (2005) (§6) | low droning riff, screech transients |
 | 8 | LIFE METAL | *Life Metal* (2019) (§6) | luminous analogue stack chord |
+
+## 9. Attacks — research and rebuild
+
+Changing note or chord used to only retarget the steady-state envelopes:
+every instrument faded in the same way. The rebuild gives each instrument
+its own attack, from research into physical and software practice:
+
+- **Bowed strings** (CELLO, AMP CELLO, SUNN BOW). Sample libraries put the
+  attack in a short accent overlay (marcato/staccato burst) over a
+  soft-started sustain, with ~50 ms of bow pre-roll noise before the tone
+  lands (CineStrings SOLO / Impact Soundworks TACT "Smart Attack"
+  documentation). Modelled: bow-noise burst (80–90 ms) + brief brightness,
+  pitch catch-up scoop settling over ~120 ms, no amplitude decay. The
+  eBow (SUNN BOW) is the opposite: near-zero burst, slow pitch settle.
+- **Single reeds** (BAR.SAX, BASSOON, DARKJAZZ, HICHIRIKI). UNSW
+  measurements (Li et al., ISMRA 2016): tongued attacks rise exponentially
+  at 560 dB/s (normal) to 1240 dB/s (sforzando); saxophone tongue contact
+  lasts ~25 ms (Frontiers in Psychology, 2014). Modelled: 40–50 ms tongue
+  transient (noise burst + brightness) and a −10…−20¢ pitch scoop settling
+  over ~100 ms; hichiriki gets the deepest scoop (enbai settle).
+- **Growl.** Supraglottic false-fold/aryepiglottic vibration at 2:1–4:1
+  against the vocal folds, noise-dominated spectrum, high jitter/shimmer
+  (DAGA 2009 laryngoscopy study; J Voice aerodynamics, 2018). Modelled:
+  grunt-noise onset burst (80 ms) and a downward pitch lock-in scoop.
+- **Plucked** (E.GUITAR, E.BASS, PEDAL STK, TREM PICK, FUZZ DOOM,
+  SLUDGE BS, BLACK ONE, SITAR). Parameterised by analogy with plucked-
+  string practice: broadband strike noise, brightness highest at the
+  strike and decaying as the spectrum mellows, amplitude decaying from
+  strike to sustain; sitar adds jawari-buzz (longer burst) and
+  sympathetic-string shimmer (wide detune).
+- **Organ / synth lead** (ORGAN, KB LEAD): near-transientless swell
+  (organ, tiny key click) or a punchy brightness blip (synth lead).
+- **Flute** (RYUTEKI): breath chiff — short noise burst at onset.
+- **Chord stack.** The EBow sample loop has no note attack of its own;
+  attacks come from the pick transient, now per timbre: E.GUITAR a hard
+  35 ms bright pick, E.BASS a rounder 60 ms thump, PAD/SHO PAD/ORG PAD
+  near-silent slow blooms (0.5–0.8 s), with a brightness sweep riding the
+  burst.
+
+Implementation (`SOLO_ATK` / `CHORD_ATK` in `drone.c`): every note or
+chord retarget re-fires three envelopes — `atk_burst` (transient noise +
+filter brightening, exponential decay), `atk_scoop` (pitch offset in cents
+settling to zero) and `atk_decay` (pluck strike-to-sustain decay) — shaped
+per instrument from the table above.
+
+## 10. Timbre rebuild — the sounds themselves
+
+Attacks alone do not separate instruments; every profile was rebuilt
+around its instrument's physical and software-modelled sound (body
+resonances as formant peaks, excitation-correct waveforms/cutoffs,
+per-instrument vibrato/AM/noise character):
+
+- **E.GUITAR / PEDAL STK / SLEEP LD / FUZZ DOOM / BLACK ONE / LIFE
+  METAL** (electric guitars through stacks): saw/square cores with
+  body+presence formants; cutoffs spread 1200 (stacked fuzz, dark) to
+  3800 Hz (open guitar), drives spread by pedal/stack saturation
+  amount. Pike/Electric Wizard mid-forward formants kept.
+- **E.BASS / SLUDGE BS**: sine-saw at 550–800 Hz lows with a low
+  cabinet-thump formant, minimal vibrato; SLUDGE BS split-band bass
+  character via its sub-weighted profile at −12 range.
+- **CELLO / AMP CELLO**: body formant ~450 Hz + bridge-hill formant
+  2400–2600 Hz; bow-hair noise raised; AMP CELLO pushes both formants
+  harder through the stack.
+- **BAR.SAX / DARKJAZZ**: vocal-tract formants (1000/2100 Hz on the
+  baritone; darker, breathier Bohren sax at 850 Hz cutoff).
+- **BASSOON**: nasal 600 Hz formant + 1400 Hz edge (parameterisation
+  by analogy — no canonical doom reference, as §5 notes).
+- **HICHIRIKI**: unchanged — already the extreme penetrating-reed
+  recipe (1500/2600 Hz formants, enbai wobble).
+- **RYUTEKI**: fundamental-dominant triangle, breath chiff, softened
+  formants.
+- **ORGAN**: rebuilt as a drawbar sine-blend (WV_SINE_SAW, steady
+  pitch) instead of plain triangle; tiny key-click transient stays.
+- **KB LEAD**: bright saw-square pair with a presence formant.
+- **SUNN BOW**: mellower eBow spectrum with a wider detuned pair for
+  the eBow's shimmering feedback lock.
+- **GROWL**: vowel-shaper voice kept; darker lowpass for the
+  supraglottic body.
+- **SITAR**: jawari bridge buzz band raised (2800 Hz +7 dB, 4200 Hz
+  +4 dB, 4200 Hz cutoff) — the curved-bridge string interaction and
+  sympathetic taraf shimmer (wide detuned pair) carry the identity
+  (Wikipedia, "Sitar": timbre from string–bridge interaction;
+  Burridge et al. 1982).
+- **Chord timbres** share the EBow loop by design, so they are
+  separated by filter/drive/attack/sub weight with wider spreads
+  (E.BASS sub ×1.45, PAD/SHO/ORG darker and slower, SUNN GTR slower
+  bloom).
 
 ## Sources
 

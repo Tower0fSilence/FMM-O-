@@ -175,7 +175,7 @@ The chord voices play a **real recording**: a CC0 EBow guitar drone
 per voice — see [`docs/SAMPLE_SOURCES.md`](docs/SAMPLE_SOURCES.md).
 (Timbre families still shape it via filter/drive/attack; E.BASS plays
 the loop an octave down; the sub-bass oscillator always tracks the
-fundamental at f/2 or f/4.)
+fundamental at f/2 or f/4.) Attacks are modelled per instrument (pick/bow/tongue/chiff transients, pluck decay, pitch scoop — see `docs/SOUND_PROFILES.md` §9).
 
 Cabinet IRs are **real measured responses** from the CC0 Jester Dyne
 Brutal Pack (oversized BG412S 4×12; Celestion V30, Eminence DV-77 and
