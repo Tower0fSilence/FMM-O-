@@ -1,0 +1,18 @@
+# FMM-O))): a drone instrument for the M-VAVE FM-1 (fm1-base tools/build.py)
+name = "fmm-o"                 # names the build's files: fmm-o.fwsc
+id_prefix = "FM-1_102"         # package identity (each firmware its own): dev FM-1_10200, releases FM-1_102XXYYZZ
+usb_manufacturer = "FMM"
+usb_product = "FMM-O))) FM-1"
+o2 = ["engine/*.c"]            # DSP units, compiled separately at -O2
+words = "words.tsv"
+ble = false                    # no Bluetooth: no radio, no AC79 SDK needed
+companion = true               # saved settings as a file for a page (app.h APP_FILE_OBJS)
+# the site (tools/make_site.py, tools/publish_site.sh)
+tagline = "a drone instrument for the FM-1"
+repo = "https://github.com/Tower0fSilence/FMM-O"
+licence = "MPL-2.0"
+credits = "Built on fm1-base and felucca-bsp (the Felucca hardware layer); see README.md."
+# firmware.json, for firmware hubs (docs/FIRMWARE-JSON.md)
+author = "FMM"
+description = "An always-on ultra-low drone stack into a saturated sagging amp, with slow tremolo and room feedback: a pocket recreation of the Sunn O))) sound world on the M-VAVE FM-1."
+tags = ["experimental", "synth"]

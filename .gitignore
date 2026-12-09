@@ -1,0 +1,9 @@
+# generated metadata and builds
+firmware.json
+/site/
+app/build/
+app/web/words/
+
+# python
+__pycache__/
+*.py[cod]

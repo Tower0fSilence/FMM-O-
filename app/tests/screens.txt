@@ -1,0 +1,12 @@
+# FMM-O))): the manual's screenshots: tools/build.py app --host, then
+#   app/build/host/fmm-o_host app/tests/screens.txt app/docs/img
+wait 900
+shot screen-ready.png
+key 12 down
+turn K1 3
+wait 1400
+shot screen-playing.png
+key 12 up
+turn SELECT 1
+wait 30
+shot screen-settings.png
