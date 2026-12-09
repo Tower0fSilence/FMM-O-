@@ -102,6 +102,38 @@ presets from 7/3 on are appended and append-only.
   and the synth presence in Sunn O)))'s line-up (Moog player among the
   "seven oscillator" live band) → `KB LEAD`.
 
+## 6. Album releases on YouTube — the BLACK ONE and LIFE METAL profiles
+
+Only **official album uploads** are used here (label and band channels);
+fan uploads and random live videos were excluded at the user's request.
+The profile pair encodes two contrasting, well-documented album sounds
+across the catalogue:
+
+| Album release (official YouTube upload) | Documented sound |
+| --- | --- |
+| *Black One* (Southern Lord, 2005) — band-official track uploads (e.g. *Candle Goat*, youtube.com/watch?v=a9FwrBD9TSU) | Two guitar layers: a low droning riff and a higher **tremolo-picked** part ("It Took the Night to Believe" — tremolo-picked progression with a second guitar in counterpoint, Ethnomusicology Review); "Sin Nanna creaking and screeching like a tortured machine" (Vinyl Factory); white-noise waves, subsonic drones and screeching feedback across the record; layered guttural growls and shrieks |
+| *Life Metal* (Southern Lord, 2019) — full album on the Southern Lord channel (youtube.com/watch?v=jVOWnojv_jQ, 1:08:57; tracks *Between Sleipnir's Breaths*, *Troubled Air*, *Aurora*, *Novæ*) and official track uploads | Recorded and mixed by Steve Albini at Electrical Audio, **all-analogue to tape**: "breadth and luminosity of colour… the spectrum cracked the firmament in clarity" (Southern Lord). Back-to-basics riffage with "a lot more light" than earlier work — brighter and clearer than the murk it replaced |
+| *Pyroclasts* (Southern Lord, 2019), sister album from the same tape reels | Four ~11-minute improvised **modal drones** (Frost (C), Kingdoms (G), Ampliphædies (E), Ascension (A)), played daily at session start/end on two-inch tape with electric cello/Halldorophone, baritone guitar and Moog Rogue — "brightness and vividity… prismatic lustrousness of the saturation" (Southern Lord) |
+| *Monoliths & Dimensions* (Southern Lord, 2009) — official track uploads (e.g. *Alice*, *Aghartha*) | Spectral orchestration: strings, horns and brass arranged from the guitar feedback's harmonics (the "Alice" flow of reeds → horns → strings off guitar feedback) |
+| *Kannon* (Southern Lord, 2015) — official album video | Return to riff-based material with modal chanting voices |
+| *sunn O)))* (Sub Pop, 2026) — official audio (Band Official/Sub Pop: *Glory Black*, *Raise the Chalice*, *Butch's Guns*) | The current album; official-audio uploads only are cited here |
+| *Metta, Benevolence* (Southern Lord, 2021) — BBC 6 Music session album | The studio catalogue re-performed live in session, same stacks, session clarity |
+
+**BLACK ONE profile** (solo 18, chord 7) encodes the 2005 album's
+defining anatomy: the solo preset is the *tremolo-picked upper layer*
+(12 Hz AM pick chop, bright LP 2900, drive 1.55, mid formant +5 dB @
+900 Hz, hiss), while the chord preset is the *low droning riff under it*
+/square-dark stack with screechy pick transients — the two layers of
+"It Took the Night to Believe" as separate sections of this instrument.
+
+**LIFE METAL profile** (solo 19, chord 8) encodes the Albini tape
+sessions: **brightness and clarity** instead of murk (LP 3200/2600,
+the highest of any guitar profile), prismatic tape saturation at
+moderate drive (1.25/1.15), low tape hiss (0.02), and modal single-note
+patience — a lead that swells slowly over the generative held chord,
+as in the *Pyroclasts* daily modal drones. Pair LIFE METAL chord with
+BLACK ONE solo (or vice versa) for the album's own layering.
+
 ## Preset tables
 
 ### Solo (SEL button cycles, 0–17)
@@ -126,6 +158,8 @@ presets from 7/3 on are appended and append-only.
 | 15 | HICHIRIKI | gagaku main melody | enbai wobble 35¢, penetrating formants |
 | 16 | RYUTEKI | gagaku bamboo flute | triangle, breath chiff |
 | 17 | ORGAN | Bohren church organ | triangle swell lead |
+| 18 | BLACK ONE | *Black One* (2005) (§6) | tremolo-picked lead, screech + hiss |
+| 19 | LIFE METAL | *Life Metal*/*Pyroclasts* (2019) (§6) | bright modal lead, tape clarity |
 
 ### Chord (FX button cycles, 0–6) — guitar/bass/pad families only
 
@@ -138,6 +172,8 @@ presets from 7/3 on are appended and append-only.
 | 4 | FUZZ GTR | doom fuzz chords | square, drive 1.5 |
 | 5 | SHO PAD | shō aitake | 2.2 s bloom, widest detune |
 | 6 | ORG PAD | endless organ chords | 1.0 s triangle pad |
+| 7 | BLACK ONE | *Black One* (2005) (§6) | low droning riff, screech transients |
+| 8 | LIFE METAL | *Life Metal* (2019) (§6) | luminous analogue stack chord |
 
 ## Sources
 
@@ -150,3 +186,5 @@ presets from 7/3 on are appended and append-only.
 - National Theatre of Japan, gagaku instrument pages — ntj.jac.go.jp
 - Helen Money (Alison Chesley): AllMusic biography; Reverb interview — allmusic.com, reverb.com
 - The Quietus, Stephen O'Malley interview (Ebow guitar, playing amps) — thequietus.com
+- YouTube album releases, official channels only (§6): Southern Lord *Life Metal* full album (jVOWnojv_jQ) and track uploads; Band Official *Black One* tracks (a9FwrBD9TSU); Southern Lord *Monoliths & Dimensions* tracks (*Alice* COz1DFfBgcc), *Kannon* (RMtHXzIsCgs), *Metta, Benevolence* BBC session; Band Official/Sub Pop *sunn O)))* (2026) official audio (XXXQbGvofeo) — youtube.com
+- Ethnomusicology Review, UCLA (tremolo-picked anatomy of "It Took the Night to Believe"); The Vinyl Factory essential-Sunn guide (*Black One*); Southern Lord *Life Metal*/*Pyroclasts* session notes (all-analogue Albini sessions, modal drone practice) — ethnomusicologyreview.ucla.edu, thevinylfactory.com, southernlord.com

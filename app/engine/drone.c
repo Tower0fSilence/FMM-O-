@@ -23,12 +23,12 @@ const char *const drone_cab_name[DRONE_NCAB] = {
     "BASS 8x10", "WOOD 2x12", "FLAT",
 };
 const char *const drone_chord_inst_name[DRONE_NCHORD_INST] = {
-    "E.GUITAR", "E.BASS", "PAD", "SUNN GTR", "FUZZ GTR", "SHO PAD", "ORG PAD",
+    "E.GUITAR", "E.BASS", "PAD", "SUNN GTR", "FUZZ GTR", "SHO PAD", "ORG PAD", "BLACK ONE", "LIFE METAL",
 };
 const char *const drone_solo_inst_name[DRONE_NSOLO_INST] = {
     "E.GUITAR", "E.BASS", "CELLO", "BAR.SAX", "GROWL", "BASSOON", "KB LEAD",
     "SUNN BOW", "PEDAL STK", "TREM PICK", "SLEEP LD", "FUZZ DOOM", "SLUDGE BS",
-    "AMP CELLO", "DARKJAZZ", "HICHIRIKI", "RYUTEKI", "ORGAN",
+    "AMP CELLO", "DARKJAZZ", "HICHIRIKI", "RYUTEKI", "ORGAN", "BLACK ONE", "LIFE METAL",
 };
 const char *const drone_vowel_name[DRONE_NVOWEL] = {"AH", "EH", "EE", "OH", "OO"};
 
@@ -62,6 +62,8 @@ static const prof_t CHORD_PROF[DRONE_NCHORD_INST] = {
     {1300, 1.50f, 0.80f, WV_SQUARE,   0.05f, 0.80f, 1.10f, 0, 5, 0.30f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* FUZZ GTR */
     {1100, 0.70f, 2.00f, WV_TRI,      2.20f, 0.05f, 0.90f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* SHO PAD: aitake breath, te-utsuri slow */
     {1200, 0.80f, 1.30f, WV_TRI,      1.00f, 0.20f, 0.95f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* ORG PAD: endless organ/mellotron chords */
+    {1900, 1.50f, 1.00f, WV_SAW,      0.05f, 0.80f, 1.05f, 0, 5, 0.30f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* BLACK ONE (2005): low droning riff under screeching feedback */
+    {2600, 1.15f, 1.10f, WV_SAW,      0.50f, 0.30f, 1.00f, 0, 5, 0.12f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* LIFE METAL (2019): Albini all-analogue luminous stack */
 };
 static const prof_t SOLO_PROF[DRONE_NSOLO_INST] = {
     {3200, 1.15f, 1.00f, WV_SAW,       0.015f, 0.85f, 1.00f, 18, 5.5f, 0.02f, 0.00f, 0,  1000, 0, 1,   1000, 0, 1},
@@ -83,6 +85,8 @@ static const prof_t SOLO_PROF[DRONE_NSOLO_INST] = {
     {3200, 0.95f, 0.15f, WV_SQUARE,    0.06f,  0.60f, 0.60f, 35, 4.2f, 0.07f, 0.12f, 24, 1500, 6, 2,   2600, 5, 2},   /* HICHIRIKI: penetrating reed, enbai wobble */
     {2800, 0.65f, 0.70f, WV_TRI,       0.15f,  0.20f, 0.60f, 24, 5.5f, 0.12f, 0.00f, 0,  1800, 3, 1.5f, 3000, 2, 1},   /* RYUTEKI: bamboo flute, breath chiff */
     {1350, 0.80f, 1.20f, WV_TRI,       0.30f,  0.15f, 0.85f, 4,  4.0f, 0.00f, 0.00f, 0,  500,  3, 1,   1200, 2, 1},   /* ORGAN: church organ lead (Bohren) */
+    {2900, 1.55f, 0.70f, WV_SAW,       0.03f,  0.85f, 1.00f, 10, 5.5f, 0.07f, 0.50f, 12, 900,  5, 1.2f, 2600, 3, 1},   /* BLACK ONE (2005): tremolo-picked lead over the drone */
+    {3200, 1.25f, 0.80f, WV_SAW,       0.20f,  0.35f, 0.95f, 18, 5.0f, 0.02f, 0.12f, 7,  750,  4, 1,   2800, 2, 1},   /* LIFE METAL (2019): bright modal lead, tape clarity */
 };
 
 typedef struct {

@@ -37,12 +37,14 @@ The 27 keys are divided in two, with a bright rule on screen:
 Both sections are timbre-parameterised voices (waveform, lowpass, drive,
 attack, vibrato, noise, formants) sharing one amp:
 
-- **Chord timbres** (FX button cycles, 7 profiles in the guitar/bass/pad
+- **Chord timbres** (FX button cycles, 9 profiles in the guitar/bass/pad
   families): `E.GUITAR` (bright saws, pick transient), `E.BASS`
   (fundamental-heavy, dark, stronger sub), `PAD` (triangle swell), plus
   research profiles `SUNN GTR` (feedback-swelling stack), `FUZZ GTR`,
-  `SHO PAD` (gagaku shō aitake bloom) and `ORG PAD` (endless organ chords).
-- **Solo timbres** (SEL button cycles, **18 presets**): the originals
+  `SHO PAD` (gagaku shō aitake bloom), `ORG PAD` (endless organ chords),
+  `BLACK ONE` (2005: low droning riff) and `LIFE METAL` (2019: luminous
+  analogue stack) — from the official album releases on YouTube.
+- **Solo timbres** (SEL button cycles, **20 presets**): the originals
   `E.GUITAR`, `E.BASS`, `CELLO`, `BAR.SAX`, `GROWL` (see below), `BASSOON`,
   `KB LEAD`, plus research presets `SUNN BOW` (bowed/Ebow guitar),
   `PEDAL STK` (saturated pedal into a stack, rolled-off top), `TREM PICK`
@@ -50,7 +52,10 @@ attack, vibrato, noise, formants) sharing one amp:
   `FUZZ DOOM` (stacked vintage fuzz), `SLUDGE BS` (split clean/dirty bass),
   `AMP CELLO` (cell through a guitar stack), `DARKJAZZ` (breathy Bohren sax),
   `HICHIRIKI` (penetrating gagaku reed, enbai wobble), `RYUTEKI` (bamboo
-  flute) and `ORGAN` (church-organ lead). Research basis for every preset:
+  flute), `ORGAN` (church-organ lead), `BLACK ONE` (tremolo-picked lead
+  over the drone, from the 2005 album) and `LIFE METAL` (bright modal
+  lead from the Albini tape sessions — see §6 of the profiles doc).
+  Research basis for every preset:
   [`app/docs/SOUND_PROFILES.md`](app/docs/SOUND_PROFILES.md).
 
 `GROWL` is built, as it should be, from **noise + a vowel shaper**: a
