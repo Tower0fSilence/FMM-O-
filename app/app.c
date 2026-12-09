@@ -13,7 +13,8 @@
  * solo timbre (7 voices), ENV button = sub-bass f/2 <-> f/4, LFO button =
  * solo octave up, GLO button = growl vowel (a new solo key also advances
  * it while GROWL is active), EDIT = cabinet IR.
- * Knobs: K1 SOLO VOL, K2 FB TIME, K3 FB DENSITY, K4 SOLO INST,
+ * Knobs (home): K1 SOLO VOL, K2 FB TIME, K3 FB DENSITY, K4 SOLO INST;
+ * on the FX page (FX button) all knobs are FX controls,
  * SELECT = chord volume,
  * PRESET knob = chord timbre (like FX), ALGO knob = next structure
  * (staged, engages on the next left key), OCT± = structure now,
@@ -22,10 +23,11 @@
  * host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 
-#define SET_MAGIC 0x464D4F43u            /* "FMOC" */
+#define SET_MAGIC 0x464D4F44u            /* "FMOD" */
 typedef struct {
     uint32_t magic;
-    uint8_t solo_vol, chord_vol, fb_knob, fb_den; /* panel values 0..127 (K1..K4 solo-side controls) */
+    uint8_t solo_vol, chord_vol, fb_knob, fb_den;   /* panel values 0..127 (home knobs) */
+    uint8_t gain, dist, detune, trem, tremd, sub_vol, rev_knob;   /* FX page */
     uint8_t cab, fund;                     /* fund: left-key fundamental 0..11 */
     uint8_t solo_key;                    /* right-key index from the fixed solo base, 0..28 */
     uint8_t chord_inst, solo_inst;       /* timbre indices (engine tables) */
@@ -40,11 +42,12 @@ typedef struct {
 static settings_t set;
 static uint8_t set_dirty;
 static uint32_t anim_l_t, anim_r_t;   /* last chord (L) / solo (R) change, for strum animation */
+static uint8_t page_fx, fx_hi;        /* FX page toggle + highlighted row */
 static volatile uint8_t panicked;
 
 static const char *const ENC_NAME[NE] = {"SELECT", "ALGO", "PRESET", "K1", "K2", "K3", "K4"};
 static const char *const REV_NAME[4] = {"OFF", "SUBTLE", "MORE", "BIG"};
-static const float REV_WET[4] = {0.0f, 0.12f, 0.24f, 0.40f};
+static const uint8_t REV_KNOB[4] = {0, 38, 76, 127};   /* ARP reverb presets on the FX-page knob scale */
 static const char *const FB_NAME[5] = {"30S", "60S", "120S", "240S", "480S"};
 static const uint8_t FB_KNOB[5] = {0, 32, 64, 95, 127};   /* SEQ presets on the K2 log scale */
 static float fb_time_of(uint8_t knob)   /* K2: 0..127 -> 30..480 s feedback fade-in */
@@ -58,17 +61,18 @@ static int32_t clampi(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : 
 static void apply_panel(void)
 {
     drone_params_t p;
-    p.gain = 88.0f / 127.0f;             /* fixed amp drive (K1 is solo volume now) */
-    p.detune = 45.0f / 127.0f;           /* fixed detune spread */
-    p.trem_rate = 38.0f / 127.0f;          /* fixed tremolo rate */
-    p.trem_depth = 0.10f;                /* subtle fixed depth: drone first */
-    p.sub_vol = 64.0f / 127.0f;          /* fixed sub level (half) */
-    p.rev_wet = REV_WET[set.rev];
+    p.gain = (float)set.gain / 127.0f;   /* FX page: pre-amp level */
+    p.detune = (float)set.detune / 127.0f;
+    p.trem_rate = (float)set.trem / 127.0f;
+    p.trem_depth = (float)set.tremd / 127.0f * 0.5f;
+    p.sub_vol = (float)set.sub_vol / 127.0f;
+    p.rev_wet = (float)set.rev_knob / 127.0f * 0.4f;
     p.fb_time = fb_time_of(set.fb_knob);
     p.swell = 0.55f;                     /* fixed slow bow-like attack (feedback bloom) */
     p.solo_vol = (float)set.solo_vol / 127.0f;   /* K1 knob */
     p.chord_vol = (float)set.chord_vol / 127.0f;
     p.fb_density = (float)set.fb_den / 127.0f;
+    p.dist = (float)set.dist / 127.0f;
     drone_params(&p);
     drone_set_fundamental(set.fund);
     drone_set_solo_key(set.solo_key);
@@ -85,6 +89,7 @@ static void settings_defaults(void)
 {
     set.magic = SET_MAGIC;
     set.solo_vol = 96; set.chord_vol = 127; set.fb_knob = 0; set.fb_den = 127;
+    set.gain = 88; set.dist = 88; set.detune = 45; set.trem = 38; set.tremd = 26; set.sub_vol = 64; set.rev_knob = 38;
     set.cab = 0; set.fund = 0;
     set.solo_key = 0;
     set.chord_inst = 0; set.solo_inst = 0;
@@ -96,7 +101,7 @@ static void settings_defaults(void)
 static void settings_load(void)
 {
     if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC
-        || set.solo_vol > 127u || set.chord_vol > 127u || set.fb_knob > 127u || set.fb_den > 127u
+        || set.solo_vol > 127u || set.chord_vol > 127u || set.fb_knob > 127u || set.fb_den > 127u || set.gain > 127u || set.dist > 127u || set.detune > 127u || set.trem > 127u || set.tremd > 127u || set.sub_vol > 127u || set.rev_knob > 127u
         || set.cab >= DRONE_NCAB || set.fund >= DRONE_NFUND
         || set.solo_key > 28u || set.chord_inst >= DRONE_NCHORD_INST || set.solo_inst >= DRONE_NSOLO_INST
         || set.sub_down < 1u || set.sub_down > 2u || set.solo_oct > 2u || set.growl_vowel >= DRONE_NVOWEL || set.rev > 3u || set.fb_idx > 4u
@@ -345,6 +350,23 @@ static void cycle_structure(int32_t d)   /* OCT±: voicing only; fundamental and
     app_say("STRUCTURE", n);
 }
 
+static void fx_knob(int32_t k, int32_t e)   /* FX page: every encoder is an FX control */
+{
+    static const char *const FX_NAME[7] = {"GAIN", "DISTORTION", "DETUNE", "TREM", "T.DEPTH", "REVERB", "SUB"};
+    uint8_t *pp = (k == EN_SELECT) ? &set.gain : (k == EN_ALGO) ? &set.dist
+                : (k == EN_PRESET) ? &set.detune : (k == EN_K1) ? &set.trem
+                : (k == EN_K2) ? &set.tremd : (k == EN_K3) ? &set.rev_knob : &set.sub_vol;
+    char t[12];
+    *pp = (uint8_t)clampi((int32_t)*pp + 2 * (e > 0 ? 1 : -1), 0, 127);
+    fx_hi = (uint8_t)k;
+    if (k == EN_K3)   /* keep the ARP stepped index in sync with the knob */
+        set.rev = (uint8_t)(set.rev_knob < 19 ? 0 : set.rev_knob < 57 ? 1 : set.rev_knob < 102 ? 2 : 3);
+    set_dirty = 1;
+    apply_panel();
+    int_text(*pp, t);
+    app_say(FX_NAME[k], t);
+}
+
 static void input(void)
 {
     uint32_t keys = plat_keys(), btn = plat_buttons(), k;
@@ -374,8 +396,11 @@ static void input(void)
         uint32_t bit = 1u << k;
         if (!(btn & bit) || (ui.btn & bit))
             continue;
-        if (k == B_FX)
-            cycle_chord_inst(1);
+        if (k == B_FX) {
+            page_fx = !page_fx;
+            ui.redraw = 1;
+            app_say(page_fx ? "FX PAGE" : "HOME PAGE", "");
+        }
         else if (k == B_SEL)
             cycle_solo_inst(1);
         else if (k == B_ENV)
@@ -399,6 +424,7 @@ static void input(void)
         }
         else if (k == B_ARP) {
             set.rev = (uint8_t)((set.rev + 1) % 4);
+            set.rev_knob = REV_KNOB[set.rev];
             set_dirty = 1;
             apply_panel();
             app_say("REVERB", REV_NAME[set.rev]);
@@ -428,6 +454,10 @@ static void input(void)
         if ((e = plat_enc((int)k)) == 0)
             continue;
         ui.redraw = 1;
+        if (page_fx) {   /* FX page: all knobs are FX controls */
+            fx_knob(k, e);
+            continue;
+        }
         if (k == EN_SELECT) {   /* chord volume (cabinet IR is the EDIT button now) */
             set.chord_vol = (uint8_t)clampi((int32_t)set.chord_vol + 2 * (e > 0 ? 1 : -1), 0, 127);
             set_dirty = 1;
@@ -816,6 +846,24 @@ static void draw(void)
     }
     cv_blit(0, 0);
 
+    if (page_fx) {   /* identical bands 2+3 area: the FX parameter list */
+        static const char *const FX_ROW[7] = {"GAIN", "DISTORTION", "DETUNE", "TREM", "T.DEPTH", "REVERB", "SUB"};
+        const uint8_t *vals[7] = {&set.gain, &set.dist, &set.detune, &set.trem, &set.tremd, &set.rev_knob, &set.sub_vol};
+        int32_t r;
+        cv_begin(240, 192, C_BLACK);
+        for (r = 0; r < 7; r++) {
+            char b[24], v[12];
+            b[0] = 0;
+            text_cat(b, FX_ROW[r]);
+            text_cat(b, " ");
+            int_text(r < 7 ? *vals[r] : 0, v);
+            text_cat(b, v);
+            cv_text(24, 12 + r * 25, &FONT_B, b, (r == fx_hi) ? C_HI : C_WHITE);
+        }
+        cv_blit(0, 48);
+        return;
+    }
+
     /* band 2: one vertical divider in the middle; chord name left, solo note right */
     cv_begin(240, 120, C_BLACK);
     cv_rect(119, 16, 2, 88, C_LINE);
@@ -936,6 +984,10 @@ int app_expect(const char *what, int *got)
         *got = set.fb_knob;
     else if (!strcmp(what, "fbden"))
         *got = set.fb_den;
+    else if (!strcmp(what, "gain"))
+        *got = set.gain;
+    else if (!strcmp(what, "dist"))
+        *got = set.dist;
     else if (!strcmp(what, "struct"))
         *got = set.struct_idx;
     else if (!strcmp(what, "dirty"))

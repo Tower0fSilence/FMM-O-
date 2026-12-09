@@ -161,7 +161,7 @@ restarted by a chord change.
 
 ```text
 chord stack (sub sine + 4 sampled EBow-loop voices, pitch-tracked) ┐
-solo voice (sub + saw pair, vibrato) ┘ -> sum
+solo voice (detuned pair, vibrato; no sub) ┘ -> sum
 -> preamp drive -> soft clip -> sag (supply ducking)
 -> clip + even harmonic
 -> CABINET IR: mono 1024-tap FIR convolution of a real measured IR, switchable, crossfaded
@@ -199,7 +199,7 @@ through the companion services); swapping the embedded set is a
 | --- | --- |
 | Left keys 0–11 | pick the fundamental, chromatic from E1 (structure unchanged, sustains) |
 | Right keys 12–26 | pick a solo note from its fixed base B3 (sustains) |
-| FX button | cycle chord instrument (guitar / bass / pad) |
+| FX button | toggle FX page (all knobs: GAIN / DISTORTION / DETUNE / TREM / T.DEPTH / REVERB / SUB) |
 | SEL button | cycle solo instrument (7 timbres) |
 | ENV button | sub-bass oscillator f/2 ↔ f/4 |
 | LFO button | solo octave up (0→1→2→0) |
@@ -207,7 +207,7 @@ through the companion services); swapping the embedded set is a
 | EDIT button | cabinet IR |
 | ARP button | granular reverb level: OFF → SUBTLE (default) → MORE → BIG |
 | SEQ button | feedback fade-in time: 30S → 60S → 120S → 240S → 480S (default 30S) |
-| K1 / K2 / K3 / K4 | SOLO VOL · FB TIME (feedback fade-in 30–480 s, log) · FB DENSITY (room-feedback amount) · solo instrument (like SEL) |
+| K1 / K2 / K3 / K4 | SOLO VOL · FB TIME (feedback fade-in 30–480 s, log) · FB DENSITY (room-feedback amount) · solo instrument (like SEL); on the FX page: TREM / T.DEPTH / REVERB / SUB |
 | SELECT knob | chord volume |
 | ALGO knob | stage next chord structure (engages on next left key) |
 | PRESET knob | chord timbre (guitar/bass/pad profiles) |

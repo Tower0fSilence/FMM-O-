@@ -65,6 +65,7 @@ typedef struct {
     float solo_vol;    /* 0..1 solo voice level into the amp */
     float chord_vol;   /* 0..1 chord stack level (SELECT knob) */
     float fb_density;  /* 0..1 room feedback amount (K3 knob) */
+    float dist;        /* 0..1 distortion drive after the gain stage (FX page) */
 } drone_params_t;
 
 void drone_init(void);

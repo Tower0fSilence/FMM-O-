@@ -33,10 +33,7 @@ expect solo 67
 key 20 up
 wait 50
 expect solo 67
-# instruments: FX = chord timbre, SEL = solo timbre, ENV = sub f/2 <-> f/4, LFO = solo octave
-tap FX
-wait 30
-expect chordinst 1
+# instruments: SEL = solo timbre, ENV = sub f/2 <-> f/4, LFO = solo octave (FX button toggles the FX page; chord timbre = PRESET knob, tested below)
 tap SEL
 wait 30
 expect soloinst 1
@@ -115,7 +112,7 @@ reboot
 wait 600
 expect chord 9
 expect cab 1
-expect chordinst 1
+expect chordinst 0
 expect soloinst 4
 expect vowel 1
 expect subdiv 2
@@ -178,7 +175,7 @@ expect struct 0
 # which engages only when a left key is pressed
 turn PRESET 1
 wait 30
-expect chordinst 2
+expect chordinst 1
 turn ALGO 1
 wait 30
 expect pend 1
@@ -202,3 +199,14 @@ expect fbknob 4
 turn K3 -2
 wait 30
 expect fbden 123
+# FX page: FX button toggles it; every knob is an FX control there
+tap FX
+wait 30
+turn SELECT 1
+wait 30
+expect gain 90
+turn ALGO -1
+wait 30
+expect dist 86
+tap FX
+wait 30

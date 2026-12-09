@@ -35,7 +35,10 @@ next key replaces it.
 
 ## Instruments and sub-bass
 
-- **FX** cycles the chord timbre (9 profiles): electric guitar (pick
+- **FX** toggles the **FX page**: there every knob is an FX control —
+  SELECT GAIN, ALGO DISTORTION, PRESET DETUNE, K1 TREM, K2 T.DEPTH,
+  K3 REVERB, K4 SUB (FX again returns home). Chord timbre is the PRESET
+  knob on the home page (9 profiles): electric guitar (pick
   transient, bright), electric bass guitar (dark, fundamental-heavy), pad
   (slow swell), plus SUNN GTR, FUZZ GTR, SHO PAD, ORG PAD, BLACK ONE and
   LIFE METAL (the last two from the official album releases).
@@ -81,8 +84,7 @@ drone never releases.
 ## Sound
 
 Sub sine at the chord fundamental (f/2 or f/4) under four voices playing a
-real EBow guitar recording looped and pitch-tracked to the chord; sub
-octave plus a detuned pair for the solo, through the chosen
+real EBow guitar recording looped and pitch-tracked to the chord; a detuned pair for the solo (no sub octave), through the chosen
 timbre's filter, vibrato and (for voices like the growl) formants. Together
 into one amp: drive, soft clip, supply sag, second clip, the cabinet IR (a
 real measured cabinet IR convolution, 1024 taps), a 20 Hz highpass,

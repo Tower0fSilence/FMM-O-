@@ -63,7 +63,7 @@ static const int8_t STRUCT_OFF[DRONE_NSTRUCT][4] = {
 /* per-chord-timbre playback offset on the shared sample (E.BASS plays it an octave down) */
 static const int8_t CHORD_INST_OFF[DRONE_NCHORD_INST] = {0, -12, 0, 0, 0, 0, 0, 0, 0};
 static const float CHORD_GAIN[5] = {0.75f, 0.55f, 0.55f, 0.42f, 0.34f};
-static const float SOLO_GAIN[3] = {0.32f, 0.50f, 0.50f};
+static const float SOLO_GAIN[3] = {0.0f, 0.50f, 0.50f};   /* solo tones carry no sub octave (v0 silenced) */
 
 /* waveform codes */
 enum { WV_SAW = 0, WV_SQUARE = 1, WV_TRI = 2, WV_SINE_SAW = 3, WV_SAW_SQUARE = 4 };
@@ -426,7 +426,7 @@ void drone_init(void)
     chord_env = CHORD_PROF[0].atk_start;
     pick_env = 0.0f;
     par.gain = 0.65f; par.detune = 0.35f; par.trem_rate = 0.30f;
-    par.trem_depth = 0.10f; par.sub_vol = 0.5f; par.rev_wet = 0.12f; par.fb_time = 30.0f; par.swell = 0.35f; par.solo_vol = 0.75f; par.chord_vol = 1.0f; par.fb_density = 1.0f;
+    par.trem_depth = 0.10f; par.sub_vol = 0.5f; par.rev_wet = 0.12f; par.fb_time = 30.0f; par.swell = 0.35f; par.solo_vol = 0.75f; par.chord_vol = 1.0f; par.fb_density = 1.0f; par.dist = 0.69f;
     par_tgt = par;
     env_well = 0.0f; sag = 0.0f; spk_hp = 0.0f;
     trem_phase = 0.0f; air_lp_l = air_lp_r = 0.0f; air_w = 0;
@@ -684,6 +684,7 @@ void drone_render(float *lr, uint32_t n)
         par.solo_vol += (par_tgt.solo_vol - par.solo_vol) * 0.002f;
         par.chord_vol += (par_tgt.chord_vol - par.chord_vol) * 0.002f;
         par.fb_density += (par_tgt.fb_density - par.fb_density) * 0.002f;
+        par.dist += (par_tgt.dist - par.dist) * 0.002f;
 
         env_well += (1.0f - env_well) * c_env;
         chord_env += (1.0f - chord_env) * c_chord_atk;
@@ -787,7 +788,7 @@ void drone_render(float *lr, uint32_t n)
         x = (sum * cp->drive * gen_drv_mult + par.solo_vol * ssum * sp->drive
              + cp->noise * 0.20f * pick_env * rng_noise()
              + bow_noise_gain * chord_env * rng_noise())
-          * (1.0f + 39.0f * par.gain * par.gain) * env_well;   /* gen drive drift: chord only */
+          * (0.25f + 2.5f * par.gain) * (0.5f + 13.6f * par.dist) * env_well;   /* FX page: GAIN pre-level x DISTORTION drive (defaults = the old single drive) */   /* gen drive drift: chord only */
         y = soft_clip(x * 0.85f);
         {
             float a = y < 0.0f ? -y : y;
