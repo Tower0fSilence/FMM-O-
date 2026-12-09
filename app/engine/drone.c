@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
- * FMM-O))): drone engine v2. See drone.h for the graph and the solo floor rule.
+ * FMM-O))): drone engine v2. See drone.h for the graph; chord and solo are
+ * separate instruments (the solo pitch never derives from the chord).
  * Timbres are parameterised profiles (waveform, lowpass, drive, detune scale,
  * attack, vibrato, noise, AM growl, two formant peaks for the solo voice) so
  * the seven solo instruments and three chord instruments share one voice code.
@@ -101,7 +102,7 @@ typedef struct {
 } voice_t;
 
 static voice_t chord_v[5], solo_v[3];
-static int chord_idx, transpose_semi, global_oct, cab_idx, cab_prev;
+static int chord_idx, transpose_semi, chord_oct, cab_idx, cab_prev;
 static int chord_inst, solo_inst, sub_down = 1;    /* sub oscillator: 1 = f/2, 2 = f/4 */
 static int solo_key_idx, solo_oct;
 static float solo_vib_env, solo_env, chord_env, pick_env;
@@ -233,8 +234,7 @@ static void gen_step(void)
 static void gen_reset(void)
 {
     int v;
-    hold_sec = 0.0f;
-    fb_phase = 0.0f;
+    hold_sec = 0.0f;   /* fb_phase deliberately not reset: the room cycle is independent */
     gen_delta[0] = gen_delta[1] = 0;
     for (v = 0; v < 5; v++)
         drift_cents[v] = 0.0f;
@@ -338,21 +338,16 @@ static float cab_conv(const float *ir)
 }
 
 /* ---------------------------------------------------------------- pitches --- */
-static float root_eff(void)
+static float root_eff(void)   /* chord instrument fundamental only */
 {
-    return (float)CHORD_ROOT[chord_idx] + (float)(transpose_semi + 12 * global_oct);
+    return (float)CHORD_ROOT[chord_idx] + (float)(transpose_semi + 12 * chord_oct);
 }
-static int chord_top_off(void)   /* highest saw interval of the current chord */
-{
-    int m = CHORD_OFF[chord_idx][0], j;
-    for (j = 1; j < 4; j++)
-        if (CHORD_OFF[chord_idx][j] > m) m = CHORD_OFF[chord_idx][j];
-    return m;
-}
+/* The solo instrument's fixed base (B3). It never derives from the chord,
+ * so chord changes cannot retune the solo (separate instruments). */
+#define SOLO_BASE_MIDI 59.0f
 static float solo_target(void)
 {
-    return root_eff() + (float)chord_top_off() + 12.0f
-         + (float)solo_key_idx + 12.0f * (float)solo_oct;
+    return SOLO_BASE_MIDI + (float)solo_key_idx + 12.0f * (float)solo_oct;
 }
 static float chord_target_semi(int v, float det_cents)
 {
@@ -372,7 +367,7 @@ void drone_init(void)
 {
     uint32_t i;
     int v;
-    chord_idx = 0; transpose_semi = 0; global_oct = 0; cab_idx = 0; cab_prev = 0;
+    chord_idx = 0; transpose_semi = 0; chord_oct = 0; cab_idx = 0; cab_prev = 0;
     chord_inst = 0; solo_inst = 0; sub_down = 1;
     solo_key_idx = 0; solo_oct = 0;
     cab_fade = 0.0f; cab_pos = 0;
@@ -439,7 +434,7 @@ void drone_set_transpose(int semi)
 {
     transpose_semi = semi < -12 ? -12 : semi > 12 ? 12 : semi;
 }
-void drone_set_octave(int oct) { global_oct = oct < -1 ? -1 : oct > 1 ? 1 : oct; }
+void drone_set_chord_octave(int oct) { chord_oct = oct < -1 ? -1 : oct > 1 ? 1 : oct; }
 void drone_set_solo_key(int idx)
 {
     solo_key_idx = idx < 0 ? 0 : idx > 28 ? 28 : idx;
@@ -449,7 +444,7 @@ void drone_set_solo_key(int idx)
 void drone_set_solo_oct(int oct) { solo_oct = oct < 0 ? 0 : oct > 2 ? 2 : oct; }
 void drone_set_solo_abs(float midi)
 {
-    float idx = midi - (root_eff() + (float)chord_top_off() + 12.0f + 12.0f * (float)solo_oct);
+    float idx = midi - (SOLO_BASE_MIDI + 12.0f * (float)solo_oct);
     drone_set_solo_key((int)(idx + 0.5f));
 }
 void drone_set_cab(int idx)
@@ -498,7 +493,7 @@ void drone_set_growl_vowel(int idx)
 }
 void drone_cycle_growl_vowel(void) { drone_set_growl_vowel(vowel_cur + 1); }
 int drone_growl_vowel(void) { return vowel_cur; }
-float drone_solo_floor(void) { return root_eff() + (float)chord_top_off() + 12.0f; }
+float drone_solo_floor(void) { return SOLO_BASE_MIDI; }
 float drone_solo_midi(void) { return solo_target(); }
 float drone_chord_root(void) { return root_eff(); }
 float drone_hold_sec(void) { return hold_sec; }
@@ -755,10 +750,10 @@ void drone_render(float *lr, uint32_t n)
         }
 
         /* shared amp, with the chord pick transient riding into the drive */
-        x = (sum * cp->drive + par.solo_vol * ssum * sp->drive
+        x = (sum * cp->drive * gen_drv_mult + par.solo_vol * ssum * sp->drive
              + cp->noise * 0.20f * pick_env * rng_noise()
              + bow_noise_gain * chord_env * rng_noise())
-          * (1.0f + 39.0f * par.gain * par.gain) * gen_drv_mult * env_well;
+          * (1.0f + 39.0f * par.gain * par.gain) * env_well;   /* gen drive drift: chord only */
         y = soft_clip(x * 0.85f);
         {
             float a = y < 0.0f ? -y : y;

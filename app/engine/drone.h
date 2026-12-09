@@ -8,13 +8,11 @@
  *    tracking the chord fundamental at f/2 or f/4 (switchable). Sustains
  *    until changed; changes morph slowly per voice.
  *  - SOLO (right keys): a sustaining lead in one of 20 preset timbres
- *    (see docs/SOUND_PROFILES.md for the research behind each). Its pitch
- *    is indexed from a floor that is
- *    always at least one octave above the top chord voice:
- *        solo = chord_root + top_interval + 12 + key_index + 12*solo_oct
- *    (solo_oct 0..2), so the octave space between sections cannot collapse
- *    when the chord or its transpose changes.
- * Both feed one shared amp: drive -> soft clip -> sag -> clip -> cabinet IR
+ *    (see docs/SOUND_PROFILES.md for the research behind each). It is a
+ *    separate instrument with its own fixed pitch base (B3, MIDI 59):
+ *        solo = 59 + key_index + 12*solo_oct        (solo_oct 0..2)
+ *    Chord changes, chord transpose and chord octave never move it.
+ * Both feed one shared amp (physical coupling only): drive -> soft clip -> sag -> clip -> cabinet IR
  * (mono FIR, switchable) -> 20 Hz highpass -> stereo tremolo -> room air.
  *
  * Generative chord evolution: a held chord is never static. Over minutes,
@@ -63,9 +61,9 @@ void drone_init(void);
 void drone_params(const drone_params_t *p);
 void drone_set_chord(int idx);            /* 0..DRONE_NCHORD-1, wraps */
 void drone_set_transpose(int semi);       /* chord roots, -12..+12 */
-void drone_set_octave(int oct);           /* both sections, -1..+1 */
-void drone_set_solo_key(int idx);         /* right-key index 0..28 from the floor */
-void drone_set_solo_oct(int oct);         /* 0..2, extra octaves above the floor */
+void drone_set_chord_octave(int oct);     /* chord instrument only, -1..+1 */
+void drone_set_solo_key(int idx);         /* right-key index 0..28 from the fixed base */
+void drone_set_solo_oct(int oct);         /* 0..2, solo's own octave steps */
 void drone_set_solo_abs(float midi);      /* MIDI: converted to a key index */
 void drone_set_cab(int idx);              /* 0..DRONE_NCAB-1, crossfaded */
 void drone_set_chord_inst(int idx);       /* 0..DRONE_NCHORD_INST-1 */
@@ -81,7 +79,7 @@ int drone_solo_key(void);
 void drone_set_growl_vowel(int idx);      /* 0..DRONE_NVOWEL-1, morphs */
 void drone_cycle_growl_vowel(void);       /* next vowel, morphs */
 int drone_growl_vowel(void);
-float drone_solo_floor(void);             /* lowest allowed solo pitch (no solo_oct) */
+float drone_solo_floor(void);             /* fixed solo base pitch (B3 = 59) */
 float drone_solo_midi(void);              /* current solo target */
 float drone_chord_root(void);             /* current chord root incl. transpose/octave */
 float drone_hold_sec(void);               /* seconds the current chord has been held */

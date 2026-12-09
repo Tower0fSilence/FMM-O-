@@ -25,12 +25,13 @@ The 27 keys are divided in two, with a bright rule on screen:
 - **Left (keys 0–11) — chords only.** Each key is one fixed voicing from the
   palette below, rooted around E1. Pressing a key morphs the whole stack to
   that chord (~0.5 s voice glide) and it sustains there.
-- **Right (keys 12–26) — solo only.** A sustaining lead voice, indexed from
-  a floor that is always at least one octave above the top chord voice
-  (`root + top interval + 12 + key index + 12 × solo octave`), so the gap
-  between the sections holds when chords or transposes change. The LFO
-  button pushes the solo up by extra octaves (0–2). Also sustains until the
-  next solo key. Its level is the ALGO knob.
+- **Right (keys 12–26) — solo only.** A sustaining lead voice with its own
+  fixed base (`59 + key index + 12 × solo octave`, B3 upwards). The two
+  sections are **separate instruments**: changing the chord, its transpose
+  (PRESET) or its octave (OCT±) moves only the chord fundamental and its
+  voicing — the solo pitch never follows. The LFO button pushes the solo up
+  by its own octaves (0–2). Also sustains until the next solo key. Its level
+  is the ALGO knob.
 
 ### Instruments
 
@@ -96,8 +97,9 @@ the "motorboating" defect. Post-sag routing drops that to ~1–2%.
 
 A sub sine always tracks the chord fundamental (f/2 or f/4, ENV button).
 PRESET transposes all
-chord roots by semitone (±12); OCT± shifts everything (both sections) by
-octave; HOME resets transposes and returns to chord 0 (E5).
+chord roots by semitone (±12); OCT± shifts the chord instrument only by
+octave (the solo is untouched); HOME resets the chord transposes and returns
+to chord 0 (E5).
 
 ### Generative evolution (chords held for minutes)
 
@@ -118,7 +120,9 @@ the amp's sag releases slowly, its idle hiss runs through the cab, and a
 post-amp room swell (±24%, ~23 s) lets the whole chord ebb and flow.
 Nothing is a naive square (all waveforms are polyBLEP band-limited).
 The screen's `HOLD mm:ss` clock shows how long the current chord has
-been evolving. Changing chord resets the evolution.
+been evolving. Changing chord resets the chord's evolution, but the room
+feedback fade cycle keeps running independently — and the solo, a separate
+instrument, is never retuned or restarted by a chord change.
 
 ## Sound
 
@@ -161,7 +165,7 @@ through the companion services); swapping the embedded set is a
 | Control | Action |
 | --- | --- |
 | Left keys 0–11 | pick a chord (sustains) |
-| Right keys 12–26 | pick a solo note from the floor (sustains) |
+| Right keys 12–26 | pick a solo note from its fixed base B3 (sustains) |
 | FX button | cycle chord instrument (guitar / bass / pad) |
 | SEL button | cycle solo instrument (7 timbres) |
 | ENV button | sub-bass oscillator f/2 ↔ f/4 |
@@ -174,14 +178,14 @@ through the companion services); swapping the embedded set is a
 | SELECT knob | cabinet IR |
 | ALGO knob | solo level |
 | PRESET knob | chord transpose, semitone |
-| OCT− / OCT+ | global octave (both sections) |
+| OCT− / OCT+ | chord octave only (solo unaffected) |
 | HOME | reset transposes, back to E5 |
 | SAVE | store the panel (lit while unsaved) |
 | MASTER | volume |
 
 MIDI mirrors the split: notes below C3 (48) select chords 0–11 (C2 = chord 0),
 notes at/above C3 set the solo by absolute pitch — converted to a key index
-from the current floor, so the octave-space rule always holds. Note-off is
+from the solo's fixed base, independent of the current chord. Note-off is
 ignored by design.
 
 ## Layout

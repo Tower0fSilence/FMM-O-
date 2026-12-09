@@ -19,10 +19,10 @@ next key replaces it.
   the hold (the **SEQ** button sets the fade-in time: 30 s by default,
   up to 480 s) — watch the `HOLD` clock. The chord itself never changes identity;
   only the next key replaces it.
-- **Right keys are solo only** — a sustaining lead in the chosen timbre. Its
-  pitch is counted from a floor that stays at least one octave above the top
-  chord voice, so there is always space between the sections; the LFO button
-  raises the solo by extra octaves (+1, +2).
+- **Right keys are solo only** — a sustaining lead in the chosen timbre. It
+  is a separate instrument with its own fixed base (B3 upwards): changing
+  the chord, its transpose or its octave never retunes the solo. The LFO
+  button raises the solo by its own octaves (+1, +2).
 
 ## Instruments and sub-bass
 
@@ -53,13 +53,14 @@ next key replaces it.
   KAIJU TAMER, WORLD COLLIDER (V30/SM57), BIG BUBBA (mixed speakers).
   Switching crossfades; levels are matched across cabs.
 - **ALGO** is the solo level. **PRESET** transposes the chord roots by
-  semitone. **OCT− / OCT+** shift both sections by an octave.
+  semitone. **OCT− / OCT+** shift the chord instrument only by an octave;
+  the solo pitch does not move.
 - **HOME** resets the transposes and returns to the E5 chord.
 - **SAVE** stores the panel; the button stays lit while there are unsaved
   changes. **MASTER** is the volume.
 
 MIDI follows the same split: notes below C3 pick chords, notes above set the
-solo (by absolute pitch, held above the floor). Note-off does nothing — the
+solo by absolute pitch from its fixed base. Note-off does nothing — the
 drone never releases.
 
 ## Sound

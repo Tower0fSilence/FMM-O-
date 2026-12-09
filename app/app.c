@@ -4,34 +4,35 @@
 /* FMM-O))): the app. The keyboard is split in two:
  *  - LEFT keys (0..11): fixed chords — doom metal, doom jazz, gagaku/cluster.
  *    A chord sustains until the next one is pressed.
- *  - RIGHT keys (12..26): solo notes indexed from a floor at least one
- *    octave above the top chord voice. Also sustain until changed; there
- *    are no releases in this instrument.
+ *  - RIGHT keys (12..26): solo notes from a fixed base (B3). Also sustain
+ *    until changed; there are no releases in this instrument.
+ * The sections are separate instruments: chord changes (incl. transpose
+ * and octave) never retune or reset the solo, and vice versa.
  * Instruments: FX button = chord timbre (guitar/bass/pad), SEL button =
  * solo timbre (7 voices), ENV button = sub-bass f/2 <-> f/4, LFO button =
  * solo octave up, GLO button = growl vowel (a new solo key also advances
  * it while GROWL is active), EDIT = cabinet (as SELECT).
  * Knobs: K1 GAIN, K2 DETUNE, K3 TREM, K4 AIR, SELECT = cabinet IR,
- * ALGO = solo level, PRESET = chord transpose semitone, OCT± = global
- * octave, HOME = reset transposes + first chord, SAVE = store the panel.
+ * ALGO = solo level, PRESET = chord transpose semitone, OCT± = chord
+ * octave, HOME = reset chord transposes + first chord, SAVE = panel.
  * Sound lives in engine/drone.c. Part of the unity build (device/unity.c,
  * host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 
-#define SET_MAGIC 0x464D4F37u            /* "FMO7" */
+#define SET_MAGIC 0x464D4F38u            /* "FMO8" */
 typedef struct {
     uint32_t magic;
     uint8_t gain, detune, trem, sub_vol, solo_vol;   /* panel values 0..127 (K4 = SUB level) */
     uint8_t cab, chord;
-    uint8_t solo_key;                    /* right-key index from the solo floor, 0..28 */
+    uint8_t solo_key;                    /* right-key index from the fixed solo base, 0..28 */
     uint8_t chord_inst, solo_inst;       /* timbre indices (engine tables) */
     uint8_t sub_down;                    /* sub-bass oscillator: 1 = f/2, 2 = f/4 */
-    uint8_t solo_oct;                    /* extra octaves above the floor, 0..2 */
+    uint8_t solo_oct;                    /* solo's own octave steps, 0..2 */
     uint8_t growl_vowel;                 /* growl vowel shaper: 0..4 (AH EH EE OH OO) */
     uint8_t rev;                         /* granular reverb level: 0 off, 1 subtle (default), 2 more, 3 big */
     uint8_t fb_idx;                      /* feedback fade time index: 30/60/120/240/480 s (default 30 s) */
     int8_t transpose;                    /* chord root transpose, semitones -12..12 */
-    int8_t goct;                         /* global octave -1..1 */
+    int8_t chord_oct;                    /* chord instrument octave -1..1 (solo unaffected) */
 } settings_t;
 static settings_t set;
 static uint8_t set_dirty;
@@ -69,7 +70,7 @@ static void apply_panel(void)
     drone_set_growl_vowel(set.growl_vowel);   /* after solo key: restore, don't advance */
     drone_set_sub_div(set.sub_down);
     drone_set_transpose(set.transpose);
-    drone_set_octave(set.goct);
+    drone_set_chord_octave(set.chord_oct);
     drone_set_cab(set.cab);
 }
 
@@ -83,7 +84,7 @@ static void settings_defaults(void)
     set.sub_down = 1; set.solo_oct = 0; set.growl_vowel = 0;
     set.rev = 1;   /* subtle granular reverb by default */
     set.fb_idx = 0;   /* feedback fades in/out over 30 s by default */
-    set.transpose = 0; set.goct = 0;
+    set.transpose = 0; set.chord_oct = 0;
 }
 static void settings_load(void)
 {
@@ -92,7 +93,7 @@ static void settings_load(void)
         || set.cab >= DRONE_NCAB || set.chord >= DRONE_NCHORD
         || set.solo_key > 28u || set.chord_inst >= DRONE_NCHORD_INST || set.solo_inst >= DRONE_NSOLO_INST
         || set.sub_down < 1u || set.sub_down > 2u || set.solo_oct > 2u || set.growl_vowel >= DRONE_NVOWEL || set.rev > 3u || set.fb_idx > 4u
-        || set.transpose < -12 || set.transpose > 12 || set.goct < -1 || set.goct > 1)
+        || set.transpose < -12 || set.transpose > 12 || set.chord_oct < -1 || set.chord_oct > 1)
         settings_defaults();
 }
 
@@ -320,17 +321,17 @@ static void set_transpose(int32_t d)
     int_text(t, n);
     app_say("KEY", n);
 }
-static void set_global_oct(int32_t d)
+static void set_chord_octave(int32_t d)   /* chord instrument only: solo pitch untouched */
 {
-    int32_t o = clampi((int32_t)set.goct + d, -1, 1);
+    int32_t o = clampi((int32_t)set.chord_oct + d, -1, 1);
     char n[12];
-    if (o == set.goct)
+    if (o == set.chord_oct)
         return;
-    set.goct = (int8_t)o;
+    set.chord_oct = (int8_t)o;
     set_dirty = 1;
-    drone_set_octave((int)o);
+    drone_set_chord_octave((int)o);
     int_text(o, n);
-    app_say("OCTAVE", n);
+    app_say("CHORD OCT", n);
 }
 
 static void input(void)
@@ -346,7 +347,7 @@ static void input(void)
             if (k < DRONE_LEFT_KEYS) {          /* left: chords only */
                 pick_chord((int32_t)k);
                 note = (int32_t)(drone_chord_root() + 0.5f);
-            } else {                            /* right: solo notes, indexed from the floor */
+            } else {                            /* right: solo notes, indexed from the fixed base */
                 pick_solo((int32_t)k - (int32_t)DRONE_LEFT_KEYS);
                 note = (int32_t)(drone_solo_midi() + 0.5f);
             }
@@ -391,9 +392,9 @@ static void input(void)
             app_say("REVERB", REV_NAME[set.rev]);
         }
         else if (k == B_OCTDN)
-            set_global_oct(-1);
+            set_chord_octave(-1);
         else if (k == B_OCTUP)
-            set_global_oct(1);
+            set_chord_octave(1);
         else if (k == B_SAVE) {
             if (plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0) {
                 set_dirty = 0;
@@ -403,10 +404,10 @@ static void input(void)
             }
         } else if (k == B_HOME) {
             set.transpose = 0;
-            set.goct = 0;
+            set.chord_oct = 0;
             set_dirty = 1;
             drone_set_transpose(0);
-            drone_set_octave(0);
+            drone_set_chord_octave(0);
             pick_chord(0);
             app_say("RESET", "");
         }
@@ -902,8 +903,8 @@ int app_expect(const char *what, int *got)
         *got = set.growl_vowel;
     else if (!strcmp(what, "transpose"))
         *got = set.transpose;
-    else if (!strcmp(what, "goct"))
-        *got = set.goct;
+    else if (!strcmp(what, "choct"))
+        *got = set.chord_oct;
     else if (!strcmp(what, "dirty"))
         *got = set_dirty;
     else if (!strcmp(what, "level"))

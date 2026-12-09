@@ -4,7 +4,7 @@ wait 600
 shot boot.png
 expect chord 0
 expect cab 0
-# solo floor: E5 root 28 + top interval 19 + 12 = 59 (B3), at least an octave above the chord top
+# solo base is fixed (B3 = 59), independent of the chord
 expect solo 59
 expect chordinst 0
 expect soloinst 0
@@ -21,15 +21,16 @@ key 9 down
 wait 50
 expect chord 9
 key 9 up
-# right keys are solo key indices from the floor; also sustain after key-up.
-# E-Clus1: root 28 + top 12 + 12 = 52; key 20 -> index 8 -> 60
+expect solo 59
+# right keys are solo key indices from the fixed base; also sustain after key-up.
+# key 20 -> index 8 -> 59 + 8 = 67, regardless of the chord above
 key 20 down
 wait 50
 expect solokey 8
-expect solo 60
+expect solo 67
 key 20 up
 wait 50
-expect solo 60
+expect solo 67
 # instruments: FX = chord timbre, SEL = solo timbre, ENV = sub f/2 <-> f/4, LFO = solo octave
 tap FX
 wait 30
@@ -53,16 +54,16 @@ expect subdiv 2
 tap LFO
 wait 30
 expect soloct 1
-expect solo 72
+expect solo 79
 # SELECT cycles the cabinet IR (COOKIE MONSTER -> OCTOBER 32TH)
 turn SELECT 1
 wait 30
 expect cab 1
-# OCT+ is the global octave: chord root, floor and solo all follow
+# OCT+ is the chord octave only: the solo pitch must not move
 tap OCT+
 wait 30
-expect goct 1
-expect solo 84
+expect choct 1
+expect solo 79
 # K1 is GAIN: two detents = +4
 turn K1 2
 wait 30
@@ -113,18 +114,19 @@ expect soloinst 4
 expect vowel 1
 expect subdiv 2
 expect soloct 1
-expect goct 1
+expect choct 1
 expect gain 92
 # MIDI: below C3 picks a chord (36..47 -> chords 0..11), above moves the solo by absolute pitch
 midi 90 30 64
 wait 30
-expect solo 76
+expect solo 71
 midi 90 25 64
 wait 30
 expect chord 1
+expect solo 71
 # generative hold: the chord clock runs and air feedback has started building
 expect hold <10
 expect aireff <30
 listen
 wait 100
-said FMM-O)))). CHORD Em DOOM METAL. CABINET OCTOBER 32TH. REVERB SUBTLE. FEEDBACK FADE 30S. SOLO GROWL EH E5
+said FMM-O)))). CHORD Em DOOM METAL. CABINET OCTOBER 32TH. REVERB SUBTLE. FEEDBACK FADE 30S. SOLO GROWL EH B4
