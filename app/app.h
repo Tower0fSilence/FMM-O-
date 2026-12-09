@@ -10,7 +10,8 @@
 #include "plat.h"
 
 #define APP_NAME "FMM-O)))"
-#define APP_SPLASH_RGB RGB(120, 30, 40)
+#define APP_SPLASH_RGB RGB(24, 22, 20)      /* loader flash ink on its paper ground (app splash is ours) */
+#define APP_SPLASH                        /* own opening page: app_splash() in app.c */
 #define APP_BLOCK 256u                   /* frames per audio block: 5.8 ms at 44.1 kHz */
 #define APP_BLE_AT_BOOT 0                /* no Bluetooth in this firmware (fm1.toml ble = false) */
 
@@ -29,6 +30,7 @@ void app_file_changed(uint32_t obj);
 #include "engine/drone.h"
 
 /* the contract: the platform calls these */
+void app_splash(void);                     /* opening page (APP_SPLASH): logo + figures on black */
 void app_init(void);
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12);
 void app_panic(void);

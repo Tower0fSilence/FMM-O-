@@ -158,6 +158,7 @@ static struct {
     uint32_t msg_until;
     uint32_t keys, btn;
     uint8_t redraw;
+    uint32_t boot_until;                 /* opening page until this ms (or first input) */
 } ui;
 
 static void text_cat(char *d, const char *s)
@@ -330,6 +331,8 @@ static void set_global_oct(int32_t d)
 static void input(void)
 {
     uint32_t keys = plat_keys(), btn = plat_buttons(), k;
+    if (ui.boot_until && (keys || btn))
+        ui.boot_until = 0;               /* any touch skips the opening page */
     int32_t e;
     for (k = 0; k < NKEYS; k++) {
         uint32_t bit = 1u << k;
@@ -443,108 +446,135 @@ static void input(void)
 
 void app_input_only(void) { input(); }
 
+/* ------------------------------------------------------------- figures --- */
+/* Cloaked guitarist silhouettes for the bottom corners (band 3, local coords,
+ * origin at the figure's top-left, 46x64). Dark robe, slightly lighter
+ * guitar, thin rim light. flip mirrors for the right corner. */
+static void fig_rect(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, int32_t ox, int32_t flip)
+{
+    cv_rect(flip ? ox + (46 - x - w) : ox + x, y, w, h, c);
+}
+static void fig_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c, int32_t ox, int32_t flip)
+{
+    cv_line(flip ? ox + 46 - x0 : ox + x0, y0, flip ? ox + 46 - x1 : ox + x1, y1, c);
+}
+static void draw_figure(int32_t ox, int32_t flip)
+{
+    const uint16_t robe = RGB(54, 54, 64), guit = RGB(92, 76, 58), edge = RGB(122, 122, 134);
+    /* hood, bowed head */
+    fig_rect(18, 0, 8, 3, robe, ox, flip);
+    fig_rect(15, 3, 14, 4, robe, ox, flip);
+    fig_rect(13, 7, 18, 6, robe, ox, flip);
+    fig_rect(17, 10, 10, 5, C_BLACK, ox, flip);
+    fig_rect(14, 13, 16, 5, robe, ox, flip);
+    /* robe widening to the floor */
+    fig_rect(12, 18, 20, 5, robe, ox, flip);
+    fig_rect(10, 23, 24, 5, robe, ox, flip);
+    fig_rect(8, 28, 28, 5, robe, ox, flip);
+    fig_rect(6, 33, 32, 6, robe, ox, flip);
+    fig_rect(5, 39, 34, 6, robe, ox, flip);
+    fig_rect(3, 45, 38, 6, robe, ox, flip);
+    fig_rect(2, 51, 40, 6, robe, ox, flip);
+    fig_rect(1, 57, 42, 6, robe, ox, flip);
+    /* rim light down the outer robe edge */
+    fig_rect(2, 20, 2, 40, edge, ox, flip);
+    /* guitar: body low on the outer side, neck up and out */
+    fig_rect(25, 32, 13, 9, guit, ox, flip);
+    fig_rect(23, 40, 16, 10, guit, ox, flip);
+    fig_rect(25, 49, 12, 9, guit, ox, flip);
+    fig_rect(29, 42, 5, 5, C_BLACK, ox, flip);
+    fig_line(36, 34, 45, 22, guit, ox, flip);
+    fig_rect(43, 19, 4, 4, guit, ox, flip);
+    /* arm reaching to the guitar */
+    fig_line(24, 24, 33, 38, edge, ox, flip);
+}
+
+static void draw_opening(void)
+{
+    /* boot splash, extended in-app: black ground, logo-style name, figures */
+    cv_begin(240, 48, C_BLACK);
+    cv_text((240 - text_w(&FONT_L, APP_NAME)) / 2, 6, &FONT_L, APP_NAME, RGB(238, 231, 214));
+    cv_blit(0, 0);
+    cv_begin(240, 120, C_BLACK);
+    cv_rect(40, 34, 160, 1, C_LINE);
+    cv_text((240 - text_w(&FONT_XS, "D R O N E")) / 2, 44, &FONT_XS, "D R O N E", C_AMB);
+    cv_rect(40, 62, 160, 1, C_LINE);
+    cv_blit(0, 48);
+    cv_begin(240, 72, C_BLACK);
+    draw_figure(2, 0);
+    draw_figure(192, 1);
+    cv_text((240 - text_w(&FONT_XS, "D O O M")) / 2, 30, &FONT_XS, "D O O M", C_DIM);
+    cv_blit(0, 168);
+}
+
+/* the platform's opening page (APP_SPLASH): the same drawing, black ground */
+void app_splash(void) { draw_opening(); }
+
 static void draw(void)
 {
     char t[24], n[12];
     uint32_t now = plat_ms(), i;
-    int32_t pct = (int32_t)(plat_master() * 100u / 4096u);
     static const uint8_t WK[16] = PLAT_WHITE_KEYS, BK[11] = PLAT_BLACK_KEYS;
-    const uint8_t *vals[4] = {&set.gain, &set.detune, &set.trem, &set.sub_vol};
-    int32_t solo_key = (int32_t)DRONE_LEFT_KEYS + drone_solo_key();
+    (void)WK; (void)BK;
 
+    if (now < ui.boot_until) {
+        draw_opening();
+        return;
+    }
+
+    /* band 1: name (or transient message), category at right, thin rule */
     cv_begin(240, 48, C_BLACK);
     if (now < ui.msg_until) {
-        int32_t x = cv_text(10, 6, &FONT_B, ui.msg[0], C_WHITE);
-        cv_text(x + 8, 6, &FONT_B, ui.msg[1], C_HI);
+        int32_t x = cv_text(10, 8, &FONT_B, ui.msg[0], C_WHITE);
+        cv_text(x + 8, 8, &FONT_B, ui.msg[1], C_HI);
     } else {
-        int32_t x = cv_text(10, 6, &FONT_B, APP_NAME, C_WHITE);
-        x = cv_text(x + 8, 10, &FONT_XS, drone_chord_cat[set.chord], C_DIM);
-        (void)x;
-        cv_text(230 - text_w(&FONT_B, drone_chord_name[set.chord]), 6, &FONT_B,
-                drone_chord_name[set.chord], C_HI);
+        cv_text(10, 8, &FONT_B, APP_NAME, RGB(238, 231, 214));
+        cv_text(230 - text_w(&FONT_XS, drone_chord_cat[set.chord]), 12, &FONT_XS,
+                drone_chord_cat[set.chord], C_DIM);
     }
+    cv_rect(10, 36, 220, 1, C_LINE);
     cv_blit(0, 0);
 
+    /* band 2: vertical chord line (left), centred names, vertical solo line (right) */
     cv_begin(240, 120, C_BLACK);
-    for (i = 0; i < 4u; i++) {
-        int32_t y = 2 + (int32_t)i * 17, w = (int32_t)*vals[i] * 120 / 127;
-        cv_text(10, y, &FONT_XS, PAR_NAME[i], C_GRAY);
-        cv_rect(70, y + 1, 122, 9, C_LINE);
-        if (w > 0)
-            cv_rect(70, y + 1, w, 9, C_HI);
-        int_text((int32_t)(*vals[i] * 100u / 127u), t);
-        text_cat(t, "%");
-        cv_text(198, y, &FONT_XS, t, C_WHITE);
-    }
-    cv_text(10, 74, &FONT_XS, "CAB IR", C_GRAY);
-    cv_text(70, 74, &FONT_XS, drone_cab_name[set.cab], C_WHITE);
-    cv_text(150, 74, &FONT_XS, "REV", C_GRAY);
-    cv_text(174, 74, &FONT_XS, REV_NAME[set.rev], C_HI);
-    cv_text(10, 90, &FONT_XS, "CHORD", C_GRAY);
-    cv_text(70, 90, &FONT_XS, drone_chord_inst_name[set.chord_inst], C_WHITE);
-    cv_text(150, 90, &FONT_XS, "SUB", C_GRAY);
-    cv_text(178, 90, &FONT_XS, set.sub_down == 1 ? "F/2" : "F/4", C_HI);
     {
-        char o[8];
-        o[0] = 0;
-        text_cat(o, "+");
-        int_text(set.solo_oct, t);
-        text_cat(o, t);
-        cv_text(10, 106, &FONT_XS, "SOLO", C_GRAY);
-        {
-            char nm[16];
-            nm[0] = 0;
-            text_cat(nm, drone_solo_inst_name[set.solo_inst]);
-            if (set.solo_inst == DRONE_GROWL_INST) {
-                text_cat(nm, " ");
-                text_cat(nm, drone_vowel_name[set.growl_vowel]);
-            }
-            cv_text(70, 106, &FONT_XS, nm, C_WHITE);
+        int32_t sy = 110 - ((drone_solo_key() + 12 * drone_solo_oct()) * 100) / 52;
+        if (sy < 10) sy = 10;
+        cv_text(30 - text_w(&FONT_XS, "CHORD") / 2, 0, &FONT_XS, "CHORD", C_GRAY);
+        cv_rect(30, 10, 2, 100, C_LINE);
+        for (i = 0; i < 12u; i++) {
+            int32_t y = 10 + (int32_t)i * 9;
+            cv_rect(25, y, 12, 1, C_DIM);
         }
-        cv_text(150, 106, &FONT_XS, "OCT", C_GRAY);
-        cv_text(178, 106, &FONT_XS, o, C_HI);
-        {
-            char fb[8];
-            fb[0] = 0;
-            text_cat(fb, "FB ");
-            text_cat(fb, FB_NAME[set.fb_idx]);
-            cv_text(196, 106, &FONT_XS, fb, C_DIM);
+        cv_rect(24, 10 + (int32_t)set.chord * 9 - 2, 14, 5, C_HI);
+        cv_text(208 - text_w(&FONT_XS, "SOLO") / 2, 0, &FONT_XS, "SOLO", C_GRAY);
+        cv_rect(208, 10, 2, 100, C_LINE);
+        for (i = 0; i < 5u; i++) {
+            int32_t y = 110 - (int32_t)i * 12 * 100 / 52;
+            cv_rect(203, y, 12, 1, C_DIM);
         }
+        cv_rect(202, sy - 2, 14, 5, C_WHITE);
     }
+    cv_text((240 - text_w(&FONT_B, drone_chord_name[set.chord])) / 2, 26, &FONT_B,
+            drone_chord_name[set.chord], C_WHITE);
+    cv_text((240 - text_w(&FONT_XS, drone_chord_cat[set.chord])) / 2, 48, &FONT_XS,
+            drone_chord_cat[set.chord], C_AMB);
+    cv_rect(100, 64, 40, 1, C_LINE);
+    cv_text((240 - text_w(&FONT_XS, "SOLO")) / 2, 72, &FONT_XS, "SOLO", C_GRAY);
+    solo_text(n);
+    cv_text((240 - text_w(&FONT_B, n)) / 2, 84, &FONT_B, n, C_HI);
+    cv_text((240 - text_w(&FONT_XS, drone_cab_name[set.cab])) / 2, 104, &FONT_XS,
+            drone_cab_name[set.cab], C_DIM);
     cv_blit(0, 48);
 
+    /* band 3: cloaked guitarists in both bottom corners, quiet info between */
     cv_begin(240, 72, C_BLACK);
-    for (i = 0; i < 16u; i++) {
-        uint32_t kk = WK[i];
-        uint16_t col = (kk == (uint32_t)set.chord) ? C_HI : (kk == (uint32_t)solo_key) ? C_WHITE : C_DIM;
-        cv_rect(4 + (int32_t)i * 14, 14, 13, 22, col);
-    }
-    for (i = 0; i < 11u; i++) {
-        static const uint8_t AT[11] = {0, 1, 2, 4, 5, 7, 8, 9, 11, 12, 14};
-        uint32_t kk = BK[i];
-        uint16_t col = (kk == (uint32_t)set.chord) ? C_HI : (kk == (uint32_t)solo_key) ? C_WHITE : C_LINE;
-        cv_rect(4 + (int32_t)AT[i] * 14 + 8, 0, 11, 16, col);
-    }
-    /* the split: a bright rule between the chord keys and the solo keys */
-    cv_rect(4 + 12 * 9, 0, 2, 36, C_WHITE);
-    cv_text(4, 44, &FONT_XS, "CHORD", C_GRAY);
-    cv_text(44, 44, &FONT_XS, drone_chord_name[set.chord], C_HI);
-    cv_text(110, 44, &FONT_XS, "SOLO", C_GRAY);
-    solo_text(n);
-    cv_text(142, 44, &FONT_XS, n, C_WHITE);
-    int_text(pct, t);
-    text_cat(t, "%");
-    cv_text(190, 44, &FONT_XS, "VOL", C_GRAY);
-    cv_text(216 - text_w(&FONT_XS, t), 44, &FONT_XS, t, C_HI);
+    draw_figure(2, 0);
+    draw_figure(192, 1);
     {
-        int32_t w = (int32_t)(drone_level() * 82.0f);
         int32_t hs = (int32_t)drone_hold_sec();
-        char hb[16];
-        if (w > 82) w = 82;
-        cv_text(4, 58, &FONT_XS, "LEVEL", C_GRAY);
-        cv_rect(48, 59, 82, 8, C_LINE);
-        if (w > 0)
-            cv_rect(48, 59, w, 8, C_HI);
+        int32_t w = (int32_t)(drone_level() * 120.0f);
+        char hb[20];
         hb[0] = 0;
         text_cat(hb, "HOLD ");
         if (hs / 60 < 10) text_cat(hb, "0");
@@ -552,18 +582,40 @@ static void draw(void)
         text_cat(hb, ":");
         if (hs % 60 < 10) text_cat(hb, "0");
         int_text(hs % 60, t); text_cat(hb, t);
-        cv_text(136, 58, &FONT_XS, hb, C_DIM);
+        cv_text((240 - text_w(&FONT_XS, hb)) / 2, 6, &FONT_XS, hb, C_GRAY);
+        if (w > 120) w = 120;
+        cv_rect(60, 24, 120, 8, C_LINE);
+        if (w > 0)
+            cv_rect(60, 24, w, 8, C_HI);
+        {
+            char ib[40];
+            ib[0] = 0;
+            text_cat(ib, "G"); int_text((int32_t)set.gain * 100 / 127, t); text_cat(ib, t);
+            text_cat(ib, " D"); int_text((int32_t)set.detune * 100 / 127, t); text_cat(ib, t);
+            text_cat(ib, " T"); int_text((int32_t)set.trem * 100 / 127, t); text_cat(ib, t);
+            text_cat(ib, " S"); int_text((int32_t)set.sub_vol * 100 / 127, t); text_cat(ib, t);
+            cv_text((240 - text_w(&FONT_XS, ib)) / 2, 40, &FONT_XS, ib, C_DIM);
+        }
+        {
+            char fb[24];
+            fb[0] = 0;
+            text_cat(fb, "FB ");
+            text_cat(fb, FB_NAME[set.fb_idx]);
+            text_cat(fb, " REV ");
+            text_cat(fb, REV_NAME[set.rev]);
+            if (set_dirty)
+                text_cat(fb, " SAVE?");
+            cv_text((240 - text_w(&FONT_XS, fb)) / 2, 54, &FONT_XS, fb, set_dirty ? C_HI : C_DIM);
+        }
     }
-    if (set_dirty)
-        cv_text(202, 58, &FONT_XS, "SAVE?", C_HI);
     (void)now;
-    (void)ENC_NAME;
     cv_blit(0, 168);
 }
 
 void app_ui_init(void)
 {
     lcd_fill(0, 0, 240, 240, C_BLACK);
+    ui.boot_until = plat_ms() + 1800u;   /* opening page (also the platform splash): logo + figures, then home */
     ui.redraw = 1;
 }
 
@@ -576,6 +628,10 @@ void app_frame(void)
     speak();
     if (lvl / 4u != last_lvl / 4u) {
         last_lvl = lvl;
+        ui.redraw = 1;
+    }
+    if (ui.boot_until && now >= ui.boot_until) {
+        ui.boot_until = 0;
         ui.redraw = 1;
     }
     {
