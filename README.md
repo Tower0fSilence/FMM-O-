@@ -104,8 +104,16 @@ a few cents; every ~18–50 s an extension voice steps ±1–2 semitones and
 glides there (the chord's colour evolves, its identity doesn't); and the
 room-air feedback gain **builds with hold time** (×0.55 → ×1.0 over ~3
 minutes, capped below instability) — feedback after some time, like a real
-amp coupling to the room. The screen's `HOLD mm:ss` clock shows how long the
-current chord has been evolving. Changing chord resets the evolution.
+amp coupling to the room. On top of that, a **slow swelling layer** keeps
+the sound breathing like a bow/feedback actually does: per-voice bow
+pressure (11–37 s periods, coherently shared) swells amplitude *and*
+brightness together with bow-noise riding the pressure, pitch wobbles a
+few cents with the bow, attacks bloom over seconds instead of striking,
+the amp's sag releases slowly, its idle hiss runs through the cab, and a
+post-amp room swell (±24%, ~23 s) lets the whole chord ebb and flow.
+Nothing is a naive square (all waveforms are polyBLEP band-limited).
+The screen's `HOLD mm:ss` clock shows how long the current chord has
+been evolving. Changing chord resets the evolution.
 
 ## Sound
 
@@ -201,7 +209,7 @@ emcc -O2 -I ../fm1-base/include -I app/engine app/engine/drone.c tools/drone_har
 
 - Hardware CPU peak and glitch-free audio are **unverified**: the 1024-tap
   FIR is the main cost (45M MAC/s, doubled briefly on cab change; fm1-emu
-  warns below 160 MHz in the browser and is clean at 160, ~17% load).
+  warns below 200 MHz in the browser and is clean at 200, ~31% load there).
   Measure on a
   real FM-1 before calling a release glitch-free.
 - `fm1.toml` still needs `install` and `screenshot` for a release build; the

@@ -49,7 +49,7 @@ static void apply_panel(void)
     p.trem_rate = (float)set.trem / 127.0f;
     p.trem_depth = 0.55f;                /* fixed depth, rate is the knob */
     p.air = (float)set.air / 127.0f;
-    p.swell = 0.35f;                     /* fixed slow bow-like attack */
+    p.swell = 0.55f;                     /* fixed slow bow-like attack (feedback bloom) */
     p.solo_vol = (float)set.solo_vol / 127.0f;
     drone_params(&p);
     drone_set_chord(set.chord);
