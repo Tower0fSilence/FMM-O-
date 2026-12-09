@@ -36,8 +36,8 @@ next key replaces it.
 ## Instruments and sub-bass
 
 - **FX** toggles the **FX page**: there every knob is an FX control —
-  SELECT GAIN, ALGO DISTORTION, PRESET DETUNE, K1 TREM, K2 T.DEPTH,
-  K3 REVERB, K4 SUB (FX again returns home). Chord timbre is the PRESET
+  SELECT GAIN, ALGO DISTORTION, PRESET DETUNE, K1 TREM, K2 SOLO REV,
+  K3 CH.REV, K4 SUB (FX again returns home). Chord timbre is the PRESET
   knob on the home page (9 profiles): electric guitar (pick
   transient, bright), electric bass guitar (dark, fundamental-heavy), pad
   (slow swell), plus SUNN GTR, FUZZ GTR, SHO PAD, ORG PAD, BLACK ONE and
@@ -89,6 +89,7 @@ timbre's filter, vibrato and (for voices like the growl) formants. Together
 into one amp: drive, soft clip, supply sag, second clip, the cabinet IR (a
 real measured cabinet IR convolution, 1024 taps), a 20 Hz highpass,
 slow stereo tremolo and two static feedback delays for room air, plus a
-subtle granular reverb on the chord section only (tiny detuned grains
-clouded from the chord itself — air and smear, no recognisable echo).
-The **ARP** button adjusts it: OFF, SUBTLE (the default), MORE, BIG.
+subtle granular reverb shared by both sections (tiny detuned grains
+clouded from each section itself; wet levels set separately — chord:
+FX-page K3 knob or the **ARP** button (OFF, SUBTLE (the default), MORE,
+BIG); solo: FX-page K2 knob). Air and smear, no recognisable echo.

@@ -148,16 +148,20 @@ static uint32_t rng_state = 0x2545F491u;
 static float air_buf[2][AIR_N];
 static uint32_t air_w;
 
-/* minimal granular reverb (chord tap only): a short ring of the pre-amp
- * chord sum, clouded back as tiny detuned Hann grains panned at random.
- * Subtle by design: wet gain 0.20, wet lowpassed, no recognisable tail. */
+/* minimal granular reverb: one engine (a short ring buffer clouded back
+ * as tiny detuned Hann grains panned at random, wet lowpassed, no
+ * recognisable tail) with two taps - chord and solo - each wet level
+ * adjusted separately. */
 #define GRAN_N 2048u
 #define GRAN_MAX 24
-static int16_t gran_buf[GRAN_N];
-static uint32_t gran_wr, gran_spawn_t;
-static float gran_lp_l, gran_lp_r;
 typedef struct { float pos, len, age, rate, gl, gr; uint8_t on; } grain_t;
-static grain_t grains[GRAN_MAX];
+typedef struct {
+    int16_t buf[GRAN_N];
+    uint32_t wr, spawn_t;
+    float lp_l, lp_r;
+    grain_t grains[GRAN_MAX];
+} gran_t;
+static gran_t gran_ch, gran_so;   /* chord tap, solo tap */
 
 /* solo formant biquads (state x1 x2 y1 y2 per section) */
 typedef struct { float b0, b1, b2, a1, a2; } biquad_t;
@@ -426,7 +430,7 @@ void drone_init(void)
     chord_env = CHORD_PROF[0].atk_start;
     pick_env = 0.0f;
     par.gain = 0.65f; par.detune = 0.35f; par.trem_rate = 0.30f;
-    par.trem_depth = 0.10f; par.sub_vol = 0.5f; par.rev_wet = 0.12f; par.fb_time = 30.0f; par.swell = 0.35f; par.solo_vol = 0.75f; par.chord_vol = 1.0f; par.fb_density = 1.0f; par.dist = 0.69f;
+    par.trem_depth = 0.10f; par.sub_vol = 0.5f; par.rev_wet = 0.12f; par.solo_rev = 0.12f; par.fb_time = 30.0f; par.swell = 0.35f; par.solo_vol = 0.75f; par.chord_vol = 1.0f; par.fb_density = 1.0f; par.dist = 0.69f;
     par_tgt = par;
     env_well = 0.0f; sag = 0.0f; spk_hp = 0.0f;
     trem_phase = 0.0f; air_lp_l = air_lp_r = 0.0f; air_w = 0;
@@ -434,10 +438,11 @@ void drone_init(void)
     for (i = 0; i < AIR_N; i++)
         air_buf[0][i] = air_buf[1][i] = 0.0f;
     for (i = 0; i < GRAN_N; i++)
-        gran_buf[i] = 0;
+        gran_ch.buf[i] = gran_so.buf[i] = 0;
     for (i = 0; i < GRAN_MAX; i++)
-        grains[i].on = 0;
-    gran_wr = 0; gran_spawn_t = 0; gran_lp_l = gran_lp_r = 0.0f;
+        gran_ch.grains[i].on = gran_so.grains[i].on = 0;
+    gran_ch.wr = gran_ch.spawn_t = 0; gran_ch.lp_l = gran_ch.lp_r = 0.0f;
+    gran_so.wr = gran_so.spawn_t = 0; gran_so.lp_l = gran_so.lp_r = 0.0f;
 }
 
 void drone_params(const drone_params_t *p) { par_tgt = *p; }
@@ -536,27 +541,68 @@ int drone_gen_delta(int voice)
 }
 float drone_level(void) { return level_env; }
 
-static void gran_spawn(void)
+static void gran_spawn(gran_t *g)
 {
     int i;
     for (i = 0; i < GRAN_MAX; i++) {
-        grain_t *g = &grains[i];
+        grain_t *gr = &g->grains[i];
         float len, lag, pan;
-        if (g->on)
+        if (gr->on)
             continue;
         len = 500.0f + 900.0f * rand01();
         lag = len + 150.0f + 400.0f * rand01();
         if (lag > 1900.0f) { lag = 1900.0f; len = lag - 150.0f; }
         pan = rand01() * 2.0f - 1.0f;
-        g->pos = (float)(((int32_t)gran_wr - (int32_t)lag) & (int32_t)(GRAN_N - 1u));
-        g->len = len;
-        g->age = 0.0f;
-        g->rate = 0.98f + 0.04f * rand01();
-        g->gl = (1.0f - pan) * 0.7f;
-        g->gr = (1.0f + pan) * 0.7f;
-        g->on = 1;
+        gr->pos = (float)(((int32_t)g->wr - (int32_t)lag) & (int32_t)(GRAN_N - 1u));
+        gr->len = len;
+        gr->age = 0.0f;
+        gr->rate = 0.98f + 0.04f * rand01();
+        gr->gl = (1.0f - pan) * 0.7f;
+        gr->gr = (1.0f + pan) * 0.7f;
+        gr->on = 1;
         return;
     }
+}
+static void gran_tap(gran_t *g, float x, float wet)   /* write one sample; spawn grains while wet > 0 */
+{
+    int32_t qi = (int32_t)(x * 0.25f * 32767.0f);
+    qi = qi < -32768 ? -32768 : qi > 32767 ? 32767 : qi;
+    g->buf[g->wr] = (int16_t)qi;
+    g->wr = (g->wr + 1u) & (GRAN_N - 1u);
+    if (wet > 0.001f && ++g->spawn_t >= 160u) {
+        g->spawn_t = 0;
+        gran_spawn(g);
+    }
+}
+static void gran_render(gran_t *g, float wet, float *wl, float *wr)
+{
+    float l = 0.0f, r = 0.0f;
+    int gi;
+    for (gi = 0; gi < GRAN_MAX; gi++) {
+        grain_t *gr = &g->grains[gi];
+        float ph, env, s0, s1, smp, frac;
+        uint32_t i0;
+        if (!gr->on)
+            continue;
+        ph = gr->age / gr->len;
+        env = 1.0f - (2.0f * ph - 1.0f) * (2.0f * ph - 1.0f);
+        env *= env;
+        i0 = (uint32_t)gr->pos;
+        frac = gr->pos - (float)i0;
+        s0 = (float)g->buf[i0 & (GRAN_N - 1u)];
+        s1 = (float)g->buf[(i0 + 1u) & (GRAN_N - 1u)];
+        smp = (s0 + (s1 - s0) * frac) * (1.0f / 32768.0f) * env * wet;
+        l += smp * gr->gl;
+        r += smp * gr->gr;
+        gr->pos += gr->rate;
+        gr->age += 1.0f;
+        if (gr->age >= gr->len)
+            gr->on = 0;
+    }
+    g->lp_l += (l - g->lp_l) * 0.18f;
+    g->lp_r += (r - g->lp_r) * 0.18f;
+    *wl += g->lp_l;
+    *wr += g->lp_r;
 }
 
 /* ----------------------------------------------------------------- render --- */
@@ -679,6 +725,7 @@ void drone_render(float *lr, uint32_t n)
         par.trem_depth += (par_tgt.trem_depth - par.trem_depth) * 0.002f;
         par.sub_vol += (par_tgt.sub_vol - par.sub_vol) * 0.002f;
         par.rev_wet += (par_tgt.rev_wet - par.rev_wet) * 0.002f;
+        par.solo_rev += (par_tgt.solo_rev - par.solo_rev) * 0.002f;
         par.fb_time += (par_tgt.fb_time - par.fb_time) * 0.002f;
         par.swell += (par_tgt.swell - par.swell) * 0.002f;
         par.solo_vol += (par_tgt.solo_vol - par.solo_vol) * 0.002f;
@@ -729,18 +776,9 @@ void drone_render(float *lr, uint32_t n)
         }
         sum *= chord_env * par.chord_vol;       /* SELECT knob: chord section level (incl. reverb tap) */
         sub_sine *= chord_env * par.chord_vol;
-        {
-            int32_t qi = (int32_t)(sum * 0.25f * 32767.0f);
-            qi = qi < -32768 ? -32768 : qi > 32767 ? 32767 : qi;
-            gran_buf[gran_wr] = (int16_t)qi;
-            gran_wr = (gran_wr + 1u) & (GRAN_N - 1u);
-            if (par.rev_wet > 0.001f && ++gran_spawn_t >= 160u) {
-                gran_spawn_t = 0;
-                gran_spawn();
-            }
-        }
+        gran_tap(&gran_ch, sum, par.rev_wet);
 
-        /* solo voice: sub octave + detuned pair, vibrato bloom, AM growl, formants */
+        /* solo voice: detuned pair (no sub), vibrato bloom, AM growl, formants */
         {
             float vib_semi = vib_semi_blk, am_gain = 1.0f;
             float base;
@@ -783,6 +821,8 @@ void drone_render(float *lr, uint32_t n)
                 ssum = form_apply(ssum) * solo_env * am_gain * solo_swell;
             }
         }
+
+        gran_tap(&gran_so, ssum * par.solo_vol, par.solo_rev);   /* same reverb engine, solo tap */
 
         /* shared amp, with the chord pick transient riding into the drive */
         x = (sum * cp->drive * gen_drv_mult + par.solo_vol * ssum * sp->drive
@@ -827,34 +867,8 @@ void drone_render(float *lr, uint32_t n)
         y = (y - spk_hp) * room_swell;   /* room feedback ebb and swell */
 
         float wet_l = 0.0f, wet_r = 0.0f;
-        {
-            int gi;
-            for (gi = 0; gi < GRAN_MAX; gi++) {
-                grain_t *g = &grains[gi];
-                float ph, env, s0, s1, smp, frac;
-                uint32_t i0;
-                if (!g->on)
-                    continue;
-                ph = g->age / g->len;
-                env = 1.0f - (2.0f * ph - 1.0f) * (2.0f * ph - 1.0f);
-                env *= env;
-                i0 = (uint32_t)g->pos;
-                frac = g->pos - (float)i0;
-                s0 = (float)gran_buf[i0 & (GRAN_N - 1u)];
-                s1 = (float)gran_buf[(i0 + 1u) & (GRAN_N - 1u)];
-                smp = (s0 + (s1 - s0) * frac) * (1.0f / 32768.0f) * env * par.rev_wet;
-                wet_l += smp * g->gl;
-                wet_r += smp * g->gr;
-                g->pos += g->rate;
-                g->age += 1.0f;
-                if (g->age >= g->len)
-                    g->on = 0;
-            }
-            gran_lp_l += (wet_l - gran_lp_l) * 0.18f;
-            gran_lp_r += (wet_r - gran_lp_r) * 0.18f;
-            wet_l = gran_lp_l;
-            wet_r = gran_lp_r;
-        }
+        gran_render(&gran_ch, par.rev_wet, &wet_l, &wet_r);
+        gran_render(&gran_so, par.solo_rev, &wet_l, &wet_r);
 
         /* tremolo (stereo offset) + air */
         {

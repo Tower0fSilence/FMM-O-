@@ -23,11 +23,11 @@
  * host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 
-#define SET_MAGIC 0x464D4F44u            /* "FMOD" */
+#define SET_MAGIC 0x464D4F45u            /* "FMOE" */
 typedef struct {
     uint32_t magic;
     uint8_t solo_vol, chord_vol, fb_knob, fb_den;   /* panel values 0..127 (home knobs) */
-    uint8_t gain, dist, detune, trem, tremd, sub_vol, rev_knob;   /* FX page */
+    uint8_t gain, dist, detune, trem, srev_knob, sub_vol, rev_knob;   /* FX page */
     uint8_t cab, fund;                     /* fund: left-key fundamental 0..11 */
     uint8_t solo_key;                    /* right-key index from the fixed solo base, 0..28 */
     uint8_t chord_inst, solo_inst;       /* timbre indices (engine tables) */
@@ -64,9 +64,10 @@ static void apply_panel(void)
     p.gain = (float)set.gain / 127.0f;   /* FX page: pre-amp level */
     p.detune = (float)set.detune / 127.0f;
     p.trem_rate = (float)set.trem / 127.0f;
-    p.trem_depth = (float)set.tremd / 127.0f * 0.5f;
+    p.trem_depth = 0.10f;                /* fixed subtle depth (FX-page K2 is solo reverb now) */
     p.sub_vol = (float)set.sub_vol / 127.0f;
     p.rev_wet = (float)set.rev_knob / 127.0f * 0.4f;
+    p.solo_rev = (float)set.srev_knob / 127.0f * 0.4f;
     p.fb_time = fb_time_of(set.fb_knob);
     p.swell = 0.55f;                     /* fixed slow bow-like attack (feedback bloom) */
     p.solo_vol = (float)set.solo_vol / 127.0f;   /* K1 knob */
@@ -89,7 +90,7 @@ static void settings_defaults(void)
 {
     set.magic = SET_MAGIC;
     set.solo_vol = 96; set.chord_vol = 127; set.fb_knob = 0; set.fb_den = 127;
-    set.gain = 88; set.dist = 88; set.detune = 45; set.trem = 38; set.tremd = 26; set.sub_vol = 64; set.rev_knob = 38;
+    set.gain = 88; set.dist = 88; set.detune = 45; set.trem = 38; set.srev_knob = 38; set.sub_vol = 64; set.rev_knob = 38;
     set.cab = 0; set.fund = 0;
     set.solo_key = 0;
     set.chord_inst = 0; set.solo_inst = 0;
@@ -101,7 +102,7 @@ static void settings_defaults(void)
 static void settings_load(void)
 {
     if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC
-        || set.solo_vol > 127u || set.chord_vol > 127u || set.fb_knob > 127u || set.fb_den > 127u || set.gain > 127u || set.dist > 127u || set.detune > 127u || set.trem > 127u || set.tremd > 127u || set.sub_vol > 127u || set.rev_knob > 127u
+        || set.solo_vol > 127u || set.chord_vol > 127u || set.fb_knob > 127u || set.fb_den > 127u || set.gain > 127u || set.dist > 127u || set.detune > 127u || set.trem > 127u || set.srev_knob > 127u || set.sub_vol > 127u || set.rev_knob > 127u
         || set.cab >= DRONE_NCAB || set.fund >= DRONE_NFUND
         || set.solo_key > 28u || set.chord_inst >= DRONE_NCHORD_INST || set.solo_inst >= DRONE_NSOLO_INST
         || set.sub_down < 1u || set.sub_down > 2u || set.solo_oct > 2u || set.growl_vowel >= DRONE_NVOWEL || set.rev > 3u || set.fb_idx > 4u
@@ -352,10 +353,10 @@ static void cycle_structure(int32_t d)   /* OCT±: voicing only; fundamental and
 
 static void fx_knob(int32_t k, int32_t e)   /* FX page: every encoder is an FX control */
 {
-    static const char *const FX_NAME[7] = {"GAIN", "DISTORTION", "DETUNE", "TREM", "T.DEPTH", "REVERB", "SUB"};
+    static const char *const FX_NAME[7] = {"GAIN", "DISTORTION", "DETUNE", "TREM", "SOLO REV", "CH.REV", "SUB"};
     uint8_t *pp = (k == EN_SELECT) ? &set.gain : (k == EN_ALGO) ? &set.dist
                 : (k == EN_PRESET) ? &set.detune : (k == EN_K1) ? &set.trem
-                : (k == EN_K2) ? &set.tremd : (k == EN_K3) ? &set.rev_knob : &set.sub_vol;
+                : (k == EN_K2) ? &set.srev_knob : (k == EN_K3) ? &set.rev_knob : &set.sub_vol;
     char t[12];
     *pp = (uint8_t)clampi((int32_t)*pp + 2 * (e > 0 ? 1 : -1), 0, 127);
     fx_hi = (uint8_t)k;
@@ -847,8 +848,8 @@ static void draw(void)
     cv_blit(0, 0);
 
     if (page_fx) {   /* identical bands 2+3 area: the FX parameter list */
-        static const char *const FX_ROW[7] = {"GAIN", "DISTORTION", "DETUNE", "TREM", "T.DEPTH", "REVERB", "SUB"};
-        const uint8_t *vals[7] = {&set.gain, &set.dist, &set.detune, &set.trem, &set.tremd, &set.rev_knob, &set.sub_vol};
+        static const char *const FX_ROW[7] = {"GAIN", "DISTORTION", "DETUNE", "TREM", "SOLO REV", "CH.REV", "SUB"};
+        const uint8_t *vals[7] = {&set.gain, &set.dist, &set.detune, &set.trem, &set.srev_knob, &set.rev_knob, &set.sub_vol};
         int32_t r;
         cv_begin(240, 192, C_BLACK);
         for (r = 0; r < 7; r++) {
@@ -988,6 +989,8 @@ int app_expect(const char *what, int *got)
         *got = set.gain;
     else if (!strcmp(what, "dist"))
         *got = set.dist;
+    else if (!strcmp(what, "srev"))
+        *got = set.srev_knob;
     else if (!strcmp(what, "struct"))
         *got = set.struct_idx;
     else if (!strcmp(what, "dirty"))
