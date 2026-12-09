@@ -128,6 +128,7 @@ solo voice (sub + saw pair, vibrato) ┘ -> sum
 -> clip + even harmonic
 -> CABINET IR: mono 1024-tap FIR convolution of a real measured IR, switchable, crossfaded
 -> 20 Hz highpass -> slow stereo tremolo -> air (two static feedback delays, fixed subtle level, builds with hold time; no knob)
++ chord-only granular reverb tap (pre-amp chord sum -> grain cloud, subtle/dark, parallel wet)
 -> safety clip
 ```
 
