@@ -446,6 +446,77 @@ static void input(void)
 
 void app_input_only(void) { input(); }
 
+/* ------------------------------------------------------------ big text --- */
+/* 5x7 pixel font, drawn integer-scaled with filled cells. Used where the
+ * built-in fonts are too small: the opening name and short chord/note
+ * names. Glyphs cover the characters those strings use. */
+typedef struct { char ch; uint8_t r[7]; } big_glyph_t;
+static const big_glyph_t BIG_FONT[] = {
+    {'A', {0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11}},
+    {'B', {0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E}},
+    {'C', {0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E}},
+    {'D', {0x1C, 0x12, 0x11, 0x11, 0x11, 0x12, 0x1C}},
+    {'E', {0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F}},
+    {'F', {0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10}},
+    {'G', {0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0F}},
+    {'M', {0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11}},
+    {'O', {0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E}},
+    {'a', {0x00, 0x00, 0x0E, 0x01, 0x0F, 0x11, 0x0F}},
+    {'b', {0x10, 0x10, 0x1E, 0x11, 0x11, 0x11, 0x1E}},
+    {'e', {0x0E, 0x11, 0x1F, 0x10, 0x10, 0x11, 0x0E}},
+    {'m', {0x00, 0x00, 0x1A, 0x15, 0x15, 0x15, 0x15}},
+    {'s', {0x00, 0x00, 0x0F, 0x10, 0x0E, 0x01, 0x1E}},
+    {'u', {0x00, 0x00, 0x11, 0x11, 0x11, 0x13, 0x0D}},
+    {'0', {0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E}},
+    {'1', {0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E}},
+    {'2', {0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F}},
+    {'3', {0x0E, 0x11, 0x01, 0x06, 0x01, 0x11, 0x0E}},
+    {'4', {0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02}},
+    {'5', {0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E}},
+    {'6', {0x0E, 0x10, 0x10, 0x1E, 0x11, 0x11, 0x0E}},
+    {'7', {0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08}},
+    {'8', {0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E}},
+    {'9', {0x0E, 0x11, 0x11, 0x0F, 0x01, 0x01, 0x0E}},
+    {'#', {0x0A, 0x0A, 0x1F, 0x0A, 0x1F, 0x0A, 0x0A}},
+    {'-', {0x00, 0x00, 0x00, 0x0E, 0x00, 0x00, 0x00}},
+    {')', {0x0C, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0C}},
+};
+static const big_glyph_t *big_find(char c)
+{
+    uint32_t i;
+    for (i = 0; i < sizeof(BIG_FONT) / sizeof(BIG_FONT[0]); i++)
+        if (BIG_FONT[i].ch == c)
+            return &BIG_FONT[i];
+    return 0;
+}
+static int32_t big_text_w(const char *str, int32_t scale)
+{
+    int32_t len = 0;
+    while (str[len]) len++;
+    return len ? (len * 6 - 1) * scale : 0;
+}
+static void draw_big_text(int32_t cx, int32_t y, const char *str, int32_t scale, uint16_t col)
+{
+    int32_t x = cx - big_text_w(str, scale) / 2;
+    while (*str) {
+        const big_glyph_t *g = big_find(*str);
+        int32_t r, c;
+        if (g) {
+            for (r = 0; r < 7; r++)
+                for (c = 0; c < 5; c++)
+                    if (g->r[r] & (uint8_t)(0x10u >> c))
+                        cv_rect(x + c * scale, y + r * scale, scale, scale, col);
+        } else {   /* unknown glyph: hollow box */
+            cv_rect(x, y, 5 * scale, scale, col);
+            cv_rect(x, y + 6 * scale, 5 * scale, scale, col);
+            cv_rect(x, y, scale, 7 * scale, col);
+            cv_rect(x + 4 * scale, y, scale, 7 * scale, col);
+        }
+        x += 6 * scale;
+        str++;
+    }
+}
+
 /* ------------------------------------------------------------- figures --- */
 /* Cloaked guitarist silhouettes for the bottom corners (band 3, local coords,
  * origin at the figure's top-left, 46x64). Dark robe, slightly lighter
@@ -455,49 +526,56 @@ static void fig_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c,
 {
     cv_line(flip ? ox + FIG_W - x0 : ox + x0, y0, flip ? ox + FIG_W - x1 : ox + x1, y1, c);
 }
+static void fig_lineb(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c, int32_t ox, int32_t flip)
+{
+    fig_line(x0, y0, x1, y1, c, ox, flip);
+    fig_line(x0, y0 + 1, x1, y1 + 1, c, ox, flip);
+}
 static void draw_figure(int32_t ox, int32_t flip, uint16_t ink_in)
 {
-    /* 1-bit line drawing of a cloaked guitarist: pointed hood with bowed
-     * face opening, bell robe, sleeves to a big octagonal guitar body
-     * with sound hole and long neck. Strokes only, one ink colour. */
+    /* 1-bit line drawing of a cloaked guitarist: big pointed hood with a
+     * clear dark face opening, bell robe, and a large guitar body that
+     * breaks the robe silhouette on its side, sound hole, long neck. */
     const uint16_t ink = ink_in;
-    /* hood */
-    fig_line(28, 6, 15, 19, ink, ox, flip);
-    fig_line(15, 19, 18, 30, ink, ox, flip);
-    fig_line(28, 6, 41, 19, ink, ox, flip);
-    fig_line(41, 19, 38, 30, ink, ox, flip);
-    /* face opening, head bowed */
-    fig_line(20, 18, 22, 29, ink, ox, flip);
-    fig_line(22, 29, 34, 29, ink, ox, flip);
-    fig_line(34, 29, 36, 18, ink, ox, flip);
+    /* hood: pointed apex, wide base, rim */
+    fig_lineb(28, 4, 11, 24, ink, ox, flip);
+    fig_lineb(28, 4, 45, 24, ink, ox, flip);
+    fig_lineb(11, 24, 17, 32, ink, ox, flip);
+    fig_lineb(45, 24, 39, 32, ink, ox, flip);
+    fig_lineb(17, 32, 39, 32, ink, ox, flip);
+    /* face opening (void inside) */
+    fig_line(19, 16, 21, 27, ink, ox, flip);
+    fig_line(37, 16, 35, 27, ink, ox, flip);
+    fig_line(21, 27, 35, 27, ink, ox, flip);
     /* shoulders, robe bell, hem */
-    fig_line(18, 29, 9, 34, ink, ox, flip);
-    fig_line(38, 29, 47, 34, ink, ox, flip);
-    fig_line(9, 34, 3, 70, ink, ox, flip);
-    fig_line(47, 34, 53, 70, ink, ox, flip);
-    fig_line(3, 70, 53, 70, ink, ox, flip);
-    /* sleeves: right hand to the neck joint, left arm to the strings */
-    fig_line(44, 36, 38, 50, ink, ox, flip);
-    fig_line(14, 36, 30, 54, ink, ox, flip);
-    /* guitar body (octagon) + sound hole */
-    fig_line(36, 42, 46, 47, ink, ox, flip);
-    fig_line(46, 47, 50, 56, ink, ox, flip);
-    fig_line(50, 56, 46, 65, ink, ox, flip);
-    fig_line(46, 65, 36, 70, ink, ox, flip);
-    fig_line(36, 70, 26, 65, ink, ox, flip);
-    fig_line(26, 65, 22, 56, ink, ox, flip);
-    fig_line(22, 56, 26, 47, ink, ox, flip);
-    fig_line(26, 47, 36, 42, ink, ox, flip);
-    fig_line(36, 50, 39, 52, ink, ox, flip);
-    fig_line(39, 52, 39, 56, ink, ox, flip);
-    fig_line(39, 56, 36, 58, ink, ox, flip);
-    fig_line(36, 58, 33, 56, ink, ox, flip);
-    fig_line(33, 56, 33, 52, ink, ox, flip);
-    fig_line(33, 52, 36, 50, ink, ox, flip);
-    /* neck + headstock */
-    fig_line(44, 46, 53, 34, ink, ox, flip);
-    fig_line(47, 49, 55, 38, ink, ox, flip);
-    fig_line(53, 34, 55, 38, ink, ox, flip);
+    fig_lineb(17, 32, 8, 38, ink, ox, flip);
+    fig_lineb(39, 32, 48, 38, ink, ox, flip);
+    fig_lineb(8, 38, 2, 68, ink, ox, flip);
+    fig_lineb(48, 38, 54, 68, ink, ox, flip);
+    fig_lineb(2, 68, 54, 68, ink, ox, flip);
+    /* arms: to the neck joint and across to the strings */
+    fig_line(42, 36, 47, 47, ink, ox, flip);
+    fig_line(16, 40, 32, 56, ink, ox, flip);
+    /* guitar body: big octagon breaking the robe outline */
+    fig_lineb(38, 40, 48, 45, ink, ox, flip);
+    fig_lineb(48, 45, 52, 54, ink, ox, flip);
+    fig_lineb(52, 54, 48, 63, ink, ox, flip);
+    fig_lineb(48, 63, 38, 68, ink, ox, flip);
+    fig_lineb(38, 68, 28, 63, ink, ox, flip);
+    fig_lineb(28, 63, 24, 54, ink, ox, flip);
+    fig_lineb(24, 54, 28, 45, ink, ox, flip);
+    fig_lineb(28, 45, 38, 40, ink, ox, flip);
+    /* sound hole */
+    fig_line(38, 49, 42, 51, ink, ox, flip);
+    fig_line(42, 51, 42, 57, ink, ox, flip);
+    fig_line(42, 57, 38, 59, ink, ox, flip);
+    fig_line(38, 59, 34, 57, ink, ox, flip);
+    fig_line(34, 57, 34, 51, ink, ox, flip);
+    fig_line(34, 51, 38, 49, ink, ox, flip);
+    /* neck to the upper corner + headstock */
+    fig_lineb(46, 47, 54, 30, ink, ox, flip);
+    fig_lineb(49, 50, 55, 34, ink, ox, flip);
+    fig_line(52, 28, 54, 30, ink, ox, flip);
 }
 
 static void draw_opening(void)
@@ -520,9 +598,9 @@ static void draw_opening(void)
     logo = RGB((int)(238.0f * f), (int)(231.0f * f), (int)(214.0f * f));
     ink = RGB((int)(255.0f * f), (int)(255.0f * f), (int)(255.0f * f));
     cv_begin(240, 48, C_BLACK);
-    cv_text((240 - text_w(&FONT_L, APP_NAME)) / 2, 6, &FONT_L, APP_NAME, logo);
     cv_blit(0, 0);
     cv_begin(240, 120, C_BLACK);
+    draw_big_text(120, 42, APP_NAME, 5, logo);
     cv_blit(0, 48);
     cv_begin(240, 72, C_BLACK);
     draw_figure(2, 0, ink);
@@ -557,15 +635,28 @@ static void draw(void)
     cv_begin(240, 120, C_BLACK);
     cv_rect(119, 16, 2, 88, C_LINE);
     {
-        const felucca_font_t *cf = &FONT_L;
         const char *cn = drone_chord_name[set.chord];
-        if (text_w(&FONT_L, cn) > 104)
-            cf = &FONT_M;   /* long names (BbMaj7#11) step down a size */
-        if (text_w(cf, cn) > 104)
-            cf = &FONT_B;
-        cv_text(60 - text_w(cf, cn) / 2, 48, cf, cn, C_WHITE);
+        int32_t len = 0, scale;
+        while (cn[len]) len++;
+        scale = 104 / (len * 6 - 1);
+        if (scale > 8) scale = 8;
+        if (scale >= 5) {
+            draw_big_text(60, 60 - 7 * scale / 2, cn, scale, C_WHITE);
+        } else {
+            const felucca_font_t *cf = &FONT_L;
+            if (text_w(&FONT_L, cn) > 104)
+                cf = &FONT_M;   /* long names (BbMaj7#11) step down a size */
+            if (text_w(cf, cn) > 104)
+                cf = &FONT_B;
+            cv_text(60 - text_w(cf, cn) / 2, 48, cf, cn, C_WHITE);
+        }
         solo_text(n);
-        cv_text(180 - text_w(&FONT_L, n) / 2, 48, &FONT_L, n, C_HI);
+        len = 0;
+        while (n[len]) len++;
+        scale = 104 / (len * 6 - 1);
+        if (scale > 8) scale = 8;
+        if (scale < 5) scale = 5;
+        draw_big_text(180, 60 - 7 * scale / 2, n, scale, C_HI);
     }
     cv_blit(0, 48);
 

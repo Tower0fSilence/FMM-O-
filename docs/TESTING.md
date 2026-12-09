@@ -38,13 +38,13 @@ toolchain) without modifying fm1-base. On Linux CI the normal path is
 
 The page defaults to a 100 MHz emulated clock and warns *"fmm-o runs out
 of time at 100 MHz … its own sound breaks up"*, offering higher clocks.
-With the real-IR build (1024-tap FIR, 45M MAC/s, briefly doubled on cab
-switches) it warns at 100/120/160 MHz in this browser and runs clean at
-200 MHz (status line: ~31% load on this host; the warning is about
-emulated audio pacing on the host, not measured silicon load). The
-sampled-chord build warns at 200 MHz and runs clean at the chip's own
-240 MHz (~28% load in-emulator). Still measure real CPU headroom on
-hardware.
+The cab convolution runs decimated at 22050 Hz (512 taps, ~11M MAC/s)
+and the tremolo/vibrato/pitch math is per-block; with that, the current
+build runs clean at the chip's own 240 MHz in this browser (no
+"runs out of time" warning; status line ~36% load on this host — the
+warning is about emulated audio pacing on the host, not measured silicon
+load, and it fluctuates with host load). Still measure real CPU headroom
+on hardware.
 
 ## 4. Native runner (optional)
 

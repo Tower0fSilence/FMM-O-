@@ -119,6 +119,7 @@ static uint32_t gen_timer;                 /* samples until the next voicing ste
 static float air_eff_cur;                  /* effective air feedback, for the UI/tests */
 static float fb_phase;                     /* feedback fade cycle position 0..2 (in, out) */
 static float env_well, sag, spk_hp, trem_phase;
+static float vib_phase_g, am_phase_g;
 static float air_lp_l, air_lp_r, level_env;
 #define AIR_FIXED 0.20f   /* internal room-air amount (no knob): subtle, hold-built */
 static uint32_t rng_state = 0x2545F491u;
@@ -146,6 +147,8 @@ static float form_st[2][4];
 #include "chord_sample_data.h"   /* int16 EBow guitar loop (CC0), see docs/SAMPLE_SOURCES.md */
 static float cab_ir[DRONE_NCAB][DRONE_CAB_TAPS];
 static float cab_hist[DRONE_CAB_TAPS];
+static float cab_acc, cab_out_prev, cab_out_cur;
+static uint8_t cab_phase;
 static uint32_t cab_pos;
 static float cab_fade;
 
@@ -373,6 +376,7 @@ void drone_init(void)
     chord_inst = 0; solo_inst = 0; sub_down = 1;
     solo_key_idx = 0; solo_oct = 0;
     cab_fade = 0.0f; cab_pos = 0;
+    cab_acc = cab_out_prev = cab_out_cur = 0.0f; cab_phase = 0;
     for (i = 0; i < DRONE_CAB_TAPS; i++)
         cab_hist[i] = 0.0f;
     {
@@ -617,6 +621,26 @@ void drone_render(float *lr, uint32_t n)
     c_pick = tau_coeff(0.03f);
     c_vib = lp_coeff(0.25f);
 
+    float trem_gl, trem_gr, vib_semi_blk;
+    float dt_solo[3], step_chord[5], dt_sub;
+    {
+        float ph_l = trem_phase + 0.25f;
+        int vv;
+        if (ph_l >= 1.0f) ph_l -= 1.0f;
+        trem_gl = 1.0f - par.trem_depth * (0.5f - 0.5f * fm_cosf(ph_l * 6.2831853f));
+        trem_gr = 1.0f - par.trem_depth * (0.5f - 0.5f * fm_cosf(trem_phase * 6.2831853f));
+        trem_phase += (float)n * trem_hz / DRONE_SR;
+        if (trem_phase >= 1.0f) trem_phase -= 1.0f;
+        vib_phase_g += (float)n * sp->vib_hz / DRONE_SR;
+        if (vib_phase_g >= 1.0f) vib_phase_g -= 1.0f;
+        vib_semi_blk = solo_vib_env * sp->vib_cents * 0.7f * fm_sinf(vib_phase_g * 6.2831853f) / 100.0f;
+        for (vv = 0; vv < 3; vv++)
+            dt_solo[vv] = 440.0f * fm_exp2f((solo_v[vv].semi - 69.0f) / 12.0f) / DRONE_SR;
+        dt_sub = 440.0f * fm_exp2f((chord_v[0].semi - 69.0f) / 12.0f) / DRONE_SR;
+        for (vv = 1; vv < 5; vv++)
+            step_chord[vv] = (CHORD_SAMPLE_SR / DRONE_SR)
+                           * fm_exp2f((chord_v[vv].semi - CHORD_SAMPLE_ROOT) / 12.0f);
+    }
     for (i = 0; i < n; i++) {
         float sum = 0.0f, ssum = 0.0f, x, y;
         int32_t k;
@@ -651,14 +675,11 @@ void drone_render(float *lr, uint32_t n)
             float s;
             chord_v[v].semi += (tgt - chord_v[v].semi) * c_morph;
             if (v == 0) {
-                float freq = 440.0f * fm_exp2f((chord_v[v].semi - 69.0f) / 12.0f);
-                float dt = freq / DRONE_SR;
-                chord_v[v].phase += dt;
+                chord_v[v].phase += dt_sub;
                 if (chord_v[v].phase >= 1.0f) chord_v[v].phase -= 1.0f;
                 s = fm_sinf(chord_v[v].phase * 6.2831853f);
             } else {
-                float step = (CHORD_SAMPLE_SR / DRONE_SR)
-                           * fm_exp2f((chord_v[v].semi - CHORD_SAMPLE_ROOT) / 12.0f);
+                float step = step_chord[v];
                 uint32_t i0, i1;
                 float frac;
                 chord_v[v].spos += step;
@@ -691,27 +712,21 @@ void drone_render(float *lr, uint32_t n)
 
         /* solo voice: sub octave + detuned pair, vibrato bloom, AM growl, formants */
         {
-            static float vib_phase, am_phase;
-            float vib_semi, am_gain = 1.0f;
+            float vib_semi = vib_semi_blk, am_gain = 1.0f;
             float base;
-            vib_phase += sp->vib_hz / DRONE_SR;
-            if (vib_phase >= 1.0f) vib_phase -= 1.0f;
-            am_phase += sp->am_hz / DRONE_SR;
-            if (am_phase >= 1.0f) am_phase -= 1.0f;
-            vib_semi = solo_vib_env * sp->vib_cents * 0.7f * fm_sinf(vib_phase * 6.2831853f) / 100.0f;  /* cents -> semitones, gentled */
+            am_phase_g += sp->am_hz / DRONE_SR;
+            if (am_phase_g >= 1.0f) am_phase_g -= 1.0f;
             if (sp->am_depth > 0.0f)
-                am_gain = 1.0f - sp->am_depth * (0.5f - 0.5f * fm_cosf(am_phase * 6.2831853f));
+                am_gain = 1.0f - sp->am_depth * (0.5f - 0.5f * fm_cosf(am_phase_g * 6.2831853f));
             base = solo_target();
             for (v = 0; v < 3; v++) {
                 float tgt = base + (v == 0 ? -12.0f : 0.0f)
                     + (v == 1 ? -det_now * sp->det_scale / 100.0f : 0.0f)
                     + (v == 2 ? det_now * sp->det_scale / 100.0f : 0.0f);
-                float freq, dt, s;
+                float dt = dt_solo[v], s;
                 if (v > 0)
                     tgt += vib_semi;
                 solo_v[v].semi += (tgt - solo_v[v].semi) * c_solo_glide;
-                freq = 440.0f * fm_exp2f((solo_v[v].semi - 69.0f) / 12.0f);
-                dt = freq / DRONE_SR;
                 solo_v[v].phase += dt;
                 if (solo_v[v].phase >= 1.0f) solo_v[v].phase -= 1.0f;
                 if (v == 0)
@@ -725,7 +740,7 @@ void drone_render(float *lr, uint32_t n)
                 /* growl = buzz + gated noise exciter through the vowel shaper.
                  * The noise bursts sync with the AM roughness pulse, and the
                  * vowel filter coefficients glide to the next vowel. */
-                float pulse = 0.5f - 0.5f * fm_cosf(am_phase * 6.2831853f);
+                float pulse = 0.5f - 0.5f * fm_cosf(am_phase_g * 6.2831853f);
                 if (vowel_mix < 1.0f) {
                     vowel_mix += 1.0f / (DRONE_SR * 1.2f);
                     if (vowel_mix > 1.0f) vowel_mix = 1.0f;
@@ -755,18 +770,28 @@ void drone_render(float *lr, uint32_t n)
         y = soft_clip(y * 1.6f + 0.045f * y * y) * 0.92f;
         y += rng_noise() * 0.006f * (0.25f + par.gain);   /* idle amp hiss through the cab */
 
-        /* cabinet IR (mono), pushed into the shared history ring */
-        cab_hist[cab_pos] = y;
-        if (cab_fade > 0.0f) {
-            float a = cab_conv(cab_ir[cab_prev]);
-            float b = cab_conv(cab_ir[cab_idx]);
-            y = a * cab_fade + b * (1.0f - cab_fade);
-            cab_fade -= 1.0f / 1024.0f;
-            if (cab_fade < 0.0f) cab_fade = 0.0f;
-        } else {
-            y = cab_conv(cab_ir[cab_idx]);
+        /* cabinet IR (mono) at half rate: decimate by averaging pairs,
+         * convolve 512 taps @22050 Hz (same 23 ms, quarter the MACs of
+         * 1024 @44.1k), linearly interpolate back up. */
+        cab_acc += y;
+        if (++cab_phase >= 2u) {
+            float yd = cab_acc * 0.5f;
+            cab_acc = 0.0f;
+            cab_phase = 0;
+            cab_hist[cab_pos] = yd;
+            cab_out_prev = cab_out_cur;
+            if (cab_fade > 0.0f) {
+                float a = cab_conv(cab_ir[cab_prev]);
+                float b = cab_conv(cab_ir[cab_idx]);
+                cab_out_cur = a * cab_fade + b * (1.0f - cab_fade);
+                cab_fade -= 1.0f / 1024.0f;
+                if (cab_fade < 0.0f) cab_fade = 0.0f;
+            } else {
+                cab_out_cur = cab_conv(cab_ir[cab_idx]);
+            }
+            cab_pos = (cab_pos + 1u) & (DRONE_CAB_TAPS - 1u);
         }
-        cab_pos = (cab_pos + 1u) & (DRONE_CAB_TAPS - 1u);
+        y = cab_out_prev + (cab_out_cur - cab_out_prev) * (cab_phase == 0u ? 1.0f : 0.5f);
 
         spk_hp += (y - spk_hp) * c_hp;
         y = (y - spk_hp) * room_swell;   /* room feedback ebb and swell */
@@ -803,23 +828,16 @@ void drone_render(float *lr, uint32_t n)
 
         /* tremolo (stereo offset) + air */
         {
-            float ph_l, g_l, g_r, depth, wet_l, wet_r, idx_l, idx_r;
+            float g_l = trem_gl, g_r = trem_gr, rd_l, rd_r, idx_l, idx_r;
             uint32_t il, ir;
-            trem_phase += trem_hz / DRONE_SR;
-            if (trem_phase >= 1.0f) trem_phase -= 1.0f;
-            ph_l = trem_phase + 0.25f;
-            if (ph_l >= 1.0f) ph_l -= 1.0f;
-            depth = par.trem_depth;
-            g_l = 1.0f - depth * (0.5f - 0.5f * fm_cosf(ph_l * 6.2831853f));
-            g_r = 1.0f - depth * (0.5f - 0.5f * fm_cosf(trem_phase * 6.2831853f));
 
             idx_l = 2430.0f;   /* static delays: a fixed body resonance, no sweeping modulation */
             idx_r = 2690.0f;
             il = (uint32_t)idx_l; ir = (uint32_t)idx_r;
-            wet_l = air_buf[0][(air_w + AIR_N - il) & (AIR_N - 1u)];
-            wet_r = air_buf[1][(air_w + AIR_N - ir) & (AIR_N - 1u)];
-            air_lp_l += (wet_l - air_lp_l) * c_airlp;
-            air_lp_r += (wet_r - air_lp_r) * c_airlp;
+            rd_l = air_buf[0][(air_w + AIR_N - il) & (AIR_N - 1u)];
+            rd_r = air_buf[1][(air_w + AIR_N - ir) & (AIR_N - 1u)];
+            air_lp_l += (rd_l - air_lp_l) * c_airlp;
+            air_lp_r += (rd_r - air_lp_r) * c_airlp;
             air_buf[0][air_w] = y * g_l + air_fb * air_lp_l;
             air_buf[1][air_w] = y * g_r + air_fb * air_lp_r;
             air_w = (air_w + 1u) & (AIR_N - 1u);

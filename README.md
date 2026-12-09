@@ -223,9 +223,9 @@ emcc -O2 -I ../fm1-base/include -I app/engine app/engine/drone.c tools/drone_har
 ## Known gates / TODO
 
 - Hardware CPU peak and glitch-free audio are **unverified**: the 1024-tap
-  FIR is the main cost (45M MAC/s, doubled briefly on cab change; fm1-emu
-  warns below 240 MHz in the browser and is clean at 240, ~28% load there).
-  Measure on a
+  FIR is the main cost (512 taps at 22050 Hz decimated, ~11M MAC/s,
+  doubled briefly on cab change; clean at 240 MHz in fm1-emu, ~36% load
+  there). Measure on a
   real FM-1 before calling a release glitch-free.
 - `fm1.toml` still needs `install` and `screenshot` for a release build; the
   `repo` URL assumes `Tower0fSilence/FMM-O`, which must be created.

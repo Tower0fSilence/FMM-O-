@@ -34,7 +34,7 @@
 #define DRONE_NCHORD 12
 #define DRONE_LEFT_KEYS 12u        /* keys 0..11 chords, 12..26 solo */
 #define DRONE_NCAB 6
-#define DRONE_CAB_TAPS 1024u
+#define DRONE_CAB_TAPS 512u
 #define DRONE_NCHORD_INST 9
 #define DRONE_NSOLO_INST 20
 #define DRONE_NVOWEL 5
