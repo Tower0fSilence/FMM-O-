@@ -50,6 +50,17 @@ static const int8_t SOLO_SEMI_OFF[DRONE_NSOLO_INST] = {
     0, -12, -12, -12, -12, -12, 0,    /* E.GUITAR E.BASS CELLO BAR.SAX GROWL BASSOON SUNN BOW */
     0, 0, 0, 0, 12,                  /* TREM PICK FUZZ DOOM ORGAN SITAR SCREAM */
 };
+/* Karplus-Strong plucked voices: excitation brightness (finger dark -> pick bright)
+ * and loop damping (sustain length), per instrument */
+static const uint8_t SOLO_KS[DRONE_NSOLO_INST] = {1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 1, 0};
+static const float SOLO_KS_DAMP[DRONE_NSOLO_INST] = {
+    0.996f, 0.9975f, 0, 0, 0, 0, 0, 0.995f, 0.993f, 0, 0.994f, 0,
+};
+static const float SOLO_KS_BRIGHT[DRONE_NSOLO_INST] = {
+    0.55f, 0.10f, 0, 0, 0, 0, 0, 0.45f, 0.30f, 0, 0.38f, 0,
+};
+static float ks_buf[2][1024];
+static float ks_wr[2];
 /* per-instrument pitch glide rates (Hz) and sympathetic-resonance amounts */
 static const float SOLO_GLIDE[DRONE_NSOLO_INST] = {
     9.0f, 7.0f, 2.5f, 5.0f, 3.0f, 5.0f, 1.2f,   /* E.GUITAR E.BASS CELLO BAR.SAX GROWL BASSOON SUNN BOW */
@@ -540,6 +551,18 @@ static void solo_retarget_atk(void)   /* a new solo note/instrument re-fires its
     atk_hum_bright = 0.85f + 0.30f * rand01();
     atk_det_jit = (rand01() * 2.0f - 1.0f) * 5.0f;
     atk_lp_jit = 0.9f + 0.2f * rand01();
+    if (SOLO_KS[solo_inst]) {   /* Karplus-Strong excitation: shaped noise burst into the delay lines */
+        int v, i;
+        float br = SOLO_KS_BRIGHT[solo_inst];
+        for (v = 0; v < 2; v++) {
+            float lp = 0.0f;
+            for (i = 0; i < 1024; i++) {
+                lp += (rng_noise() - lp) * br;
+                ks_buf[v][i] = lp * 1.7f * atk_hum_burst;
+            }
+            ks_wr[v] = 0.0f;
+        }
+    }
 }
 void drone_set_solo_key(int idx)
 {
@@ -903,6 +926,7 @@ void drone_render(float *lr, uint32_t n)
         /* solo voice: detuned pair (no sub), vibrato bloom, AM growl, formants */
         {
             float vib_semi = vib_semi_blk, am_gain = 1.0f;
+            float dec_mul = SOLO_KS[solo_inst] ? 1.0f : atk_decay;
             float base;
             am_phase_g += sp->am_hz / DRONE_SR;
             if (am_phase_g >= 1.0f) am_phase_g -= 1.0f;
@@ -921,6 +945,22 @@ void drone_render(float *lr, uint32_t n)
                 if (solo_v[v].phase >= 1.0f) solo_v[v].phase -= 1.0f;
                 if (v == 0)
                     s = fm_sinf(solo_v[v].phase * 6.2831853f);
+                else if (SOLO_KS[solo_inst]) {
+                    float per = dt > 0.0001f ? 1.0f / dt : 200.0f;
+                    float rp = ks_wr[v - 1] - per;
+                    int i0;
+                    float fr, s0, s1;
+                    while (rp < 0.0f) rp += 1024.0f;
+                    while (rp >= 1024.0f) rp -= 1024.0f;
+                    i0 = (int)rp;
+                    fr = rp - (float)i0;
+                    s0 = ks_buf[v - 1][i0];
+                    s1 = ks_buf[v - 1][(i0 + 1) & 1023];
+                    s = (s0 + (s1 - s0) * fr) * 1.3f;
+                    ks_buf[v - 1][(int)ks_wr[v - 1] & 1023] = SOLO_KS_DAMP[solo_inst] * 0.5f * (s0 + s1);
+                    ks_wr[v - 1] += 1.0f;
+                    if (ks_wr[v - 1] >= 1024.0f) ks_wr[v - 1] -= 1024.0f;
+                }
                 else
                     s = wave_at(sp->wave, solo_v[v].phase, dt);
                 solo_v[v].lp += (s - solo_v[v].lp) * c_solo_lp;
@@ -945,11 +985,11 @@ void drone_render(float *lr, uint32_t n)
                     if (vowel_mix > 1.0f) vowel_mix = 1.0f;
                 }
                 ssum += rng_noise() * (0.05f + 0.32f * pulse) * solo_env;
-                ssum = vowel_apply(ssum) * solo_env * am_gain * solo_swell * 0.8f * atk_decay * (1.0f + jit_a);
+                ssum = vowel_apply(ssum) * solo_env * am_gain * solo_swell * 0.8f * dec_mul * (1.0f + jit_a);
             } else {
                 if (sp->noise > 0.0f)
                     ssum += sp->noise * 0.15f * solo_env * rng_noise();
-                ssum = form_apply(ssum) * solo_env * am_gain * solo_swell * atk_decay * (1.0f + jit_a);
+                ssum = form_apply(ssum) * solo_env * am_gain * solo_swell * dec_mul * (1.0f + jit_a);
             }
         }
 

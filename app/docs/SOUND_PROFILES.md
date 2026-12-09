@@ -418,6 +418,37 @@ stages for bowed strings (Wikipedia, "Physical modelling synthesis";
 Pianoteq product literature on sympathetic resonance and per-note
 parameters).
 
+## 13. Physical-modeling voices and measured spectra
+
+The plucked family (E.GUITAR, E.BASS, TREM PICK, FUZZ DOOM, SITAR) now
+runs Karplus–Strong voices (`SOLO_KS` in `drone.c`): a shaped noise
+excitation (pick-bright to finger-dark per instrument) recirculated
+through a damping loop filter, so the spectrum evolves physically —
+bright strike, harmonics decaying fastest, exactly the
+excitation/decay behaviour of digital-waveguide practice. Bowed,
+reed, vocal and organ presets remain oscillators (their §9 attack
+models already cover excitation character; there is no reed-specific
+brightness tracking in this build).
+
+Measured harmonic profiles (host-simulator captures, solo only, peak-
+picked H2/H1 at sustain, before → after KS):
+
+| Preset | H2/H1 before | H2/H1 after KS |
+|---|---|---|
+| E.GUITAR | 0.21 | 0.77 |
+| E.BASS | 0.23 | 5.50 (octave-forward fingered KS) |
+| TREM PICK | 0.66 | 0.35 (decayed by measurement window) |
+| FUZZ DOOM | 0.04 | 1.06 |
+| SITAR | 0.22 | 0.55 |
+
+Non-KS presets are unchanged by this patch (their capture-to-capture
+variance is humanisation RNG, not code). Method: Goertzel peak-pick
+within ±6% of each harmonic on the mono mix, normalised to H1; see
+`peaks2.py` in the session notes. The shared amp/cabinet still
+compresses everything into one saturated chain by design — KS
+excitation shaping is the part that now survives it differently per
+instrument.
+
 ## Sources
 
 - Guitar World, Sunn O))) gear interview (drop A, Travis Bean, RAT/Life Pedal, Model T wall) — guitarworld.com/artists/guitarists/sunn-o-stephen-omalley-greg-anderson
