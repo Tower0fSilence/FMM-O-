@@ -458,52 +458,75 @@ static void fig_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c,
 {
     cv_line(flip ? ox + 46 - x0 : ox + x0, y0, flip ? ox + 46 - x1 : ox + x1, y1, c);
 }
-static void draw_figure(int32_t ox, int32_t flip)
+static void draw_figure(int32_t ox, int32_t flip, uint16_t ink_in)
 {
-    const uint16_t robe = RGB(54, 54, 64), guit = RGB(92, 76, 58), edge = RGB(122, 122, 134);
-    /* hood, bowed head */
-    fig_rect(18, 0, 8, 3, robe, ox, flip);
-    fig_rect(15, 3, 14, 4, robe, ox, flip);
-    fig_rect(13, 7, 18, 6, robe, ox, flip);
-    fig_rect(17, 10, 10, 5, C_BLACK, ox, flip);
-    fig_rect(14, 13, 16, 5, robe, ox, flip);
-    /* robe widening to the floor */
-    fig_rect(12, 18, 20, 5, robe, ox, flip);
-    fig_rect(10, 23, 24, 5, robe, ox, flip);
-    fig_rect(8, 28, 28, 5, robe, ox, flip);
-    fig_rect(6, 33, 32, 6, robe, ox, flip);
-    fig_rect(5, 39, 34, 6, robe, ox, flip);
-    fig_rect(3, 45, 38, 6, robe, ox, flip);
-    fig_rect(2, 51, 40, 6, robe, ox, flip);
-    fig_rect(1, 57, 42, 6, robe, ox, flip);
-    /* rim light down the outer robe edge */
-    fig_rect(2, 20, 2, 40, edge, ox, flip);
-    /* guitar: body low on the outer side, neck up and out */
-    fig_rect(25, 32, 13, 9, guit, ox, flip);
-    fig_rect(23, 40, 16, 10, guit, ox, flip);
-    fig_rect(25, 49, 12, 9, guit, ox, flip);
-    fig_rect(29, 42, 5, 5, C_BLACK, ox, flip);
-    fig_line(36, 34, 45, 22, guit, ox, flip);
-    fig_rect(43, 19, 4, 4, guit, ox, flip);
-    /* arm reaching to the guitar */
-    fig_line(24, 24, 33, 38, edge, ox, flip);
+    /* 1-bit line drawing: one ink colour, no fills.
+     * Hooded figure with rope belt, guitar body/neck, arm. Local 46x64. */
+    const uint16_t ink = ink_in;
+    /* hood outline + bowed face shadow */
+    fig_line(23, 2, 15, 9, ink, ox, flip);
+    fig_line(15, 9, 16, 20, ink, ox, flip);
+    fig_line(16, 20, 21, 24, ink, ox, flip);
+    fig_line(23, 2, 31, 9, ink, ox, flip);
+    fig_line(31, 9, 30, 20, ink, ox, flip);
+    fig_line(30, 20, 25, 24, ink, ox, flip);
+    fig_line(19, 13, 27, 13, ink, ox, flip);
+    /* shoulders into the robe, hem */
+    fig_line(14, 24, 8, 38, ink, ox, flip);
+    fig_line(8, 38, 5, 62, ink, ox, flip);
+    fig_line(32, 24, 38, 38, ink, ox, flip);
+    fig_line(38, 38, 41, 62, ink, ox, flip);
+    fig_line(5, 62, 41, 62, ink, ox, flip);
+    /* rope belt + hanging knot, robe folds */
+    fig_line(13, 34, 33, 34, ink, ox, flip);
+    fig_line(23, 34, 23, 44, ink, ox, flip);
+    fig_line(21, 44, 25, 44, ink, ox, flip);
+    fig_line(18, 36, 16, 58, ink, ox, flip);
+    fig_line(28, 36, 30, 58, ink, ox, flip);
+    /* guitar: body outline, sound hole, bridge, neck */
+    fig_line(26, 36, 38, 40, ink, ox, flip);
+    fig_line(38, 40, 40, 48, ink, ox, flip);
+    fig_line(40, 48, 36, 56, ink, ox, flip);
+    fig_line(36, 56, 26, 56, ink, ox, flip);
+    fig_line(26, 56, 23, 47, ink, ox, flip);
+    fig_line(23, 47, 26, 36, ink, ox, flip);
+    fig_line(28, 44, 34, 44, ink, ox, flip);
+    fig_line(34, 44, 31, 50, ink, ox, flip);
+    fig_line(31, 50, 28, 44, ink, ox, flip);
+    fig_line(26, 52, 36, 52, ink, ox, flip);
+    fig_line(37, 38, 45, 28, ink, ox, flip);
+    fig_line(39, 41, 46, 32, ink, ox, flip);
+    /* arm from sleeve to strings */
+    fig_line(30, 28, 34, 44, ink, ox, flip);
 }
 
 static void draw_opening(void)
 {
-    /* boot splash, extended in-app: black ground, logo-style name, figures */
+    /* boot splash, extended in-app: black ground, logo-style name, figures.
+     * Fades in over the first 500 ms and out over the last 600 ms of the
+     * 1800 ms opening (the platform's own splash calls this with f = 1). */
+    float f = 1.0f;
+    uint16_t logo, ink;
+    int32_t remain = (int32_t)ui.boot_until - (int32_t)plat_ms();
+    if (ui.boot_until) {
+        int32_t elapsed = 1800 - remain;
+        if (elapsed < 500)
+            f = (float)elapsed / 500.0f;
+        else if (remain < 600)
+            f = (float)remain / 600.0f;
+        if (f < 0.0f) f = 0.0f;
+        if (f > 1.0f) f = 1.0f;
+    }
+    logo = RGB((int)(238.0f * f), (int)(231.0f * f), (int)(214.0f * f));
+    ink = RGB((int)(255.0f * f), (int)(255.0f * f), (int)(255.0f * f));
     cv_begin(240, 48, C_BLACK);
-    cv_text((240 - text_w(&FONT_L, APP_NAME)) / 2, 6, &FONT_L, APP_NAME, RGB(238, 231, 214));
+    cv_text((240 - text_w(&FONT_L, APP_NAME)) / 2, 6, &FONT_L, APP_NAME, logo);
     cv_blit(0, 0);
     cv_begin(240, 120, C_BLACK);
-    cv_rect(40, 34, 160, 1, C_LINE);
-    cv_text((240 - text_w(&FONT_XS, "D R O N E")) / 2, 44, &FONT_XS, "D R O N E", C_AMB);
-    cv_rect(40, 62, 160, 1, C_LINE);
     cv_blit(0, 48);
     cv_begin(240, 72, C_BLACK);
-    draw_figure(2, 0);
-    draw_figure(192, 1);
-    cv_text((240 - text_w(&FONT_XS, "D O O M")) / 2, 30, &FONT_XS, "D O O M", C_DIM);
+    draw_figure(2, 0, ink);
+    draw_figure(192, 1, ink);
     cv_blit(0, 168);
 }
 
@@ -527,88 +550,21 @@ static void draw(void)
     if (now < ui.msg_until) {
         int32_t x = cv_text(10, 8, &FONT_B, ui.msg[0], C_WHITE);
         cv_text(x + 8, 8, &FONT_B, ui.msg[1], C_HI);
-    } else {
-        cv_text(10, 8, &FONT_B, APP_NAME, RGB(238, 231, 214));
-        cv_text(230 - text_w(&FONT_XS, drone_chord_cat[set.chord]), 12, &FONT_XS,
-                drone_chord_cat[set.chord], C_DIM);
     }
-    cv_rect(10, 36, 220, 1, C_LINE);
     cv_blit(0, 0);
 
-    /* band 2: vertical chord line (left), centred names, vertical solo line (right) */
+    /* band 2: one vertical divider in the middle; chord name left, solo note right */
     cv_begin(240, 120, C_BLACK);
-    {
-        int32_t sy = 110 - ((drone_solo_key() + 12 * drone_solo_oct()) * 100) / 52;
-        if (sy < 10) sy = 10;
-        cv_text(30 - text_w(&FONT_XS, "CHORD") / 2, 0, &FONT_XS, "CHORD", C_GRAY);
-        cv_rect(30, 10, 2, 100, C_LINE);
-        for (i = 0; i < 12u; i++) {
-            int32_t y = 10 + (int32_t)i * 9;
-            cv_rect(25, y, 12, 1, C_DIM);
-        }
-        cv_rect(24, 10 + (int32_t)set.chord * 9 - 2, 14, 5, C_HI);
-        cv_text(208 - text_w(&FONT_XS, "SOLO") / 2, 0, &FONT_XS, "SOLO", C_GRAY);
-        cv_rect(208, 10, 2, 100, C_LINE);
-        for (i = 0; i < 5u; i++) {
-            int32_t y = 110 - (int32_t)i * 12 * 100 / 52;
-            cv_rect(203, y, 12, 1, C_DIM);
-        }
-        cv_rect(202, sy - 2, 14, 5, C_WHITE);
-    }
-    cv_text((240 - text_w(&FONT_B, drone_chord_name[set.chord])) / 2, 26, &FONT_B,
-            drone_chord_name[set.chord], C_WHITE);
-    cv_text((240 - text_w(&FONT_XS, drone_chord_cat[set.chord])) / 2, 48, &FONT_XS,
-            drone_chord_cat[set.chord], C_AMB);
-    cv_rect(100, 64, 40, 1, C_LINE);
-    cv_text((240 - text_w(&FONT_XS, "SOLO")) / 2, 72, &FONT_XS, "SOLO", C_GRAY);
+    cv_rect(119, 16, 2, 88, C_LINE);
+    cv_text(14, 52, &FONT_B, drone_chord_name[set.chord], C_WHITE);
     solo_text(n);
-    cv_text((240 - text_w(&FONT_B, n)) / 2, 84, &FONT_B, n, C_HI);
-    cv_text((240 - text_w(&FONT_XS, drone_cab_name[set.cab])) / 2, 104, &FONT_XS,
-            drone_cab_name[set.cab], C_DIM);
+    cv_text(226 - text_w(&FONT_B, n), 52, &FONT_B, n, C_HI);
     cv_blit(0, 48);
 
     /* band 3: cloaked guitarists in both bottom corners, quiet info between */
     cv_begin(240, 72, C_BLACK);
-    draw_figure(2, 0);
-    draw_figure(192, 1);
-    {
-        int32_t hs = (int32_t)drone_hold_sec();
-        int32_t w = (int32_t)(drone_level() * 120.0f);
-        char hb[20];
-        hb[0] = 0;
-        text_cat(hb, "HOLD ");
-        if (hs / 60 < 10) text_cat(hb, "0");
-        int_text(hs / 60, t); text_cat(hb, t);
-        text_cat(hb, ":");
-        if (hs % 60 < 10) text_cat(hb, "0");
-        int_text(hs % 60, t); text_cat(hb, t);
-        cv_text((240 - text_w(&FONT_XS, hb)) / 2, 6, &FONT_XS, hb, C_GRAY);
-        if (w > 120) w = 120;
-        cv_rect(60, 24, 120, 8, C_LINE);
-        if (w > 0)
-            cv_rect(60, 24, w, 8, C_HI);
-        {
-            char ib[40];
-            ib[0] = 0;
-            text_cat(ib, "G"); int_text((int32_t)set.gain * 100 / 127, t); text_cat(ib, t);
-            text_cat(ib, " D"); int_text((int32_t)set.detune * 100 / 127, t); text_cat(ib, t);
-            text_cat(ib, " T"); int_text((int32_t)set.trem * 100 / 127, t); text_cat(ib, t);
-            text_cat(ib, " S"); int_text((int32_t)set.sub_vol * 100 / 127, t); text_cat(ib, t);
-            cv_text((240 - text_w(&FONT_XS, ib)) / 2, 40, &FONT_XS, ib, C_DIM);
-        }
-        {
-            char fb[24];
-            fb[0] = 0;
-            text_cat(fb, "FB ");
-            text_cat(fb, FB_NAME[set.fb_idx]);
-            text_cat(fb, " REV ");
-            text_cat(fb, REV_NAME[set.rev]);
-            if (set_dirty)
-                text_cat(fb, " SAVE?");
-            cv_text((240 - text_w(&FONT_XS, fb)) / 2, 54, &FONT_XS, fb, set_dirty ? C_HI : C_DIM);
-        }
-    }
-    (void)now;
+    draw_figure(2, 0, C_WHITE);
+    draw_figure(192, 1, C_WHITE);
     cv_blit(0, 168);
 }
 
@@ -634,6 +590,8 @@ void app_frame(void)
         ui.boot_until = 0;
         ui.redraw = 1;
     }
+    if (ui.boot_until)
+        ui.redraw = 1;   /* fade frames */
     {
         static uint32_t last_hold;
         uint32_t hs = (uint32_t)drone_hold_sec();
