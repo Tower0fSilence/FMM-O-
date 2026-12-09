@@ -3,8 +3,10 @@
  * Timbres are parameterised profiles (waveform, lowpass, drive, detune scale,
  * attack, vibrato, noise, AM growl, two formant peaks for the solo voice) so
  * the seven solo instruments and three chord instruments share one voice code.
- * Cabinet: synthetic 512-tap FIRs generated at init (impulse through each
- * cab's resonant network + early reflections, unity DC gain). */
+ * Cabinet: real measured IRs (Jester Dyne Brutal Pack, CC0) converted by
+ * tools/convert_ir.py into cab_ir_data.h: 1024 taps @44.1 kHz, onset-trimmed,
+ * tapered, RMS-matched across slots, int16; pre-converted to float at boot.
+ * See docs/IR_SOURCES.md. */
 #include "drone.h"
 #include "fastmath.h"
 
@@ -19,8 +21,8 @@ const char *const drone_chord_cat[DRONE_NCHORD] = {
     "GAGAKU", "GAGAKU", "GAGAKU", "GAGAKU",
 };
 const char *const drone_cab_name[DRONE_NCAB] = {
-    "MODEL-T 4x12", "V30 4x12", "GREENBACK 4x12",
-    "BASS 8x10", "WOOD 2x12", "FLAT",
+    "COOKIE MONSTER", "OCTOBER 32TH", "KITTEN SLAYER",
+    "KAIJU TAMER", "WORLD COLLIDER", "BIG BUBBA",
 };
 const char *const drone_chord_inst_name[DRONE_NCHORD_INST] = {
     "E.GUITAR", "E.BASS", "PAD", "SUNN GTR", "FUZZ GTR", "SHO PAD", "ORG PAD", "BLACK ONE", "LIFE METAL",
@@ -121,6 +123,7 @@ typedef struct { float b0, b1, b2, a1, a2; } biquad_t;
 static biquad_t form_bq[2];
 static float form_st[2][4];
 
+#include "cab_ir_data.h"   /* int16 real IRs (CC0 Jester Dyne) */
 static float cab_ir[DRONE_NCAB][DRONE_CAB_TAPS];
 static float cab_hist[DRONE_CAB_TAPS];
 static uint32_t cab_pos;
@@ -212,18 +215,6 @@ static biquad_t bq_peak(float hz, float db, float q)
     b.a1 = b.b1; b.a2 = b.b2;
     return b;
 }
-static biquad_t bq_lp(float hz, float q)
-{
-    float w = 6.2831853f * hz / DRONE_SR;
-    float al = fm_sinf(w) / (2.0f * q);
-    float c = fm_cosf(w);
-    biquad_t b;
-    float a0 = 1.0f + al;
-    b.b0 = ((1.0f - c) * 0.5f) / a0; b.b1 = (1.0f - c) / a0; b.b2 = b.b0;
-    b.a1 = (-2.0f * c) / a0; b.a2 = (1.0f - al) / a0;
-    return b;
-}
-
 static float form_apply(float x)
 {
     float y = x;
@@ -299,55 +290,6 @@ static float vowel_apply(float x)
 }
 
 /* ------------------------------------------------------------- cabinet IR --- */
-static void cab_gen(void)
-{
-    static const float LP_HZ[DRONE_NCAB] = {3200, 5200, 3600, 2400, 3800, 8000};
-    static const float P1[DRONE_NCAB][3] = {
-        {180, 4, 1.2}, {2400, 5, 1.4}, {900, 5, 1.6}, {120, 6, 0.9}, {300, 6, 2.2}, {1000, 0, 1.0}};
-    static const float P2[DRONE_NCAB][3] = {
-        {900, 3, 1.0}, {3200, 3, 1.2}, {250, 2, 1.0}, {700, 2, 1.0}, {1500, -2, 1.0}, {1000, 0, 1.0}};
-    uint32_t c, n;
-    for (c = 0; c < DRONE_NCAB; c++) {
-        biquad_t s1 = bq_peak(P1[c][0], P1[c][1], P1[c][2]);
-        biquad_t s2 = bq_peak(P2[c][0], P2[c][1], P2[c][2]);
-        biquad_t lp = bq_lp(LP_HZ[c], 0.7071f);
-        float x1 = 0, x2 = 0, y1 = 0, y2 = 0;
-        float u1 = 0, u2 = 0, v1 = 0, v2 = 0;
-        float p1 = 0, p2 = 0, q1 = 0, q2 = 0;
-        float *ir = cab_ir[c];
-        float sum = 0.0f;
-        for (n = 0; n < DRONE_CAB_TAPS; n++) {
-            float x = (n == 0) ? 1.0f : 0.0f;
-            float y = s1.b0 * x + s1.b1 * x1 + s1.b2 * x2 - s1.a1 * y1 - s1.a2 * y2;
-            float u, v;
-            x2 = x1; x1 = x; y2 = y1; y1 = y;
-            u = s2.b0 * y + s2.b1 * u1 + s2.b2 * u2 - s2.a1 * v1 - s2.a2 * v2;
-            u2 = u1; u1 = y; v2 = v1; v1 = u;
-            v = lp.b0 * u + lp.b1 * p1 + lp.b2 * p2 - lp.a1 * q1 - lp.a2 * q2;
-            p2 = p1; p1 = u; q2 = q1; q1 = v;
-            ir[n] = v;
-        }
-        {
-            static const uint16_t DLY[4] = {29, 71, 137, 251};
-            static const float G[4] = {0.35f, 0.22f, 0.13f, 0.07f};
-            uint32_t k, m;
-            for (k = 0; k < 4u; k++)
-                for (m = DLY[k]; m < DRONE_CAB_TAPS; m++)
-                    ir[m] += G[k] * ir[m - DLY[k]] * (1.0f - (float)m / (float)DRONE_CAB_TAPS);
-        }
-        for (n = 0; n < DRONE_CAB_TAPS; n++) {
-            if (n > DRONE_CAB_TAPS - 128u)
-                ir[n] *= 1.0f - 0.75f * (float)(n - (DRONE_CAB_TAPS - 128u)) / 128.0f;
-            sum += ir[n];
-        }
-        if (sum > 0.05f || sum < -0.05f) {
-            float g = 1.0f / sum;
-            for (n = 0; n < DRONE_CAB_TAPS; n++)
-                ir[n] *= g;
-        }
-    }
-}
-
 static float cab_conv(const float *ir)
 {
     uint32_t t;
@@ -398,7 +340,12 @@ void drone_init(void)
     cab_fade = 0.0f; cab_pos = 0;
     for (i = 0; i < DRONE_CAB_TAPS; i++)
         cab_hist[i] = 0.0f;
-    cab_gen();
+    {
+        uint32_t c, t;
+        for (c = 0; c < DRONE_NCAB; c++)
+            for (t = 0; t < DRONE_CAB_TAPS; t++)
+                cab_ir[c][t] = (float)cab_ir_data[c][t] * (1.0f / 32768.0f);
+    }
     form_set(&SOLO_PROF[0]);
     vowel_cur = 0; vowel_prev = 0; vowel_mix = 1.0f;
     vowel_coeffs(0, vowel_bq_cur);

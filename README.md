@@ -114,22 +114,26 @@ chord stack (sub + 4 saws) ┐
 solo voice (sub + saw pair, vibrato) ┘ -> sum
 -> preamp drive -> soft clip -> sag (supply ducking)
 -> clip + even harmonic
--> CABINET IR: mono 512-tap FIR convolution, switchable, crossfaded
+-> CABINET IR: mono 1024-tap FIR convolution of a real measured IR, switchable, crossfaded
 -> 20 Hz highpass -> slow stereo tremolo -> air (two modulated feedback delays)
 -> safety clip
 ```
 
-Cabinet IRs are built in and synthetic: at boot an impulse is run through each
-cab's resonant network (lowpass + two peaks), early reflections are added and
-the tail tapered; every IR is normalised to unity gain at DC so the low drone
-keeps its level when you switch cabs. SELECT cycles them mid-drone (23 ms
+Cabinet IRs are **real measured responses** from the CC0 Jester Dyne
+Brutal Pack (oversized BG412S 4×12; Celestion V30, Eminence DV-77 and
+Rockdriver Junior speakers), processed by `tools/convert_ir.py`:
+onset-trimmed, first 1024 taps (23 ms — the room tail is dropped, the
+engine's air delays do the room), tapered, RMS-matched across slots so
+level holds when switching. SELECT cycles them mid-drone (23 ms
 crossfade, no click):
 
-`MODEL-T 4x12` · `V30 4x12` · `GREENBACK 4x12` · `BASS 8x10` · `WOOD 2x12` · `FLAT`
+`COOKIE MONSTER` · `OCTOBER 32TH` · `KITTEN SLAYER` · `KAIJU TAMER` ·
+`WORLD COLLIDER` · `BIG BUBBA`
 
-These are modelled cabinet responses, not captures of specific commercial
-cabinets; loading your own WAV IRs is future work (it needs a file path
-through the companion services).
+Sources, licences and processing: [`docs/IR_SOURCES.md`](docs/IR_SOURCES.md).
+Loading your own WAV IRs at runtime is future work (it needs a file path
+through the companion services); swapping the embedded set is a
+`convert_ir.py` re-run.
 
 ## Controls
 
@@ -195,8 +199,10 @@ emcc -O2 -I ../fm1-base/include -I app/engine app/engine/drone.c tools/drone_har
 
 ## Known gates / TODO
 
-- Hardware CPU peak and glitch-free audio are **unverified**: the 512-tap FIR
-  is the main cost (22.6M MAC/s, doubled briefly on cab change). Measure on a
+- Hardware CPU peak and glitch-free audio are **unverified**: the 1024-tap
+  FIR is the main cost (45M MAC/s, doubled briefly on cab change; fm1-emu
+  warns below 160 MHz in the browser and is clean at 160, ~17% load).
+  Measure on a
   real FM-1 before calling a release glitch-free.
 - `fm1.toml` still needs `install` and `screenshot` for a release build; the
   `repo` URL assumes `Tower0fSilence/FMM-O`, which must be created.

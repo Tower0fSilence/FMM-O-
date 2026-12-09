@@ -54,7 +54,7 @@ tap LFO
 wait 30
 expect soloct 1
 expect solo 72
-# SELECT cycles the cabinet IR (MODEL-T -> V30)
+# SELECT cycles the cabinet IR (COOKIE MONSTER -> OCTOBER 32TH)
 turn SELECT 1
 wait 30
 expect cab 1
@@ -99,4 +99,4 @@ expect hold <10
 expect aireff <30
 listen
 wait 100
-said FMM-O)))). CHORD Em DOOM METAL. CABINET V30 4X12. SOLO GROWL EH E5
+said FMM-O)))). CHORD Em DOOM METAL. CABINET OCTOBER 32TH. SOLO GROWL EH E5

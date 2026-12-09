@@ -36,13 +36,14 @@ toolchain) without modifying fm1-base. On Linux CI the normal path is
 
 ## 3. Clock-speed note (important)
 
-The page defaults to a 100 MHz emulated clock. At 100 MHz it warns
-*"fmm-o runs out of time at 100 MHz … its own sound breaks up"* and offers
-**Use 120 MHz**. Click it (the real chip runs at 240 MHz): the warning
-clears and the firmware runs cleanly. Treat 100 MHz judgement with care —
-the browser JIT on this host is slower than the chip, and the 512-tap
-cabinet FIR is our heaviest block (22.6M MAC/s, briefly doubled on cab
-switches). Still to measure on hardware: real CPU headroom at 240 MHz.
+The page defaults to a 100 MHz emulated clock and warns *"fmm-o runs out
+of time at 100 MHz … its own sound breaks up"*, offering higher clocks.
+With the real-IR build (1024-tap FIR, 45M MAC/s, briefly doubled on cab
+switches) it warns at 100 and 120 MHz in this browser and runs clean at
+160 MHz (status line: ~17% load, 6× real time on this host). The real
+chip runs at 240 MHz; the browser JIT/host pacing is not the silicon, so
+still measure real CPU headroom on hardware — but there is no sign of a
+problem at chip speed.
 
 ## 4. Native runner (optional)
 

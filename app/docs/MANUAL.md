@@ -44,9 +44,11 @@ next key replaces it.
 
 - **K1 GAIN · K2 DETUNE · K3 TREM · K4 AIR** — amp drive, spread of the
   detuned pairs, tremolo rate, room feedback.
-- **SELECT** (or EDIT) cycles the cabinet IR: MODEL-T 4x12, V30 4x12,
-  GREENBACK 4x12, BASS 8x10, WOOD 2x12, FLAT. Switching crossfades; level at
-  the low end is matched across cabs.
+- **SELECT** (or EDIT) cycles the cabinet IR — six real measured
+  responses (Jester Dyne Brutal Pack, CC0): COOKIE MONSTER (V30/SM57),
+  OCTOBER 32TH (DV-77/SM57), KITTEN SLAYER (Rockdriver/e606),
+  KAIJU TAMER, WORLD COLLIDER (V30/SM57), BIG BUBBA (mixed speakers).
+  Switching crossfades; levels are matched across cabs.
 - **ALGO** is the solo level. **PRESET** transposes the chord roots by
   semitone. **OCT− / OCT+** shift both sections by an octave.
 - **HOME** resets the transposes and returns to the E5 chord.
@@ -63,5 +65,5 @@ Sub sine at the chord fundamental (f/2 or f/4) under four detuned saws for the
 chord; sub octave plus a detuned pair for the solo, through the chosen
 timbre's filter, vibrato and (for voices like the growl) formants. Together
 into one amp: drive, soft clip, supply sag, second clip, the cabinet IR (a
-real 512-tap convolution of a modelled cabinet response), a 20 Hz highpass,
+real measured cabinet IR convolution, 1024 taps), a 20 Hz highpass,
 slow stereo tremolo and two modulated feedback delays for room air.
