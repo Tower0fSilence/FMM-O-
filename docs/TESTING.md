@@ -56,3 +56,28 @@ not installed here; the browser route above covers the same firmware
 binary. The browser emulator build (fm1-base `--web`) remains the quick
 sound-design loop; fm1-emu is the gate for "does the real binary boot,
 draw, save and sound right on the chip".
+
+## 5. Host-simulator test suite (Windows)
+
+The scripted expectations in `app/tests/basic.txt` (panel behaviour,
+engine state via `expect`, rendered audio level, spoken announcements)
+run against the fm1-base host simulator, which needs a native C compiler.
+Install MinGW-w64 GCC once:
+
+```text
+winget install -e --id BrechtSanders.WinLibs.POSIX.UCRT
+```
+
+Then build and test in one go:
+
+```text
+build-host-test.cmd
+```
+
+The wrapper prepends the WinLibs `mingw64\bin` to `PATH`, sets `CC=gcc`
+(MinGW ships no `cc.exe`) and `X0X_FONTSET=terminus` (the Windows Pillow
+wheels have no raqm/FriBiDi), runs `tools/build.py app --host`, then
+`app\build\host\fmm-o_host.exe app\tests\basic.txt app\build\host`.
+It exits non-zero if any expectation fails; screenshots and `drone.wav`
+land in `app\build\host\`. Fresh shells won't see the winget `PATH`
+entry until they are restarted, which is why the wrapper sets it itself.
