@@ -35,6 +35,7 @@ typedef struct {
 } settings_t;
 static settings_t set;
 static uint8_t set_dirty;
+static uint32_t anim_l_t, anim_r_t;   /* last chord (L) / solo (R) change, for strum animation */
 static volatile uint8_t panicked;
 
 static const char *const ENC_NAME[NE] = {"SELECT", "ALGO", "PRESET", "K1", "K2", "K3", "K4"};
@@ -122,9 +123,11 @@ static void midi_in(void)
                 set.chord = (uint8_t)clampi((int32_t)d1 - 36, 0, DRONE_NCHORD - 1);
                 set_dirty = 1;
                 drone_set_chord(set.chord);
+                anim_l_t = plat_ms();
             } else {
                 drone_set_solo_abs((float)d1);
                 set.solo_key = (uint8_t)drone_solo_key();
+                anim_r_t = plat_ms();
                 set_dirty = 1;
             }
         }
@@ -239,6 +242,7 @@ static void speak(void)
 static void pick_chord(int32_t idx)
 {
     char n[24];
+    anim_l_t = plat_ms();
     set.chord = (uint8_t)(((idx % DRONE_NCHORD) + DRONE_NCHORD) % DRONE_NCHORD);
     set_dirty = 1;
     drone_set_chord(set.chord);
@@ -249,6 +253,7 @@ static void pick_chord(int32_t idx)
 static void pick_solo(int32_t key_idx)
 {
     char n[12];
+    anim_r_t = plat_ms();
     set.solo_key = (uint8_t)clampi(key_idx, 0, 28);
     drone_set_solo_key(set.solo_key);
     if (set.solo_inst == DRONE_GROWL_INST) {   /* each new sung note moves the vowel */
@@ -446,136 +451,260 @@ static void input(void)
 
 void app_input_only(void) { input(); }
 
-/* ------------------------------------------------------------ big text --- */
-/* 5x7 pixel font, drawn integer-scaled with filled cells. Used where the
- * built-in fonts are too small: the opening name and short chord/note
- * names. Glyphs cover the characters those strings use. */
-typedef struct { char ch; uint8_t r[7]; } big_glyph_t;
-static const big_glyph_t BIG_FONT[] = {
-    {'A', {0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11}},
-    {'B', {0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E}},
-    {'C', {0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E}},
-    {'D', {0x1C, 0x12, 0x11, 0x11, 0x11, 0x12, 0x1C}},
-    {'E', {0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F}},
-    {'F', {0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10}},
-    {'G', {0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0F}},
-    {'M', {0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11}},
-    {'O', {0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E}},
-    {'a', {0x00, 0x00, 0x0E, 0x01, 0x0F, 0x11, 0x0F}},
-    {'b', {0x10, 0x10, 0x1E, 0x11, 0x11, 0x11, 0x1E}},
-    {'e', {0x0E, 0x11, 0x1F, 0x10, 0x10, 0x11, 0x0E}},
-    {'m', {0x00, 0x00, 0x1A, 0x15, 0x15, 0x15, 0x15}},
-    {'s', {0x00, 0x00, 0x0F, 0x10, 0x0E, 0x01, 0x1E}},
-    {'u', {0x00, 0x00, 0x11, 0x11, 0x11, 0x13, 0x0D}},
-    {'0', {0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E}},
-    {'1', {0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E}},
-    {'2', {0x0E, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1F}},
-    {'3', {0x0E, 0x11, 0x01, 0x06, 0x01, 0x11, 0x0E}},
-    {'4', {0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02}},
-    {'5', {0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E}},
-    {'6', {0x0E, 0x10, 0x10, 0x1E, 0x11, 0x11, 0x0E}},
-    {'7', {0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08}},
-    {'8', {0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E}},
-    {'9', {0x0E, 0x11, 0x11, 0x0F, 0x01, 0x01, 0x0E}},
-    {'#', {0x0A, 0x0A, 0x1F, 0x0A, 0x1F, 0x0A, 0x0A}},
-    {'-', {0x00, 0x00, 0x00, 0x0E, 0x00, 0x00, 0x00}},
-    {')', {0x0C, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0C}},
-};
-static const big_glyph_t *big_find(char c)
-{
-    uint32_t i;
-    for (i = 0; i < sizeof(BIG_FONT) / sizeof(BIG_FONT[0]); i++)
-        if (BIG_FONT[i].ch == c)
-            return &BIG_FONT[i];
-    return 0;
-}
-static int32_t big_text_w(const char *str, int32_t scale)
-{
-    int32_t len = 0;
-    while (str[len]) len++;
-    return len ? (len * 6 - 1) * scale : 0;
-}
-static void draw_big_text(int32_t cx, int32_t y, const char *str, int32_t scale, uint16_t col)
-{
-    int32_t x = cx - big_text_w(str, scale) / 2;
-    while (*str) {
-        const big_glyph_t *g = big_find(*str);
-        int32_t r, c;
-        if (g) {
-            for (r = 0; r < 7; r++)
-                for (c = 0; c < 5; c++)
-                    if (g->r[r] & (uint8_t)(0x10u >> c))
-                        cv_rect(x + c * scale, y + r * scale, scale, scale, col);
-        } else {   /* unknown glyph: hollow box */
-            cv_rect(x, y, 5 * scale, scale, col);
-            cv_rect(x, y + 6 * scale, 5 * scale, scale, col);
-            cv_rect(x, y, scale, 7 * scale, col);
-            cv_rect(x + 4 * scale, y, scale, 7 * scale, col);
-        }
-        x += 6 * scale;
-        str++;
-    }
-}
-
 /* ------------------------------------------------------------- figures --- */
 /* Cloaked guitarist silhouettes for the bottom corners (band 3, local coords,
  * origin at the figure's top-left, 46x64). Dark robe, slightly lighter
  * guitar, thin rim light. flip mirrors for the right corner. */
-#define FIG_W 56
+#define FIG_W 52
+/* 1-bit pixel-art sprites (filled silhouette + dither shading, generated
+ * shapes in tools history: hood with dark face void, bell robe, big guitar
+ * body breaking the robe outline, sound hole, long neck). Frame 0 idle,
+ * 1 strum across the sound hole, 2 strum up (arm raised, head nod). */
+static const uint64_t fig_sprite[3][68] = {
+{
+        0x000000000000ULL,
+        0x000000000000ULL,
+        0x000000000000ULL,
+        0x000007000000ULL,
+        0x00000f800000ULL,
+        0x00001fc00000ULL,
+        0x00003fe00000ULL,
+        0x00007ff00000ULL,
+        0x0000fff80000ULL,
+        0x0001fffc0000ULL,
+        0x0003fffe0000ULL,
+        0x0007fdff0000ULL,
+        0x000fe03f8000ULL,
+        0x001f800fc000ULL,
+        0x007f0007e000ULL,
+        0x003f0007e000ULL,
+        0x003f0007e000ULL,
+        0x003e0003e000ULL,
+        0x003f0007e000ULL,
+        0x003f0007e000ULL,
+        0x003f0007c000ULL,
+        0x001f800fc000ULL,
+        0x001fe03fc000ULL,
+        0x001ffdffc000ULL,
+        0x001fffffc000ULL,
+        0x001fffffc000ULL,
+        0x001fffff8003ULL,
+        0x0007ffff0003ULL,
+        0x0003fffe0003ULL,
+        0x0003fffe0007ULL,
+        0x0007ffea0002ULL,
+        0x000fffd50005ULL,
+        0x001fffea800aULL,
+        0x001fffd54005ULL,
+        0x003fffeaa80aULL,
+        0x007fffd55415ULL,
+        0x00ffffeaaa0aULL,
+        0x00ffffd55515ULL,
+        0x00ffffeaaaaaULL,
+        0x00ffffd55554ULL,
+        0x00ffffeaaaaaULL,
+        0x01fffffff554ULL,
+        0x01fffffffaa8ULL,
+        0x01fffffffd54ULL,
+        0x01fffffffea8ULL,
+        0x03ffffffff10ULL,
+        0x03ffffffff88ULL,
+        0x03ffffffff80ULL,
+        0x03ffffffffc0ULL,
+        0x03fffff8ffc0ULL,
+        0x07fffff07fc0ULL,
+        0x07ffffe03fc0ULL,
+        0x07ffffe03fe0ULL,
+        0x07ffffe03fc0ULL,
+        0x0ffffff07fc0ULL,
+        0x0ffffff8ffc0ULL,
+        0x0fffffffffc0ULL,
+        0x0fffffffff80ULL,
+        0x0fffffeaaa80ULL,
+        0x1fffffd55540ULL,
+        0x1fffffeaaa80ULL,
+        0x1fffffd55540ULL,
+        0x1fffffeaaa80ULL,
+        0x3fffffd55540ULL,
+        0x3fffffeaaaa0ULL,
+        0x3fffffd55540ULL,
+        0x3fffffeaaaa0ULL,
+        0x000000000000ULL,
+    },
+{
+        0x000000000000ULL,
+        0x000000000000ULL,
+        0x000000000000ULL,
+        0x000007000000ULL,
+        0x00000f800000ULL,
+        0x00001fc00000ULL,
+        0x00003fe00000ULL,
+        0x00007ff00000ULL,
+        0x0000fff80000ULL,
+        0x0001fffc0000ULL,
+        0x0003fffe0000ULL,
+        0x0007fdff0000ULL,
+        0x000fe03f8000ULL,
+        0x001f800fc000ULL,
+        0x007f0007e000ULL,
+        0x003f0007e000ULL,
+        0x003f0007e000ULL,
+        0x003e0003e000ULL,
+        0x003f0007e000ULL,
+        0x003f0007e000ULL,
+        0x003f0007c000ULL,
+        0x001f800fc000ULL,
+        0x001fe03fc000ULL,
+        0x001ffdffc000ULL,
+        0x001fffffc000ULL,
+        0x001fffffc000ULL,
+        0x001fffff8003ULL,
+        0x0007ffff0003ULL,
+        0x0003fffe0003ULL,
+        0x0003fffe0007ULL,
+        0x0007ffea0002ULL,
+        0x000fffd50005ULL,
+        0x001fffea800aULL,
+        0x001fffd54005ULL,
+        0x003fffeaa00aULL,
+        0x007fffd55015ULL,
+        0x00ffffeaa00aULL,
+        0x00ffffd55015ULL,
+        0x00ffffeaa82aULL,
+        0x00ffffd55014ULL,
+        0x00ffffeaa82aULL,
+        0x01fffffff454ULL,
+        0x01fffffff828ULL,
+        0x01fffffffc54ULL,
+        0x01fffffffea8ULL,
+        0x03ffffffff10ULL,
+        0x03ffffffff88ULL,
+        0x03ffffffff80ULL,
+        0x03ffffffffc0ULL,
+        0x03fffff8ffc0ULL,
+        0x07fffff07fc0ULL,
+        0x07ffffe03fc0ULL,
+        0x07ffffe03fe0ULL,
+        0x07ffffe03fc0ULL,
+        0x0ffffff07fc0ULL,
+        0x0ffffff8ffc0ULL,
+        0x0fffffffffc0ULL,
+        0x0fffffffff80ULL,
+        0x0fffffeaaa80ULL,
+        0x1fffffd55540ULL,
+        0x1fffffeaaa80ULL,
+        0x1fffffd55540ULL,
+        0x1fffffeaaa80ULL,
+        0x3fffffd55540ULL,
+        0x3fffffeaaaa0ULL,
+        0x3fffffd55540ULL,
+        0x3fffffeaaaa0ULL,
+        0x000000000000ULL,
+    },
+{
+        0x000000000000ULL,
+        0x000000000000ULL,
+        0x000000000000ULL,
+        0x000000000000ULL,
+        0x000007000000ULL,
+        0x00000f800000ULL,
+        0x00001fc00000ULL,
+        0x00003fe00000ULL,
+        0x00007ff00000ULL,
+        0x0000fff80000ULL,
+        0x0001fffc0000ULL,
+        0x0003fffe0000ULL,
+        0x0007fdff0000ULL,
+        0x000fe03f8000ULL,
+        0x001f800fc000ULL,
+        0x007f0007e000ULL,
+        0x003f0007e000ULL,
+        0x003f0007e000ULL,
+        0x003e0003e000ULL,
+        0x003f0007e000ULL,
+        0x003f0007e000ULL,
+        0x003f0007c000ULL,
+        0x001f800fc000ULL,
+        0x001fe03fc000ULL,
+        0x001ffdffc000ULL,
+        0x001fffffc000ULL,
+        0x001fffffc003ULL,
+        0x001fffff8003ULL,
+        0x0007ffff0003ULL,
+        0x0003fffe0007ULL,
+        0x0007ffea0002ULL,
+        0x000fffd50005ULL,
+        0x001fffea800aULL,
+        0x001fffd54005ULL,
+        0x003fffeaa00aULL,
+        0x007fffd55015ULL,
+        0x00ffffeaa20aULL,
+        0x00ffffd55515ULL,
+        0x00ffffeaaaaaULL,
+        0x00ffffd55554ULL,
+        0x00ffffeaaaaaULL,
+        0x01fffffff554ULL,
+        0x01fffffffaa8ULL,
+        0x01fffffffd54ULL,
+        0x01fffffffea8ULL,
+        0x03ffffffff50ULL,
+        0x03ffffffffa8ULL,
+        0x03ffffffffc0ULL,
+        0x03ffffffffc0ULL,
+        0x03fffff8ffc0ULL,
+        0x07fffff07fc0ULL,
+        0x07ffffe03fc0ULL,
+        0x07ffffe03fe0ULL,
+        0x07ffffe03fc0ULL,
+        0x0ffffff07fc0ULL,
+        0x0ffffff8ffc0ULL,
+        0x0fffffffffc0ULL,
+        0x0fffffffff80ULL,
+        0x0fffffeaaa80ULL,
+        0x1fffffd55540ULL,
+        0x1fffffeaaa80ULL,
+        0x1fffffd55540ULL,
+        0x1fffffeaaa80ULL,
+        0x3fffffd55540ULL,
+        0x3fffffeaaaa0ULL,
+        0x3fffffd55540ULL,
+        0x3fffffeaaaa0ULL,
+        0x000000000000ULL,
+    }
+};
 static void fig_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c, int32_t ox, int32_t flip)
 {
     cv_line(flip ? ox + FIG_W - x0 : ox + x0, y0, flip ? ox + FIG_W - x1 : ox + x1, y1, c);
 }
-static void fig_lineb(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c, int32_t ox, int32_t flip)
+static void draw_figure(int32_t ox, int32_t flip, uint16_t ink, int frame)
 {
-    fig_line(x0, y0, x1, y1, c, ox, flip);
-    fig_line(x0, y0 + 1, x1, y1 + 1, c, ox, flip);
+    int32_t y, x;
+    if (frame < 0 || frame > 2) frame = 0;
+    for (y = 0; y < 68; y++) {
+        uint64_t bits = fig_sprite[frame][y];
+        x = 0;
+        while (x < FIG_W) {
+            int32_t run = 0;
+            if (!(bits & (1ULL << (FIG_W - 1 - x)))) { x++; continue; }
+            while (x + run < FIG_W && (bits & (1ULL << (FIG_W - 1 - (x + run))))) run++;
+            cv_rect(flip ? ox + FIG_W - x - run : ox + x, y, run, 1, ink);
+            x += run;
+        }
+    }
+    /* strings over the body (black on the white guitar) */
+    fig_line(34, 58, 46, 44, C_BLACK, ox, flip);
+    fig_line(36, 58, 48, 45, C_BLACK, ox, flip);
 }
-static void draw_figure(int32_t ox, int32_t flip, uint16_t ink_in)
+
+static int fig_frame(uint32_t t0, uint32_t now)
 {
-    /* 1-bit line drawing of a cloaked guitarist: big pointed hood with a
-     * clear dark face opening, bell robe, and a large guitar body that
-     * breaks the robe silhouette on its side, sound hole, long neck. */
-    const uint16_t ink = ink_in;
-    /* hood: pointed apex, wide base, rim */
-    fig_lineb(28, 4, 11, 24, ink, ox, flip);
-    fig_lineb(28, 4, 45, 24, ink, ox, flip);
-    fig_lineb(11, 24, 17, 32, ink, ox, flip);
-    fig_lineb(45, 24, 39, 32, ink, ox, flip);
-    fig_lineb(17, 32, 39, 32, ink, ox, flip);
-    /* face opening (void inside) */
-    fig_line(19, 16, 21, 27, ink, ox, flip);
-    fig_line(37, 16, 35, 27, ink, ox, flip);
-    fig_line(21, 27, 35, 27, ink, ox, flip);
-    /* shoulders, robe bell, hem */
-    fig_lineb(17, 32, 8, 38, ink, ox, flip);
-    fig_lineb(39, 32, 48, 38, ink, ox, flip);
-    fig_lineb(8, 38, 2, 68, ink, ox, flip);
-    fig_lineb(48, 38, 54, 68, ink, ox, flip);
-    fig_lineb(2, 68, 54, 68, ink, ox, flip);
-    /* arms: to the neck joint and across to the strings */
-    fig_line(42, 36, 47, 47, ink, ox, flip);
-    fig_line(16, 40, 32, 56, ink, ox, flip);
-    /* guitar body: big octagon breaking the robe outline */
-    fig_lineb(38, 40, 48, 45, ink, ox, flip);
-    fig_lineb(48, 45, 52, 54, ink, ox, flip);
-    fig_lineb(52, 54, 48, 63, ink, ox, flip);
-    fig_lineb(48, 63, 38, 68, ink, ox, flip);
-    fig_lineb(38, 68, 28, 63, ink, ox, flip);
-    fig_lineb(28, 63, 24, 54, ink, ox, flip);
-    fig_lineb(24, 54, 28, 45, ink, ox, flip);
-    fig_lineb(28, 45, 38, 40, ink, ox, flip);
-    /* sound hole */
-    fig_line(38, 49, 42, 51, ink, ox, flip);
-    fig_line(42, 51, 42, 57, ink, ox, flip);
-    fig_line(42, 57, 38, 59, ink, ox, flip);
-    fig_line(38, 59, 34, 57, ink, ox, flip);
-    fig_line(34, 57, 34, 51, ink, ox, flip);
-    fig_line(34, 51, 38, 49, ink, ox, flip);
-    /* neck to the upper corner + headstock */
-    fig_lineb(46, 47, 54, 30, ink, ox, flip);
-    fig_lineb(49, 50, 55, 34, ink, ox, flip);
-    fig_line(52, 28, 54, 30, ink, ox, flip);
+    uint32_t e;
+    if (!t0)
+        return 0;
+    e = now - t0;
+    if (e >= 700u)
+        return 0;
+    return ((e / 175u) % 2u) ? 2 : 1;   /* strum down, up, down... */
 }
 
 static void draw_opening(void)
@@ -600,11 +729,12 @@ static void draw_opening(void)
     cv_begin(240, 48, C_BLACK);
     cv_blit(0, 0);
     cv_begin(240, 120, C_BLACK);
-    draw_big_text(120, 42, APP_NAME, 5, logo);
+    cv_text((240 - text_w(&FONT_L, APP_NAME)) / 2, 44, &FONT_L, APP_NAME, logo);
+    cv_text((240 - text_w(&FONT_L, APP_NAME)) / 2 + 1, 44, &FONT_L, APP_NAME, logo);  /* bold pass */
     cv_blit(0, 48);
     cv_begin(240, 72, C_BLACK);
-    draw_figure(2, 0, ink);
-    draw_figure(182, 1, ink);
+    draw_figure(2, 0, ink, 0);
+    draw_figure(190, 1, ink, 0);
     cv_blit(0, 168);
 }
 
@@ -635,35 +765,24 @@ static void draw(void)
     cv_begin(240, 120, C_BLACK);
     cv_rect(119, 16, 2, 88, C_LINE);
     {
+        const felucca_font_t *cf = &FONT_L;
         const char *cn = drone_chord_name[set.chord];
-        int32_t len = 0, scale;
-        while (cn[len]) len++;
-        scale = 104 / (len * 6 - 1);
-        if (scale > 8) scale = 8;
-        if (scale >= 5) {
-            draw_big_text(60, 60 - 7 * scale / 2, cn, scale, C_WHITE);
-        } else {
-            const felucca_font_t *cf = &FONT_L;
-            if (text_w(&FONT_L, cn) > 104)
-                cf = &FONT_M;   /* long names (BbMaj7#11) step down a size */
-            if (text_w(cf, cn) > 104)
-                cf = &FONT_B;
-            cv_text(60 - text_w(cf, cn) / 2, 48, cf, cn, C_WHITE);
-        }
+        if (text_w(&FONT_L, cn) > 104)
+            cf = &FONT_M;   /* long names (BbMaj7#11) step down a size */
+        if (text_w(cf, cn) > 104)
+            cf = &FONT_B;
+        cv_text(60 - text_w(cf, cn) / 2, 44, cf, cn, C_WHITE);
+        cv_text(60 - text_w(cf, cn) / 2 + 1, 44, cf, cn, C_WHITE);   /* bold pass */
         solo_text(n);
-        len = 0;
-        while (n[len]) len++;
-        scale = 104 / (len * 6 - 1);
-        if (scale > 8) scale = 8;
-        if (scale < 5) scale = 5;
-        draw_big_text(180, 60 - 7 * scale / 2, n, scale, C_HI);
+        cv_text(180 - text_w(&FONT_L, n) / 2, 44, &FONT_L, n, C_HI);
+        cv_text(180 - text_w(&FONT_L, n) / 2 + 1, 44, &FONT_L, n, C_HI);
     }
     cv_blit(0, 48);
 
     /* band 3: cloaked guitarists in both bottom corners, quiet info between */
     cv_begin(240, 72, C_BLACK);
-    draw_figure(2, 0, C_WHITE);
-    draw_figure(182, 1, C_WHITE);
+    draw_figure(2, 0, C_WHITE, fig_frame(anim_l_t, now));
+    draw_figure(190, 1, C_WHITE, fig_frame(anim_r_t, now));
     cv_blit(0, 168);
 }
 
@@ -691,6 +810,8 @@ void app_frame(void)
     }
     if (ui.boot_until)
         ui.redraw = 1;   /* fade frames */
+    if ((anim_l_t && now - anim_l_t < 700u) || (anim_r_t && now - anim_r_t < 700u))
+        ui.redraw = 1;   /* strum animation frames */
     {
         static uint32_t last_hold;
         uint32_t hs = (uint32_t)drone_hold_sec();
