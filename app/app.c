@@ -9,7 +9,8 @@
  *    are no releases in this instrument.
  * Instruments: FX button = chord timbre (guitar/bass/pad), SEL button =
  * solo timbre (7 voices), ENV button = sub-bass f/2 <-> f/4, LFO button =
- * solo octave up, EDIT = cabinet (as SELECT).
+ * solo octave up, GLO button = growl vowel (a new solo key also advances
+ * it while GROWL is active), EDIT = cabinet (as SELECT).
  * Knobs: K1 GAIN, K2 DETUNE, K3 TREM, K4 AIR, SELECT = cabinet IR,
  * ALGO = solo level, PRESET = chord transpose semitone, OCT± = global
  * octave, HOME = reset transposes + first chord, SAVE = store the panel.
@@ -17,7 +18,7 @@
  * host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 
-#define SET_MAGIC 0x464D4F33u            /* "FMO3" */
+#define SET_MAGIC 0x464D4F34u            /* "FMO4" */
 typedef struct {
     uint32_t magic;
     uint8_t gain, detune, trem, air, solo_vol;   /* panel values 0..127 */
@@ -26,6 +27,7 @@ typedef struct {
     uint8_t chord_inst, solo_inst;       /* timbre indices (engine tables) */
     uint8_t sub_down;                    /* sub-bass oscillator: 1 = f/2, 2 = f/4 */
     uint8_t solo_oct;                    /* extra octaves above the floor, 0..2 */
+    uint8_t growl_vowel;                 /* growl vowel shaper: 0..4 (AH EH EE OH OO) */
     int8_t transpose;                    /* chord root transpose, semitones -12..12 */
     int8_t goct;                         /* global octave -1..1 */
 } settings_t;
@@ -55,6 +57,7 @@ static void apply_panel(void)
     drone_set_solo_oct(set.solo_oct);
     drone_set_chord_inst(set.chord_inst);
     drone_set_solo_inst(set.solo_inst);
+    drone_set_growl_vowel(set.growl_vowel);   /* after solo key: restore, don't advance */
     drone_set_sub_div(set.sub_down);
     drone_set_transpose(set.transpose);
     drone_set_octave(set.goct);
@@ -68,7 +71,7 @@ static void settings_defaults(void)
     set.cab = 0; set.chord = 0;
     set.solo_key = 0;
     set.chord_inst = 0; set.solo_inst = 0;
-    set.sub_down = 1; set.solo_oct = 0;
+    set.sub_down = 1; set.solo_oct = 0; set.growl_vowel = 0;
     set.transpose = 0; set.goct = 0;
 }
 static void settings_load(void)
@@ -77,7 +80,7 @@ static void settings_load(void)
         || set.gain > 127u || set.detune > 127u || set.trem > 127u || set.air > 127u || set.solo_vol > 127u
         || set.cab >= DRONE_NCAB || set.chord >= DRONE_NCHORD
         || set.solo_key > 28u || set.chord_inst >= DRONE_NCHORD_INST || set.solo_inst >= DRONE_NSOLO_INST
-        || set.sub_down < 1u || set.sub_down > 2u || set.solo_oct > 2u
+        || set.sub_down < 1u || set.sub_down > 2u || set.solo_oct > 2u || set.growl_vowel >= DRONE_NVOWEL
         || set.transpose < -12 || set.transpose > 12 || set.goct < -1 || set.goct > 1)
         settings_defaults();
 }
@@ -207,6 +210,10 @@ static void speak(void)
         text_cat(t, drone_cab_name[set.cab]);
         text_cat(t, ". SOLO ");
         text_cat(t, drone_solo_inst_name[set.solo_inst]);
+        if (set.solo_inst == DRONE_GROWL_INST) {
+            text_cat(t, " ");
+            text_cat(t, drone_vowel_name[set.growl_vowel]);
+        }
         text_cat(t, " ");
         text_cat(t, n);
         ann_say(t, 0, ANN_NOW);
@@ -229,6 +236,10 @@ static void pick_solo(int32_t key_idx)
     char n[12];
     set.solo_key = (uint8_t)clampi(key_idx, 0, 28);
     drone_set_solo_key(set.solo_key);
+    if (set.solo_inst == DRONE_GROWL_INST) {   /* each new sung note moves the vowel */
+        drone_cycle_growl_vowel();
+        set.growl_vowel = (uint8_t)drone_growl_vowel();
+    }
     set_dirty = 1;
     solo_text(n);
     app_say("SOLO", n);
@@ -337,6 +348,12 @@ static void input(void)
             toggle_sub_div();
         else if (k == B_LFO)
             cycle_solo_oct();
+        else if (k == B_GLO) {
+            set.growl_vowel = (uint8_t)((set.growl_vowel + 1) % DRONE_NVOWEL);
+            set_dirty = 1;
+            drone_set_growl_vowel(set.growl_vowel);
+            app_say("VOWEL", drone_vowel_name[set.growl_vowel]);
+        }
         else if (k == B_EDIT)
             cycle_cab(1);
         else if (k == B_OCTDN)
@@ -446,7 +463,16 @@ static void draw(void)
         int_text(set.solo_oct, t);
         text_cat(o, t);
         cv_text(10, 106, &FONT_XS, "SOLO", C_GRAY);
-        cv_text(70, 106, &FONT_XS, drone_solo_inst_name[set.solo_inst], C_WHITE);
+        {
+            char nm[16];
+            nm[0] = 0;
+            text_cat(nm, drone_solo_inst_name[set.solo_inst]);
+            if (set.solo_inst == DRONE_GROWL_INST) {
+                text_cat(nm, " ");
+                text_cat(nm, drone_vowel_name[set.growl_vowel]);
+            }
+            cv_text(70, 106, &FONT_XS, nm, C_WHITE);
+        }
         cv_text(150, 106, &FONT_XS, "OCT", C_GRAY);
         cv_text(178, 106, &FONT_XS, o, C_HI);
     }
@@ -560,6 +586,8 @@ int app_expect(const char *what, int *got)
         *got = set.solo_oct;
     else if (!strcmp(what, "solokey"))
         *got = set.solo_key;
+    else if (!strcmp(what, "vowel"))
+        *got = set.growl_vowel;
     else if (!strcmp(what, "transpose"))
         *got = set.transpose;
     else if (!strcmp(what, "goct"))

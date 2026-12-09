@@ -26,6 +26,7 @@ const char *const drone_chord_inst_name[DRONE_NCHORD_INST] = {"E.GUITAR", "E.BAS
 const char *const drone_solo_inst_name[DRONE_NSOLO_INST] = {
     "E.GUITAR", "E.BASS", "CELLO", "BAR.SAX", "GROWL", "BASSOON", "KB LEAD",
 };
+const char *const drone_vowel_name[DRONE_NVOWEL] = {"AH", "EH", "EE", "OH", "OO"};
 
 static const int8_t CHORD_ROOT[DRONE_NCHORD] = {28, 28, 27, 29, 28, 26, 29, 34, 26, 28, 29, 26};
 static const int8_t CHORD_OFF[DRONE_NCHORD][4] = {
@@ -59,7 +60,7 @@ static const prof_t SOLO_PROF[DRONE_NSOLO_INST] = {
     {900,  0.90f, 0.50f, WV_SINE_SAW,  0.06f,  0.70f, 1.20f, 8,  4.5f, 0.01f, 0.00f, 0,  1000, 0, 1,   1000, 0, 1},
     {1700, 0.85f, 0.70f, WV_SAW,       0.35f,  0.15f, 0.90f, 28, 5.0f, 0.05f, 0.00f, 0,  1000, 0, 1,   1000, 0, 1},
     {1600, 1.00f, 0.60f, WV_SQUARE,    0.18f,  0.30f, 0.80f, 12, 5.0f, 0.04f, 0.18f, 21, 900,  3, 1.2f, 1800, 2, 1},
-    {1900, 1.35f, 0.40f, WV_SQUARE,    0.10f,  0.40f, 0.70f, 6,  6.0f, 0.08f, 0.50f, 27, 700,  7, 1.2f, 1150, 5, 1.5f},
+    {1900, 1.35f, 0.40f, WV_SAW_SQUARE,0.10f,  0.40f, 0.70f, 6,  6.0f, 0.08f, 0.50f, 27, 700,  7, 1.2f, 1150, 5, 1.5f},
     {1250, 0.95f, 0.50f, WV_SQUARE,    0.22f,  0.25f, 0.80f, 16, 4.8f, 0.03f, 0.06f, 18, 550,  5, 1.4f, 1200, 2, 1},
     {4200, 1.05f, 1.90f, WV_SAW_SQUARE,0.01f,  0.90f, 0.80f, 20, 6.0f, 0.00f, 0.00f, 0,  1000, 0, 1,   1000, 0, 1},
 };
@@ -183,6 +184,57 @@ static void form_set(const prof_t *p)
         form_st[s][0] = form_st[s][1] = form_st[s][2] = form_st[s][3] = 0.0f;
 }
 
+/* --------------------------------------------------------- growl vowels --- */
+/* A vowel is three formant peaks (F1, F2, F3) with gains — the classic
+ * source-filter model: the noise+buzz exciter is shaped by this bank.
+ * Frequencies after Peterson & Barney (male), rounded; gains in dB. */
+static const float VOWEL_F[DRONE_NVOWEL][3] = {
+    {730, 1090, 2440},   /* AH */
+    {530, 1840, 2480},   /* EH */
+    {270, 2290, 3010},   /* EE */
+    {570,  840, 2410},   /* OH */
+    {300,  870, 2240},   /* OO */
+};
+static const float VOWEL_G[DRONE_NVOWEL][3] = {
+    {12, 8, 4}, {10, 8, 4}, {8, 10, 4}, {12, 6, 4}, {10, 6, 3},
+};
+static const float VOWEL_Q[3] = {2.5f, 3.0f, 4.0f};
+static int vowel_cur, vowel_prev;
+static float vowel_mix = 1.0f;                 /* 1 = settled on vowel_cur */
+static biquad_t vowel_bq_cur[3], vowel_bq_prev[3];
+static float vowel_st[3][4];
+
+static void vowel_coeffs(int v, biquad_t out[3])
+{
+    int s;
+    for (s = 0; s < 3; s++)
+        out[s] = bq_peak(VOWEL_F[v][s], VOWEL_G[v][s], VOWEL_Q[s]);
+}
+
+static float vowel_apply(float x)
+{
+    float y = x;
+    int s;
+    for (s = 0; s < 3; s++) {
+        float *st = vowel_st[s];
+        biquad_t b = vowel_bq_cur[s];
+        float o;
+        if (vowel_mix < 1.0f) {                /* glide coefficients: the vowel morphs */
+            biquad_t a = vowel_bq_prev[s];
+            float m = vowel_mix;
+            b.b0 = a.b0 + (b.b0 - a.b0) * m;
+            b.b1 = a.b1 + (b.b1 - a.b1) * m;
+            b.b2 = a.b2 + (b.b2 - a.b2) * m;
+            b.a1 = a.a1 + (b.a1 - a.a1) * m;
+            b.a2 = a.a2 + (b.a2 - a.a2) * m;
+        }
+        o = b.b0 * y + b.b1 * st[0] + b.b2 * st[1] - b.a1 * st[2] - b.a2 * st[3];
+        st[1] = st[0]; st[0] = y; st[3] = st[2]; st[2] = o;
+        y = o;
+    }
+    return y;
+}
+
 /* ------------------------------------------------------------- cabinet IR --- */
 static void cab_gen(void)
 {
@@ -284,6 +336,11 @@ void drone_init(void)
         cab_hist[i] = 0.0f;
     cab_gen();
     form_set(&SOLO_PROF[0]);
+    vowel_cur = 0; vowel_prev = 0; vowel_mix = 1.0f;
+    vowel_coeffs(0, vowel_bq_cur);
+    vowel_coeffs(0, vowel_bq_prev);
+    for (v = 0; v < 3; v++)
+        vowel_st[v][0] = vowel_st[v][1] = vowel_st[v][2] = vowel_st[v][3] = 0.0f;
     for (v = 0; v < 5; v++) {
         chord_v[v].phase = 0.0f; chord_v[v].lp = 0.0f;
         chord_v[v].semi = chord_target_semi(v, 0.0f);
@@ -366,6 +423,19 @@ int drone_solo_inst(void) { return solo_inst; }
 int drone_sub_div(void) { return sub_down; }
 int drone_solo_oct(void) { return solo_oct; }
 int drone_solo_key(void) { return solo_key_idx; }
+void drone_set_growl_vowel(int idx)
+{
+    int v = ((idx % DRONE_NVOWEL) + DRONE_NVOWEL) % DRONE_NVOWEL;
+    if (v == vowel_cur && vowel_mix >= 1.0f)
+        return;
+    vowel_prev = vowel_cur;
+    vowel_coeffs(vowel_prev, vowel_bq_prev);
+    vowel_cur = v;
+    vowel_coeffs(v, vowel_bq_cur);
+    vowel_mix = 0.0f;                 /* ~1.2 s morph in the render */
+}
+void drone_cycle_growl_vowel(void) { drone_set_growl_vowel(vowel_cur + 1); }
+int drone_growl_vowel(void) { return vowel_cur; }
 float drone_solo_floor(void) { return root_eff() + (float)chord_top_off() + 12.0f; }
 float drone_solo_midi(void) { return solo_target(); }
 float drone_chord_root(void) { return root_eff(); }
@@ -468,9 +538,22 @@ void drone_render(float *lr, uint32_t n)
                 solo_v[v].lp += (s - solo_v[v].lp) * c_solo_lp;
                 ssum += SOLO_GAIN[v] * solo_v[v].lp * (v == 0 ? sp->sub_scale : 1.0f);
             }
-            if (sp->noise > 0.0f)
-                ssum += sp->noise * 0.15f * solo_env * rng_noise();
-            ssum = form_apply(ssum) * solo_env * am_gain;
+            if (solo_inst == DRONE_GROWL_INST) {
+                /* growl = buzz + gated noise exciter through the vowel shaper.
+                 * The noise bursts sync with the AM roughness pulse, and the
+                 * vowel filter coefficients glide to the next vowel. */
+                float pulse = 0.5f - 0.5f * fm_cosf(am_phase * 6.2831853f);
+                if (vowel_mix < 1.0f) {
+                    vowel_mix += 1.0f / (DRONE_SR * 1.2f);
+                    if (vowel_mix > 1.0f) vowel_mix = 1.0f;
+                }
+                ssum += rng_noise() * (0.05f + 0.32f * pulse) * solo_env;
+                ssum = vowel_apply(ssum) * solo_env * am_gain * 0.8f;
+            } else {
+                if (sp->noise > 0.0f)
+                    ssum += sp->noise * 0.15f * solo_env * rng_noise();
+                ssum = form_apply(ssum) * solo_env * am_gain;
+            }
         }
 
         /* shared amp, with the chord pick transient riding into the drive */

@@ -37,6 +37,16 @@ expect chordinst 1
 tap SEL
 wait 30
 expect soloinst 1
+# three more SEL taps reach GROWL (index 4); GLO cycles its vowel AH -> EH
+tap SEL
+tap SEL
+tap SEL
+wait 30
+expect soloinst 4
+expect vowel 0
+tap GLO
+wait 30
+expect vowel 1
 tap ENV
 wait 30
 expect subdiv 2
@@ -71,7 +81,8 @@ wait 600
 expect chord 9
 expect cab 1
 expect chordinst 1
-expect soloinst 1
+expect soloinst 4
+expect vowel 1
 expect subdiv 2
 expect soloct 1
 expect goct 1
@@ -85,4 +96,4 @@ wait 30
 expect chord 1
 listen
 wait 100
-said FMM-O)))). CHORD Em DOOM METAL. CABINET V30 4X12. SOLO E.BASS E5
+said FMM-O)))). CHORD Em DOOM METAL. CABINET V30 4X12. SOLO GROWL EH E5

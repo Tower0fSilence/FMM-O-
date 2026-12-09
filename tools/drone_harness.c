@@ -30,7 +30,8 @@ int main(void)
         if (block == 2 * 44100 / 256) drone_set_chord(9);          /* E-Clus1 */
         if (block == 3 * 44100 / 256) drone_set_cab(3);            /* BASS 8x10 */
         if (block == 4 * 44100 / 256) drone_set_solo_key(7);       /* solo up a fifth-ish */
-        if (block == 5 * 44100 / 256) drone_set_solo_inst(4);      /* GROWL */
+        if (block == 5 * 44100 / 256) drone_set_solo_inst(4);      /* GROWL, vowel AH */
+        if (block == 5 * 44100 / 256 + 22050 / 256) drone_set_growl_vowel(2);  /* morph to EE, +0.5 s */
         if (block == 6 * 44100 / 256) { drone_set_chord_inst(2); drone_set_sub_div(2); }  /* PAD + sub f/4 */
         if (block == 7 * 44100 / 256) drone_set_solo_oct(1);       /* solo +1 octave */
         if (block == 8 * 44100 / 256) drone_set_chord(5);          /* Dm13, floor rises */
@@ -43,10 +44,11 @@ int main(void)
         }
         if (pk > peak_all) peak_all = pk;
         if (block % 44 == 0)
-            printf("t=%4.2fs peak=%.3f rms=%.3f level=%.3f chord=%d/%s cab=%d solo=%.0f key=%d oct=%d sub_down=%d\n",
+            printf("t=%4.2fs peak=%.3f rms=%.3f level=%.3f chord=%d/%s cab=%d solo=%.0f key=%d oct=%d sub_down=%d vowel=%s\n",
                    t, pk, sqrt(ss / 512.0), drone_level(), drone_chord(),
                    drone_chord_inst_name[drone_chord_inst()], drone_cab(),
-                   drone_solo_midi(), drone_solo_key(), drone_solo_oct(), drone_sub_div());
+                   drone_solo_midi(), drone_solo_key(), drone_solo_oct(), drone_sub_div(),
+                   drone_vowel_name[drone_growl_vowel()]);
     }
     printf("peak_all=%.3f finite=%d\n", peak_all, !bad);
     return bad ? 1 : 0;

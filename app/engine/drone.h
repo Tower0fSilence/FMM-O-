@@ -27,12 +27,15 @@
 #define DRONE_CAB_TAPS 512u
 #define DRONE_NCHORD_INST 3
 #define DRONE_NSOLO_INST 7
+#define DRONE_NVOWEL 5
+#define DRONE_GROWL_INST 4         /* index of GROWL in drone_solo_inst_name */
 
 extern const char *const drone_chord_name[DRONE_NCHORD];
 extern const char *const drone_chord_cat[DRONE_NCHORD];
 extern const char *const drone_cab_name[DRONE_NCAB];
 extern const char *const drone_chord_inst_name[DRONE_NCHORD_INST];
 extern const char *const drone_solo_inst_name[DRONE_NSOLO_INST];
+extern const char *const drone_vowel_name[DRONE_NVOWEL];
 
 typedef struct {
     float gain;        /* 0..1 amp drive */
@@ -63,6 +66,9 @@ int drone_solo_inst(void);
 int drone_sub_div(void);
 int drone_solo_oct(void);
 int drone_solo_key(void);
+void drone_set_growl_vowel(int idx);      /* 0..DRONE_NVOWEL-1, morphs */
+void drone_cycle_growl_vowel(void);       /* next vowel, morphs */
+int drone_growl_vowel(void);
 float drone_solo_floor(void);             /* lowest allowed solo pitch (no solo_oct) */
 float drone_solo_midi(void);              /* current solo target */
 float drone_chord_root(void);             /* current chord root incl. transpose/octave */

@@ -42,9 +42,16 @@ attack, vibrato, noise, formants) sharing one amp:
   sub), `PAD` (triangle, slow swell attack, wide detune).
 - **Solo timbres** (SEL button cycles): `E.GUITAR`, `E.BASS`, `CELLO`
   (slow bowed attack, wide delayed vibrato, bow noise), `BAR.SAX` (square,
-  breathy, mild growl AM), `GROWL` (square through two vocal formants with
-  ~27 Hz AM roughness and high amp drive), `BASSOON` (nasal square, low
+  breathy, mild growl AM), `GROWL` (see below), `BASSOON` (nasal square, low
   formant), `KB LEAD` (bright saw/square pair, wide detune).
+
+`GROWL` is built, as it should be, from **noise + a vowel shaper**: a
+saw/square vocal-fold buzz plus a noise exciter gated by the ~27 Hz
+roughness AM, all shaped by a three-formant vowel filter bank
+(F1/F2/F3 per vowel, Peterson & Barney values). Vowels are `AH EH EE OH OO`;
+the GLO button cycles them, each new solo key advances to the next vowel
+while GROWL is active, and changes **morph** (~1.2 s coefficient glide)
+instead of jumping. The screen shows e.g. `GROWL EE`.
 
 ### Sub-bass oscillator
 
@@ -108,6 +115,7 @@ through the companion services).
 | SEL button | cycle solo instrument (7 timbres) |
 | ENV button | sub-bass oscillator f/2 ↔ f/4 |
 | LFO button | solo octave up (0→1→2→0) |
+| GLO button | growl vowel cycle (AH→EH→EE→OH→OO) |
 | EDIT button | cabinet IR (same as SELECT knob) |
 | K1 / K2 / K3 / K4 | GAIN (amp drive) · DETUNE · TREM (rate) · AIR (room feedback) |
 | SELECT knob | cabinet IR |

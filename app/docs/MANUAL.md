@@ -22,8 +22,10 @@ next key replaces it.
 - **FX** cycles the chord timbre: electric guitar (pick transient, bright),
   electric bass guitar (dark, fundamental-heavy), pad (slow swell).
 - **SEL** cycles the solo timbre: electric guitar, bass guitar, cello,
-  baritone saxophone, growl vocal (formant-filtered square with rough AM),
-  bassoon, lead keyboard.
+  baritone saxophone, growl vocal, bassoon, lead keyboard. The growl is
+  noise plus a buzzing source through a vowel shaper (three formants):
+  **GLO** cycles the vowel (AH, EH, EE, OH, OO — it morphs over ~1 s), and
+  pressing a new solo key while GROWL is active moves to the next vowel.
 - **ENV** switches the sub-bass oscillator that always follows the chord
   fundamental: **F/2** (one octave below) or **F/4** (two below).
 
