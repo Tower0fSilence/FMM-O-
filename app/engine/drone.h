@@ -80,6 +80,7 @@ void drone_set_solo_abs(float midi);      /* MIDI: converted to a key index */
 void drone_set_cab(int idx);              /* 0..DRONE_NCAB-1, crossfaded */
 void drone_set_chord_inst(int idx);       /* 0..DRONE_NCHORD_INST-1 */
 void drone_set_solo_inst(int idx);        /* 0..DRONE_NSOLO_INST-1 */
+void drone_set_solo_params(const uint8_t ipar[7]);   /* per-instrument timbre panels (FX page) */
 void drone_set_sub_div(int down_oct);     /* 1 = f/2, 2 = f/4 */
 int drone_fundamental(void);
 int drone_cab(void);

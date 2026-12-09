@@ -253,6 +253,10 @@ of specific songs.
 | 19 | LIFE METAL | *Life Metal*/*Pyroclasts* (2019) (§6) | bright modal lead, tape clarity |
 | 20 | SITAR | sitar | bright pluck, javari buzz, sympathetic shimmer |
 
+Factory bases are clean (waveform, register and attack only — no formant
+boost, AM, vibrato, noise or drive colouring); shape each instrument on
+the FX page, edits are stored per instrument (see §11).
+
 **Ranges:** each solo preset plays in its own register via a per-instrument
 semitone offset on the fixed B3 key base (`SOLO_SEMI_OFF` in `drone.c`):
 bass-family presets (E.BASS, CELLO, BAR.SAX, GROWL, BASSOON, SLUDGE BS,
@@ -361,6 +365,19 @@ per-instrument vibrato/AM/noise character):
   separated by filter/drive/attack/sub weight with wider spreads
   (E.BASS sub ×1.45, PAD/SHO/ORG darker and slower, SUNN GTR slower
   bloom).
+
+## 11. Clean starts and per-instrument crafting
+
+Solo factory presets are clean bases: waveform, register
+(`SOLO_SEMI_OFF`), attack (`SOLO_ATK`) and formant *frequencies* only —
+formant boost, AM depth, vibrato, noise and drive all start at zero.
+The FX page is the crafting bench: its seven knobs edit the current
+instrument's LP / DRIVE / DETUNE / VIBRATO / AM / NOISE / FORMANT
+panels (`ipar`, stored per instrument in settings and recalled on
+selection; `drone_set_solo_params` rebuilds the live profile). Global
+amp/FX parameters (gain, distortion, detune spread, tremolo, sub
+level, reverb wets) keep the fixed defaults they had when the FX page
+was global.
 
 ## Sources
 

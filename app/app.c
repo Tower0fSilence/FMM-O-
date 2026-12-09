@@ -14,7 +14,7 @@
  * solo octave up, GLO button = growl vowel (a new solo key also advances
  * it while GROWL is active), EDIT = cabinet IR.
  * Knobs (home): K1 SOLO VOL, K2 FB TIME, K3 FB DENSITY, K4 SOLO INST;
- * on the FX page (FX button) all knobs are FX controls,
+ * on the FX page all knobs edit the current solo instrument,
  * SELECT = chord volume,
  * PRESET knob = chord timbre (like FX), ALGO knob = next structure
  * (staged, engages on the next left key), OCT± = structure now,
@@ -23,11 +23,12 @@
  * host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 
-#define SET_MAGIC 0x464D4F46u            /* "FMOF" */
+#define SET_MAGIC 0x464D4F47u            /* "FMOG" */
 typedef struct {
     uint32_t magic;
     uint8_t solo_vol, chord_vol, fb_knob, fb_den;   /* panel values 0..127 (home knobs) */
-    uint8_t gain, dist, detune, trem, srev_knob, sub_vol, rev_knob, swell;   /* FX/chord pages */
+    uint8_t rev_knob, swell, sub_vol;   /* chord reverb (ARP) / chord-page swell + sub level */
+    uint8_t ipar[DRONE_NSOLO_INST][7];   /* per-solo-instrument timbre panels (FX page) */
     uint8_t cab, fund;                     /* fund: left-key fundamental 0..11 */
     uint8_t solo_key;                    /* right-key index from the fixed solo base, 0..28 */
     uint8_t chord_inst, solo_inst;       /* timbre indices (engine tables) */
@@ -61,25 +62,26 @@ static int32_t clampi(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : 
 static void apply_panel(void)
 {
     drone_params_t p;
-    p.gain = (float)set.gain / 127.0f;   /* FX page: pre-amp level */
-    p.detune = (float)set.detune / 127.0f;
-    p.trem_rate = (float)set.trem / 127.0f;
+    p.gain = 88.0f / 127.0f;             /* fixed pre-amp level */
+    p.detune = 45.0f / 127.0f;
+    p.trem_rate = 38.0f / 127.0f;
     p.trem_depth = 0.10f;                /* fixed subtle depth (FX-page K2 is solo reverb now) */
     p.sub_vol = (float)set.sub_vol / 127.0f;
     p.rev_wet = (float)set.rev_knob / 127.0f * 0.4f;
-    p.solo_rev = (float)set.srev_knob / 127.0f * 0.4f;
+    p.solo_rev = 38.0f / 127.0f * 0.4f;   /* fixed subtle */
     p.fb_time = fb_time_of(set.fb_knob);
     p.swell = (float)set.swell / 127.0f;   /* chord attack bloom (chord-page K4) */
     p.solo_vol = (float)set.solo_vol / 127.0f;   /* K1 knob */
     p.chord_vol = (float)set.chord_vol / 127.0f;
     p.fb_density = (float)set.fb_den / 127.0f;
-    p.dist = (float)set.dist / 127.0f;
+    p.dist = 88.0f / 127.0f;             /* fixed distortion drive */
     drone_params(&p);
     drone_set_fundamental(set.fund);
     drone_set_solo_key(set.solo_key);
     drone_set_solo_oct(set.solo_oct);
     drone_set_chord_inst(set.chord_inst);
     drone_set_solo_inst(set.solo_inst);
+    drone_set_solo_params(set.ipar[set.solo_inst]);
     drone_set_growl_vowel(set.growl_vowel);   /* after solo key: restore, don't advance */
     drone_set_sub_div(set.sub_down);
     drone_set_structure(set.struct_idx);
@@ -90,7 +92,8 @@ static void settings_defaults(void)
 {
     set.magic = SET_MAGIC;
     set.solo_vol = 96; set.chord_vol = 127; set.fb_knob = 0; set.fb_den = 127;
-    set.gain = 88; set.dist = 88; set.detune = 45; set.trem = 38; set.srev_knob = 38; set.sub_vol = 64; set.rev_knob = 38; set.swell = 70;
+    set.rev_knob = 38; set.swell = 70; set.sub_vol = 64;
+    { int j; for (j = 0; j < DRONE_NSOLO_INST; j++) { set.ipar[j][0] = 120; set.ipar[j][1] = 52; set.ipar[j][2] = set.ipar[j][3] = set.ipar[j][4] = set.ipar[j][5] = set.ipar[j][6] = 0; } }
     set.cab = 0; set.fund = 0;
     set.solo_key = 0;
     set.chord_inst = 0; set.solo_inst = 0;
@@ -102,12 +105,13 @@ static void settings_defaults(void)
 static void settings_load(void)
 {
     if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC
-        || set.solo_vol > 127u || set.chord_vol > 127u || set.fb_knob > 127u || set.fb_den > 127u || set.gain > 127u || set.dist > 127u || set.detune > 127u || set.trem > 127u || set.srev_knob > 127u || set.swell > 127u || set.sub_vol > 127u || set.rev_knob > 127u
+        || set.solo_vol > 127u || set.chord_vol > 127u || set.fb_knob > 127u || set.fb_den > 127u || set.swell > 127u || set.sub_vol > 127u || set.rev_knob > 127u
         || set.cab >= DRONE_NCAB || set.fund >= DRONE_NFUND
         || set.solo_key > 28u || set.chord_inst >= DRONE_NCHORD_INST || set.solo_inst >= DRONE_NSOLO_INST
         || set.sub_down < 1u || set.sub_down > 2u || set.solo_oct > 2u || set.growl_vowel >= DRONE_NVOWEL || set.rev > 3u || set.fb_idx > 4u
         || set.struct_idx < 0 || set.struct_idx >= DRONE_NSTRUCT || set.struct_pend < 0 || set.struct_pend >= DRONE_NSTRUCT)
         settings_defaults();
+    { int j, bad = 0; for (j = 0; j < DRONE_NSOLO_INST * 7; j++) if (((uint8_t *)set.ipar)[j] > 127u) bad = 1; if (bad) settings_defaults(); }
 }
 
 void app_init(void)
@@ -351,19 +355,15 @@ static void cycle_structure(int32_t d)   /* OCT±: voicing only; fundamental and
     app_say("STRUCTURE", n);
 }
 
-static void fx_knob(int32_t k, int32_t e)   /* FX page: every encoder is an FX control */
+static void fx_knob(int32_t k, int32_t e)   /* FX page: every encoder edits the current solo instrument */
 {
-    static const char *const FX_NAME[7] = {"GAIN", "DISTORTION", "DETUNE", "TREM", "SOLO REV", "CH.REV", "SUB"};
-    uint8_t *pp = (k == EN_SELECT) ? &set.gain : (k == EN_ALGO) ? &set.dist
-                : (k == EN_PRESET) ? &set.detune : (k == EN_K1) ? &set.trem
-                : (k == EN_K2) ? &set.srev_knob : (k == EN_K3) ? &set.rev_knob : &set.sub_vol;
+    static const char *const FX_NAME[7] = {"LP", "DRIVE", "DETUNE", "VIBRATO", "AM", "NOISE", "FORMANT"};
     char t[12];
+    uint8_t *pp = &set.ipar[set.solo_inst][k];   /* encoder index = parameter index */
     *pp = (uint8_t)clampi((int32_t)*pp + 2 * (e > 0 ? 1 : -1), 0, 127);
     fx_hi = (uint8_t)k;
-    if (k == EN_K3)   /* keep the ARP stepped index in sync with the knob */
-        set.rev = (uint8_t)(set.rev_knob < 19 ? 0 : set.rev_knob < 57 ? 1 : set.rev_knob < 102 ? 2 : 3);
     set_dirty = 1;
-    apply_panel();
+    drone_set_solo_params(set.ipar[set.solo_inst]);
     int_text(*pp, t);
     app_say(FX_NAME[k], t);
 }
@@ -882,14 +882,20 @@ static void draw(void)
     if (now < ui.msg_until) {
         int32_t x = cv_text(10, 8, &FONT_B, ui.msg[0], C_WHITE);
         cv_text(x + 8, 8, &FONT_B, ui.msg[1], C_HI);
+    } else if (page_mode == 1) {
+        cv_text(10, 8, &FONT_B, "SOLO", C_WHITE);
+        cv_text(58, 8, &FONT_B, drone_solo_inst_name[set.solo_inst], C_HI);
+    } else if (page_mode == 2) {
+        chord_text(t);
+        cv_text(10, 8, &FONT_B, "CHORD", C_WHITE);
+        cv_text(70, 8, &FONT_B, t, C_HI);
     }
     cv_blit(0, 0);
 
     if (page_mode == 1) {   /* FX parameter list over the whole bands 2+3 area, in two
                       * canvas bands (a single 192-row canvas would be cut at
                       * CV_MAX=144 rows and leave stale home figures below) */
-        static const char *const FX_ROW[7] = {"GAIN", "DISTORTION", "DETUNE", "TREM", "SOLO REV", "CH.REV", "SUB"};
-        const uint8_t *vals[7] = {&set.gain, &set.dist, &set.detune, &set.trem, &set.srev_knob, &set.rev_knob, &set.sub_vol};
+        static const char *const FX_ROW[7] = {"LP", "DRIVE", "DETUNE", "VIBRATO", "AM", "NOISE", "FORMANT"};
         int32_t r, b;
         for (b = 0; b < 2; b++) {
             cv_begin(240, 96, C_BLACK);
@@ -898,7 +904,7 @@ static void draw(void)
                 t2[0] = 0;
                 text_cat(t2, FX_ROW[r]);
                 text_cat(t2, " ");
-                int_text(*vals[r], v);
+                int_text(set.ipar[set.solo_inst][r], v);
                 text_cat(t2, v);
                 cv_text(24, 8 + (r - b * 4) * 22, &FONT_B, t2, (r == fx_hi) ? C_HI : C_WHITE);
             }
@@ -1053,12 +1059,10 @@ int app_expect(const char *what, int *got)
         *got = set.fb_knob;
     else if (!strcmp(what, "fbden"))
         *got = set.fb_den;
-    else if (!strcmp(what, "gain"))
-        *got = set.gain;
-    else if (!strcmp(what, "dist"))
-        *got = set.dist;
-    else if (!strcmp(what, "srev"))
-        *got = set.srev_knob;
+    else if (!strcmp(what, "lp"))
+        *got = set.ipar[set.solo_inst][0];
+    else if (!strcmp(what, "drv"))
+        *got = set.ipar[set.solo_inst][1];
     else if (!strcmp(what, "swell"))
         *got = set.swell;
     else if (!strcmp(what, "struct"))

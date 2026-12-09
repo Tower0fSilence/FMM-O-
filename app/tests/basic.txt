@@ -199,26 +199,16 @@ expect fbknob 4
 turn K3 -2
 wait 30
 expect fbden 123
-# FX page: FX button toggles it; every knob is an FX control there
+# FX page: knobs edit the current solo instrument (here GROWL, factory-clean)
 tap FX
 wait 30
+expect lp 120
 turn SELECT 1
 wait 30
-expect gain 90
+expect lp 122
 turn ALGO -1
 wait 30
-expect dist 86
-tap FX
-wait 30
-tap FX
-wait 30
-# FX page K2 = solo reverb level (separate from chord reverb on K3)
-expect srev 38
-tap FX
-wait 30
-turn K2 1
-wait 30
-expect srev 40
+expect drv 50
 tap FX
 wait 30
 # chord page: FX button cycles home -> FX -> chord -> home; knobs are chord controls there

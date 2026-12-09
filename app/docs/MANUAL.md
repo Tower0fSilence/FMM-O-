@@ -36,8 +36,10 @@ next key replaces it.
 ## Instruments and sub-bass
 
 - **FX** cycles the pages **home → FX → chord → home**. On the **FX page**
-  every knob is an FX control (SELECT GAIN, ALGO DISTORTION, PRESET
-  DETUNE, K1 TREM, K2 SOLO REV, K3 CH.REV, K4 SUB); on the **chord page**
+  every knob edits the current solo instrument's timbre (SELECT LP,
+  ALGO DRIVE, PRESET DETUNE, K1 VIBRATO, K2 AM, K3 NOISE, K4 FORMANT;
+  instruments start clean and edits are stored per instrument); on
+  the **chord page**
   every knob is a chord control (SELECT chord volume, ALGO structure,
   PRESET chord timbre, K1 fundamental, K2 sub level, K3 sub f/2–f/4,
   K4 swell/attack). Chord timbre on the home page is the PRESET knob
@@ -98,6 +100,6 @@ into one amp: drive, soft clip, supply sag, second clip, the cabinet IR (a
 real measured cabinet IR convolution, 1024 taps), a 20 Hz highpass,
 slow stereo tremolo and two static feedback delays for room air, plus a
 subtle granular reverb shared by both sections (tiny detuned grains
-clouded from each section itself; wet levels set separately — chord:
-FX-page K3 knob or the **ARP** button (OFF, SUBTLE (the default), MORE,
-BIG); solo: FX-page K2 knob). Air and smear, no recognisable echo.
+clouded from each section itself; chord wet via the **ARP** button
+(OFF, SUBTLE (the default), MORE, BIG), solo wet fixed subtle). Air and
+smear, no recognisable echo.

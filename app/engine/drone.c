@@ -97,34 +97,37 @@ static const prof_t CHORD_PROF[DRONE_NCHORD_INST] = {
     {3400, 1.15f, 1.10f, WV_SAW,      0.50f, 0.30f, 1.00f, 0, 5, 0.12f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* LIFE METAL (2019): Albini all-analogue luminous stack */
 };
 static const prof_t SOLO_PROF[DRONE_NSOLO_INST] = {
-    {3800, 1.30f, 1.00f, WV_SAW,       0.25f, 0.50f, 1.00f, 18, 5.5f, 0.02f, 0.00f, 0,  900,  3, 1,   3200, 2, 1},
-    {650,  0.85f, 0.50f, WV_SINE_SAW,  0.20f,  0.50f, 1.20f, 4,  4.5f, 0.01f, 0.00f, 0,  250,  4, 1.2f, 900,  2, 1},
-    {2100, 0.85f, 0.70f, WV_SAW,       0.35f,  0.15f, 0.90f, 28, 5.0f, 0.09f, 0.00f, 0,  450,  4, 1.5f, 2400, 3, 1.2f},
-    {1400, 1.00f, 0.60f, WV_SQUARE,    0.18f,  0.30f, 0.80f, 12, 5.0f, 0.04f, 0.18f, 21, 1000, 5, 1.2f, 2100, 3, 1},
-    {1700, 1.35f, 0.40f, WV_SAW_SQUARE,0.10f,  0.40f, 0.70f, 6,  6.0f, 0.08f, 0.50f, 27, 700,  7, 1.2f, 1150, 5, 1.5f},
-    {1100, 0.95f, 0.50f, WV_SQUARE,    0.22f,  0.25f, 0.80f, 16, 4.8f, 0.03f, 0.06f, 18, 600,  6, 1.4f, 1400, 3, 1},
-    {4200, 1.05f, 1.90f, WV_SAW_SQUARE,0.08f,  0.60f, 0.80f, 20, 6.0f, 0.00f, 0.00f, 0,  2800, 3, 1.5f, 1000, 0, 1},
+    {5000, 1.00f, 0.00f, WV_SAW, 0.25f, 0.50f, 1.00f, 0, 5.5f, 0.00f, 0.00f, 0, 900, 0, 1, 3200, 0, 1},
+    {5000, 1.00f, 0.00f, WV_SINE_SAW, 0.20f, 0.50f, 1.20f, 0, 4.5f, 0.00f, 0.00f, 0, 250, 0, 1, 900, 0, 1},
+    {5000, 1.00f, 0.00f, WV_SAW, 0.35f, 0.15f, 0.90f, 0, 5.0f, 0.00f, 0.00f, 0, 450, 0, 1, 2400, 0, 1},
+    {5000, 1.00f, 0.00f, WV_SQUARE, 0.18f, 0.30f, 0.80f, 0, 5.0f, 0.00f, 0.00f, 21, 1000, 0, 1, 2100, 0, 1},
+    {5000, 1.00f, 0.00f, WV_SAW_SQUARE, 0.10f, 0.40f, 0.70f, 0, 6.0f, 0.00f, 0.00f, 27, 700, 0, 1, 1150, 0, 1},
+    {5000, 1.00f, 0.00f, WV_SQUARE, 0.22f, 0.25f, 0.80f, 0, 4.8f, 0.00f, 0.00f, 18, 600, 0, 1, 1400, 0, 1},
+    {5000, 1.00f, 0.00f, WV_SAW_SQUARE, 0.08f, 0.60f, 0.80f, 0, 6.0f, 0.00f, 0.00f, 0, 2800, 0, 1, 1000, 0, 1},
     /* --- research profiles (docs/SOUND_PROFILES.md); indices 0..6 stay stable --- */
-    {1800, 1.25f, 1.30f, WV_SAW,       0.80f,  0.08f, 0.90f, 30, 4.5f, 0.04f, 0.00f, 0,  1200, 3, 1.2f, 1000, 0, 1},   /* SUNN BOW: bowed/ebow guitar, slow swell */
-    {1600, 1.45f, 0.60f, WV_SAW,       0.30f,  0.55f, 1.00f, 8,  5.0f, 0.03f, 0.08f, 19, 900,  3, 1,   2400, 2, 1},   /* PEDAL STK: saturated pedal into stack, rolled-off top */
-    {3400, 1.20f, 0.80f, WV_SAW,       0.10f,  0.60f, 1.00f, 10, 5.5f, 0.03f, 0.55f, 11, 1000, 0, 1,   1000, 0, 1},   /* TREM PICK: tremolo-picked chop (AM) */
-    {2600, 1.50f, 0.70f, WV_SAW,       0.25f,  0.55f, 1.00f, 8,  4.8f, 0.02f, 0.00f, 0,  650,  6, 1.1f, 2500, 2, 1},   /* SLEEP LD: compressed endless sustain, mid-forward */
-    {1200, 1.75f, 0.50f, WV_SQUARE,    0.30f,  0.55f, 1.10f, 6,  5.0f, 0.06f, 0.10f, 19, 700,  4, 1,   1800, -2, 1},  /* FUZZ DOOM: stacked vintage fuzz, dark, gritty */
-    {800,  1.30f, 0.40f, WV_SINE_SAW,  0.15f,  0.55f, 1.25f, 5,  4.5f, 0.07f, 0.00f, 0,  700,  3, 1,   1000, 0, 1},   /* SLUDGE BS: split clean/dirty distorted bass */
-    {2600, 1.35f, 0.60f, WV_SAW,       0.12f,  0.30f, 0.90f, 24, 5.0f, 0.08f, 0.06f, 23, 450,  5, 1.2f, 2600, 3, 1},   /* AMP CELLO: cello through a guitar stack (Helen Money) */
-    {850,  0.70f, 0.35f, WV_SQUARE,    0.50f,  0.12f, 0.70f, 8,  4.0f, 0.09f, 0.08f, 15, 600,  3, 1.2f, 1100, 2, 1},   /* DARKJAZZ: breathy Bohren-style sax, slow swell */
-    {3200, 0.95f, 0.15f, WV_SQUARE,    0.06f,  0.60f, 0.60f, 35, 4.2f, 0.07f, 0.12f, 24, 1500, 6, 2,   2600, 5, 2},   /* HICHIRIKI: penetrating reed, enbai wobble */
-    {2400, 0.65f, 0.70f, WV_TRI,       0.15f,  0.20f, 0.60f, 24, 5.5f, 0.12f, 0.00f, 0,  1600, 2, 1.5f, 3000, 2, 1},   /* RYUTEKI: bamboo flute, breath chiff */
-    {1900, 0.80f, 1.20f, WV_SINE_SAW,  0.30f,  0.15f, 0.85f, 2,  4.0f, 0.00f, 0.00f, 0,  500,  3, 1,   2800, 2, 1},   /* ORGAN: drawbar sine-blend lead (Bohren) */
-    {2900, 1.55f, 0.70f, WV_SAW,       0.03f,  0.85f, 1.00f, 10, 5.5f, 0.07f, 0.50f, 12, 900,  5, 1.2f, 2600, 3, 1},   /* BLACK ONE (2005): tremolo-picked lead over the drone */
-    {3600, 1.25f, 0.80f, WV_SAW,       0.20f,  0.35f, 0.95f, 18, 5.0f, 0.02f, 0.12f, 7,  750,  4, 1,   2800, 2, 1},   /* LIFE METAL (2019): bright modal lead, tape clarity */
-    {4200, 1.05f, 1.60f, WV_SAW,       0.06f,  0.75f, 0.70f, 6,  5.0f, 0.14f, 0.08f, 9,  2800, 7, 2,   4200, 4, 2},   /* SITAR: bright pluck, jawari buzz, sympathetic shimmer */
+    {5000, 1.00f, 0.00f, WV_SAW, 0.80f, 0.08f, 0.90f, 0, 4.5f, 0.00f, 0.00f, 0, 1200, 0, 1, 1000, 0, 1},   /* SUNN BOW: bowed/ebow guitar, slow swell */
+    {5000, 1.00f, 0.00f, WV_SAW, 0.30f, 0.55f, 1.00f, 0, 5.0f, 0.00f, 0.00f, 19, 900, 0, 1, 2400, 0, 1},   /* PEDAL STK: saturated pedal into stack, rolled-off top */
+    {5000, 1.00f, 0.00f, WV_SAW, 0.10f, 0.60f, 1.00f, 0, 5.5f, 0.00f, 0.00f, 11, 1000, 0, 1, 1000, 0, 1},   /* TREM PICK: tremolo-picked chop (AM) */
+    {5000, 1.00f, 0.00f, WV_SAW, 0.25f, 0.55f, 1.00f, 0, 4.8f, 0.00f, 0.00f, 0, 650, 0, 1, 2500, 0, 1},   /* SLEEP LD: compressed endless sustain, mid-forward */
+    {5000, 1.00f, 0.00f, WV_SQUARE, 0.30f, 0.55f, 1.10f, 0, 5.0f, 0.00f, 0.00f, 19, 700, 0, 1, 1800, 0, 1},   /* FUZZ DOOM: stacked vintage fuzz, dark, gritty */
+    {5000, 1.00f, 0.00f, WV_SINE_SAW, 0.15f, 0.55f, 1.25f, 0, 4.5f, 0.00f, 0.00f, 0, 700, 0, 1, 1000, 0, 1},   /* SLUDGE BS: split clean/dirty distorted bass */
+    {5000, 1.00f, 0.00f, WV_SAW, 0.12f, 0.30f, 0.90f, 0, 5.0f, 0.00f, 0.00f, 23, 450, 0, 1, 2600, 0, 1},   /* AMP CELLO: cello through a guitar stack (Helen Money) */
+    {5000, 1.00f, 0.00f, WV_SQUARE, 0.50f, 0.12f, 0.70f, 0, 4.0f, 0.00f, 0.00f, 15, 600, 0, 1, 1100, 0, 1},   /* DARKJAZZ: breathy Bohren-style sax, slow swell */
+    {5000, 1.00f, 0.00f, WV_SQUARE, 0.06f, 0.60f, 0.60f, 0, 4.2f, 0.00f, 0.00f, 24, 1500, 0, 1, 2600, 0, 1},   /* HICHIRIKI: penetrating reed, enbai wobble */
+    {5000, 1.00f, 0.00f, WV_TRI, 0.15f, 0.20f, 0.60f, 0, 5.5f, 0.00f, 0.00f, 0, 1600, 0, 1, 3000, 0, 1},   /* RYUTEKI: bamboo flute, breath chiff */
+    {5000, 1.00f, 0.00f, WV_SINE_SAW, 0.30f, 0.15f, 0.85f, 0, 4.0f, 0.00f, 0.00f, 0, 500, 0, 1, 2800, 0, 1},   /* ORGAN: drawbar sine-blend lead (Bohren) */
+    {5000, 1.00f, 0.00f, WV_SAW, 0.03f, 0.85f, 1.00f, 0, 5.5f, 0.00f, 0.00f, 12, 900, 0, 1, 2600, 0, 1},   /* BLACK ONE (2005): tremolo-picked lead over the drone */
+    {5000, 1.00f, 0.00f, WV_SAW, 0.20f, 0.35f, 0.95f, 0, 5.0f, 0.00f, 0.00f, 7, 750, 0, 1, 2800, 0, 1},   /* LIFE METAL (2019): bright modal lead, tape clarity */
+    {5000, 1.00f, 0.00f, WV_SAW, 0.06f, 0.75f, 0.70f, 0, 5.0f, 0.00f, 0.00f, 9, 2800, 0, 1, 4200, 0, 1},   /* SITAR: bright pluck, jawari buzz, sympathetic shimmer */
 };
 
 /* Per-instrument attacks (docs/SOUND_PROFILES.md section 9): transient noise
  * burst level + decay tau, brightness boost while the burst rings, pitch
  * scoop (cents, settles to 0) and pluck decay to a sustain level. */
 typedef struct { float burst, burst_tau, bright, scoop_c, scoop_tau, decay_to, decay_tau; } atk_t;
+/* live solo profile: clean factory row shaped by the per-instrument FX-page panels */
+static prof_t solo_live;
+static uint8_t solo_ipar[7];
 static const atk_t SOLO_ATK[DRONE_NSOLO_INST] = {
     /*burst tau   bright scoop tau_scoop decay_to tau_d     instrument */
     {0.55f, 0.045f, 1.2f, -6.0f, 0.06f, 0.72f, 0.50f},   /* E.GUITAR: pick strike, bright->mellow decay */
@@ -454,7 +457,8 @@ void drone_init(void)
             for (t = 0; t < DRONE_CAB_TAPS; t++)
                 cab_ir[c][t] = (float)cab_ir_data[c][t] * (1.0f / 32768.0f);
     }
-    form_set(&SOLO_PROF[0]);
+    solo_live = SOLO_PROF[0];
+    form_set(&solo_live);
     vowel_cur = 0; vowel_prev = 0; vowel_mix = 1.0f;
     vowel_coeffs(0, vowel_bq_cur);
     vowel_coeffs(0, vowel_bq_prev);
@@ -556,10 +560,34 @@ void drone_set_chord_inst(int idx)
     chord_env = CHORD_PROF[chord_inst].atk_start;
     pick_env = CHORD_ATK[chord_inst].burst;
 }
+static void solo_live_rebuild(void)
+{
+    const prof_t *b = &SOLO_PROF[solo_inst];
+    float lp_p = (float)solo_ipar[0] / 127.0f, dr_p = (float)solo_ipar[1] / 127.0f,
+          de_p = (float)solo_ipar[2] / 127.0f, vi_p = (float)solo_ipar[3] / 127.0f,
+          am_p = (float)solo_ipar[4] / 127.0f, no_p = (float)solo_ipar[5] / 127.0f,
+          fo_p = (float)solo_ipar[6] / 127.0f;
+    solo_live = *b;
+    solo_live.lp_hz = 200.0f * fm_exp2f(lp_p * 4.907f);   /* panel 0..127 -> 200..~6000 Hz */
+    solo_live.drive = 0.3f + 1.7f * dr_p;
+    solo_live.det_scale = de_p * 2.5f;
+    solo_live.vib_cents = vi_p * 40.0f;
+    solo_live.am_depth = am_p * 0.6f;
+    solo_live.noise = no_p * 0.3f;
+    solo_live.f1_db = solo_live.f2_db = fo_p * fo_p * 8.0f;
+    form_set(&solo_live);
+}
+void drone_set_solo_params(const uint8_t ipar[7])   /* FX-page timbre panels for the current instrument */
+{
+    int j;
+    for (j = 0; j < 7; j++)
+        solo_ipar[j] = ipar[j];
+    solo_live_rebuild();
+}
 void drone_set_solo_inst(int idx)
 {
     solo_inst = ((idx % DRONE_NSOLO_INST) + DRONE_NSOLO_INST) % DRONE_NSOLO_INST;
-    form_set(&SOLO_PROF[solo_inst]);
+    solo_live_rebuild();
     solo_env = SOLO_PROF[solo_inst].atk_start;
     solo_vib_env = 0.0f;
     solo_retarget_atk();
@@ -669,7 +697,7 @@ void drone_render(float *lr, uint32_t n)
     uint32_t i;
     int v;
     const prof_t *cp = &CHORD_PROF[chord_inst];
-    const prof_t *sp = &SOLO_PROF[solo_inst];
+    const prof_t *sp = &solo_live;
     const atk_t *sa = &SOLO_ATK[solo_inst];
     float trem_hz, air_fb;
     float gen_lp_mult, gen_det_mult, gen_drv_mult, gen_sub_mult, gen_g34, air_wet;
