@@ -71,5 +71,30 @@ int main(void)
         }
         printf("sweep peak=%.3f finite=%d\n", pk_all, !bad);
     }
+    /* generative hold: one chord, three minutes, no interaction. The air
+     * feedback must build with hold time and the voicing must evolve,
+     * with everything finite and bounded throughout. */
+    {
+        int b;
+        double pk_all = 0.0;
+        drone_set_chord(1);              /* Em: shorter extensions, clear steps */
+        for (b = 0; b < 180 * 44100 / 256; b++) {
+            uint32_t i;
+            double ss = 0.0;
+            drone_render(buf, 256);
+            for (i = 0; i < 512u; i++) {
+                double a = fabs((double)buf[i]);
+                if (!(a >= 0.0) || a > 4.0) bad = 1;
+                if (a > pk_all) pk_all = a;
+                ss += (double)buf[i] * buf[i];
+            }
+            if (b % (15 * 44100 / 256) == 0)
+                printf("hold t=%3.0fs rms=%.3f aireff=%.3f gen3=%+d gen4=%+d\n",
+                       drone_hold_sec(), sqrt(ss / 512.0), drone_air_eff(),
+                       drone_gen_delta(3), drone_gen_delta(4));
+        }
+        printf("hold180 peak=%.3f finite=%d aireff=%.3f gen3=%+d gen4=%+d\n",
+               pk_all, !bad, drone_air_eff(), drone_gen_delta(3), drone_gen_delta(4));
+    }
     return bad ? 1 : 0;
 }

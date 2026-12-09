@@ -16,6 +16,15 @@
  *    when the chord or its transpose changes.
  * Both feed one shared amp: drive -> soft clip -> sag -> clip -> cabinet IR
  * (mono FIR, switchable) -> 20 Hz highpass -> stereo tremolo -> room air.
+ *
+ * Generative chord evolution: a held chord is never static. Over minutes,
+ * three incommensurate long LFOs (47/83/131 s) and slow random-walk drifts
+ * move detune, brightness, drive and per-voice tuning; every ~18-50 s an
+ * extension voice steps a semitone or two and glides there; and the room-air
+ * feedback gain builds with hold time (x0.55 -> x1.0 over ~3 min, capped
+ * below instability) — feedback after some time, as in a real amp/room.
+ * The chord identity never changes on its own: root and palette stay put
+ * until the next key.
  */
 #pragma once
 #include <stdint.h>
@@ -72,6 +81,9 @@ int drone_growl_vowel(void);
 float drone_solo_floor(void);             /* lowest allowed solo pitch (no solo_oct) */
 float drone_solo_midi(void);              /* current solo target */
 float drone_chord_root(void);             /* current chord root incl. transpose/octave */
+float drone_hold_sec(void);               /* seconds the current chord has been held */
+float drone_air_eff(void);                /* current effective air feedback gain 0..0.82 */
+int drone_gen_delta(int voice);           /* generative semitone offset of chord voice 3/4 */
 float drone_level(void);
 /* render n stereo frames into interleaved float lr[2n], nominal range about -1..1 */
 void drone_render(float *lr, uint32_t n);

@@ -97,6 +97,14 @@ static int chord_inst, solo_inst, sub_down = 1;    /* sub oscillator: 1 = f/2, 2
 static int solo_key_idx, solo_oct;
 static float solo_vib_env, solo_env, chord_env, pick_env;
 static drone_params_t par, par_tgt;
+/* generative chord evolution state (see drone.h) */
+static float hold_sec;                     /* time since the chord was set */
+static float gen_ph[3];                    /* long LFO phases, periods 47/83/131 s */
+static float drift_det, drift_lp, drift_drv;         /* OU random walks, unit-ish */
+static float drift_cents[5];               /* per-voice tuning drift, cents */
+static int gen_delta[2];                   /* generative steps for chord voices 3,4 */
+static uint32_t gen_timer;                 /* samples until the next voicing step */
+static float air_eff_cur;                  /* effective air feedback, for the UI/tests */
 static float env_well, sag, spk_hp, trem_phase;
 static float air_lp_l, air_lp_r, air_lfo, level_env;
 static uint32_t rng_state = 0x2545F491u;
@@ -156,6 +164,37 @@ static float wave_at(int code, float phase, float dt)
 }
 
 static float soft_clip(float x) { return fm_tanhf(x); }
+
+/* generative evolution: slow random walks steps + voicing steps */
+static float ou_step(float x, float theta, float sigma, float dt)
+{
+    float n = (rng_noise() + rng_noise() + rng_noise()) * 0.57735027f;   /* ~unit gaussian */
+    x += -theta * x * dt + sigma * fm_sqrtf(dt) * n;
+    return x < -1.5f ? -1.5f : x > 1.5f ? 1.5f : x;
+}
+static float rand01(void) { return rng_noise() * 0.5f + 0.5f; }
+static void gen_timer_reset(void)
+{
+    gen_timer = (uint32_t)((18.0f + 32.0f * rand01()) * DRONE_SR);
+}
+static void gen_step(void)
+{
+    int v = (rand01() < 0.5f) ? 0 : 1;          /* chord voices 3 or 4 */
+    float c = rand01();
+    int d = (c < 0.25f) ? -2 : (c < 0.5f) ? -1 : (c < 0.75f) ? 1 : 2;
+    gen_delta[v] += d;
+    if (gen_delta[v] < -3) gen_delta[v] = -3;
+    if (gen_delta[v] > 4) gen_delta[v] = 4;
+}
+static void gen_reset(void)
+{
+    int v;
+    hold_sec = 0.0f;
+    gen_delta[0] = gen_delta[1] = 0;
+    for (v = 0; v < 5; v++)
+        drift_cents[v] = 0.0f;
+    gen_timer_reset();
+}
 
 static biquad_t bq_peak(float hz, float db, float q)
 {
@@ -340,6 +379,7 @@ static float chord_target_semi(int v, float det_cents)
     semi = root + (float)CHORD_OFF[chord_idx][v - 1];
     if (v == 1) semi -= det_cents / 12.0f;
     if (v == 2) semi += det_cents / 12.0f;
+    if (v >= 3) semi += (float)gen_delta[v - 3];    /* generative voicing evolution */
     return semi;
 }
 
@@ -370,6 +410,10 @@ void drone_init(void)
         solo_v[v].semi = solo_target() + (v == 0 ? -12.0f : 0.0f);
     }
     solo_vib_env = 0.0f;
+    gen_ph[0] = gen_ph[1] = gen_ph[2] = 0.0f;
+    drift_det = drift_lp = drift_drv = 0.0f;
+    air_eff_cur = 0.0f;
+    gen_reset();
     solo_env = SOLO_PROF[0].atk_start;
     chord_env = CHORD_PROF[0].atk_start;
     pick_env = 0.0f;
@@ -391,6 +435,7 @@ void drone_set_chord(int idx)
         chord_idx = c;
         chord_env = CHORD_PROF[chord_inst].atk_start;
         pick_env = 1.0f;
+        gen_reset();                    /* a fresh chord starts its own evolution */
     }
 }
 void drone_set_transpose(int semi)
@@ -459,6 +504,12 @@ int drone_growl_vowel(void) { return vowel_cur; }
 float drone_solo_floor(void) { return root_eff() + (float)chord_top_off() + 12.0f; }
 float drone_solo_midi(void) { return solo_target(); }
 float drone_chord_root(void) { return root_eff(); }
+float drone_hold_sec(void) { return hold_sec; }
+float drone_air_eff(void) { return air_eff_cur; }
+int drone_gen_delta(int voice)
+{
+    return (voice >= 3 && voice <= 4) ? gen_delta[voice - 3] : 0;
+}
 float drone_level(void) { return level_env; }
 
 /* ----------------------------------------------------------------- render --- */
@@ -469,12 +520,48 @@ void drone_render(float *lr, uint32_t n)
     const prof_t *cp = &CHORD_PROF[chord_inst];
     const prof_t *sp = &SOLO_PROF[solo_inst];
     float trem_hz, air_fb;
+    float gen_lp_mult, gen_det_mult, gen_drv_mult, gen_sub_mult, gen_g34, air_wet;
     float c_chord_lp, c_solo_lp, c_hp, c_sag_a, c_sag_r, c_env, c_morph, c_solo_glide, c_airlp;
     float c_chord_atk, c_solo_atk, c_pick, c_vib;
 
     trem_hz = 0.05f * fm_exp2f(par_tgt.trem_rate * 6.9069f);
-    air_fb = 0.82f * par_tgt.air;
-    c_chord_lp = lp_coeff(cp->lp_hz);
+    /* generative evolution, once per block (timescales are seconds-to-minutes):
+     * long LFOs, random-walk drifts, hold-time feedback buildup, voicing steps */
+    {
+        static const float GEN_PERIOD[3] = {47.0f, 83.0f, 131.0f};
+        float dt = (float)n / DRONE_SR;
+        float holdf, s1, s2, s3;
+        int j;
+        hold_sec += dt;
+        for (j = 0; j < 3; j++) {
+            gen_ph[j] += dt / GEN_PERIOD[j];
+            if (gen_ph[j] >= 1.0f) gen_ph[j] -= 1.0f;
+        }
+        drift_det = ou_step(drift_det, 0.05f, 0.11f, dt);
+        drift_lp = ou_step(drift_lp, 0.05f, 0.10f, dt);
+        drift_drv = ou_step(drift_drv, 0.05f, 0.08f, dt);
+        for (j = 0; j < 5; j++)
+            drift_cents[j] = 6.0f * ou_step(drift_cents[j] / 6.0f, 0.02f, 0.22f, dt);  /* ~±7 cents */
+        if (n >= gen_timer) {
+            gen_step();
+            gen_timer_reset();
+        } else {
+            gen_timer -= n;
+        }
+        holdf = 1.0f - fm_exp2f(-1.442695f * hold_sec / 75.0f);   /* saturates ~3 min */
+        air_eff_cur = 0.82f * par_tgt.air * (0.55f + 0.45f * holdf);
+        air_fb = air_eff_cur;
+        s1 = fm_sinf(gen_ph[0] * 6.2831853f);
+        s2 = fm_sinf(gen_ph[1] * 6.2831853f);
+        s3 = fm_sinf(gen_ph[2] * 6.2831853f);
+        gen_lp_mult = (0.78f + 0.44f * (0.5f + 0.5f * s1)) * fm_exp2f(drift_lp * 0.18f);
+        gen_det_mult = 0.70f + 0.60f * (0.5f + 0.5f * s2);
+        gen_drv_mult = (0.92f + 0.16f * (0.5f + 0.5f * s3)) * fm_exp2f(drift_drv * 0.12f);
+        gen_sub_mult = 0.92f + 0.16f * (0.5f + 0.5f * s2);
+        gen_g34 = 0.85f + 0.30f * (0.5f + 0.5f * s1);
+        air_wet = 0.55f * par_tgt.air * (0.55f + 0.45f * holdf);
+    }
+    c_chord_lp = lp_coeff(cp->lp_hz * gen_lp_mult);
     c_solo_lp = lp_coeff(sp->lp_hz);
     c_hp = lp_coeff(20.0f);
     c_sag_a = lp_coeff(900.0f);
@@ -510,7 +597,8 @@ void drone_render(float *lr, uint32_t n)
 
         /* chord stack: sub-bass osc + 4 instrument saws */
         for (v = 0; v < 5; v++) {
-            float tgt = chord_target_semi(v, det_now * cp->det_scale);
+            float tgt = chord_target_semi(v, det_now * cp->det_scale * gen_det_mult)
+                      + drift_cents[v] / 100.0f;      /* generative tuning drift */
             float freq, dt, s;
             chord_v[v].semi += (tgt - chord_v[v].semi) * c_morph;
             freq = 440.0f * fm_exp2f((chord_v[v].semi - 69.0f) / 12.0f);
@@ -522,7 +610,8 @@ void drone_render(float *lr, uint32_t n)
             else
                 s = wave_at(cp->wave, chord_v[v].phase, dt);
             chord_v[v].lp += (s - chord_v[v].lp) * c_chord_lp;
-            sum += CHORD_GAIN[v] * chord_v[v].lp * (v == 0 ? cp->sub_scale : 1.0f);
+            sum += CHORD_GAIN[v] * chord_v[v].lp
+                 * (v == 0 ? cp->sub_scale * gen_sub_mult : (v >= 3) ? gen_g34 : 1.0f);
         }
         sum *= chord_env;
 
@@ -578,7 +667,7 @@ void drone_render(float *lr, uint32_t n)
 
         /* shared amp, with the chord pick transient riding into the drive */
         x = (sum * cp->drive + par.solo_vol * ssum * sp->drive + cp->noise * 0.20f * pick_env * rng_noise())
-          * (1.0f + 39.0f * par.gain * par.gain) * env_well;
+          * (1.0f + 39.0f * par.gain * par.gain) * gen_drv_mult * env_well;
         y = soft_clip(x * 0.85f);
         {
             float a = y < 0.0f ? -y : y;
@@ -639,8 +728,8 @@ void drone_render(float *lr, uint32_t n)
                     air_lp_l = air_lp_r = 0.0f;
                 }
             }
-            lr[2 * i] = soft_clip((y * g_l + 0.55f * par.air * air_lp_l) * 1.05f) * 0.9f;
-            lr[2 * i + 1] = soft_clip((y * g_r + 0.55f * par.air * air_lp_r) * 1.05f) * 0.9f;
+            lr[2 * i] = soft_clip((y * g_l + air_wet * air_lp_l) * 1.05f) * 0.9f;
+            lr[2 * i + 1] = soft_clip((y * g_r + air_wet * air_lp_r) * 1.05f) * 0.9f;
         }
 
         {

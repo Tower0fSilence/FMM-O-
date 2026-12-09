@@ -85,9 +85,22 @@ chord still sits on a physical sub, and an E.BASS chord strengthens it.
 | 10 | A-Clus2 | gagaku cluster — whole-step + tritone |
 | 11 | D-In | gagaku — in colour |
 
-A sub sine always doubles the root an octave down. PRESET transposes all
+A sub sine always tracks the chord fundamental (f/2 or f/4, ENV button).
+PRESET transposes all
 chord roots by semitone (±12); OCT± shifts everything (both sections) by
 octave; HOME resets transposes and returns to chord 0 (E5).
+
+### Generative evolution (chords held for minutes)
+
+A held chord is never static. While a chord sustains: three incommensurate
+long LFOs (47/83/131 s) and slow random-walk drifts modulate detune,
+brightness (voice lowpass), drive and sub level; each voice's tuning wanders
+a few cents; every ~18–50 s an extension voice steps ±1–2 semitones and
+glides there (the chord's colour evolves, its identity doesn't); and the
+room-air feedback gain **builds with hold time** (×0.55 → ×1.0 over ~3
+minutes, capped below instability) — feedback after some time, like a real
+amp coupling to the room. The screen's `HOLD mm:ss` clock shows how long the
+current chord has been evolving. Changing chord resets the evolution.
 
 ## Sound
 

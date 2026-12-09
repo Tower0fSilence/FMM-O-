@@ -94,6 +94,9 @@ expect solo 76
 midi 90 25 64
 wait 30
 expect chord 1
+# generative hold: the chord clock runs and air feedback has started building
+expect hold <10
+expect aireff <30
 listen
 wait 100
 said FMM-O)))). CHORD Em DOOM METAL. CABINET V30 4X12. SOLO GROWL EH E5

@@ -12,6 +12,12 @@ next key replaces it.
   E5, Em, Eb5, Asus4 (doom metal); Em9, Dm13, Fmaj9, BbMaj7#11 (doom jazz);
   D-Yo, E-Clus1, A-Clus2, D-In (gagaku and clusters). The screen shows the
   chord name and its kind. A change morphs slowly, like hands moving on strings.
+- **Held chords evolve.** Leave a chord playing for minutes and it keeps
+  moving on its own: detune, brightness and drive drift slowly (long-period
+  LFOs plus random walks), an extension voice steps a semitone or two every
+  half-minute or so, and the room feedback builds the longer the chord
+  holds — watch the `HOLD` clock. The chord itself never changes identity;
+  only the next key replaces it.
 - **Right keys are solo only** — a sustaining lead in the chosen timbre. Its
   pitch is counted from a floor that stays at least one octave above the top
   chord voice, so there is always space between the sections; the LFO button

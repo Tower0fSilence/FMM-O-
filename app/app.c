@@ -503,14 +503,24 @@ static void draw(void)
     cv_text(216 - text_w(&FONT_XS, t), 44, &FONT_XS, t, C_HI);
     {
         int32_t w = (int32_t)(drone_level() * 82.0f);
+        int32_t hs = (int32_t)drone_hold_sec();
+        char hb[16];
         if (w > 82) w = 82;
         cv_text(4, 58, &FONT_XS, "LEVEL", C_GRAY);
         cv_rect(48, 59, 82, 8, C_LINE);
         if (w > 0)
             cv_rect(48, 59, w, 8, C_HI);
+        hb[0] = 0;
+        text_cat(hb, "HOLD ");
+        if (hs / 60 < 10) text_cat(hb, "0");
+        int_text(hs / 60, t); text_cat(hb, t);
+        text_cat(hb, ":");
+        if (hs % 60 < 10) text_cat(hb, "0");
+        int_text(hs % 60, t); text_cat(hb, t);
+        cv_text(136, 58, &FONT_XS, hb, C_DIM);
     }
     if (set_dirty)
-        cv_text(150, 58, &FONT_XS, "SAVE?", C_HI);
+        cv_text(202, 58, &FONT_XS, "SAVE?", C_HI);
     (void)now;
     (void)ENC_NAME;
     cv_blit(0, 168);
@@ -532,6 +542,14 @@ void app_frame(void)
     if (lvl / 4u != last_lvl / 4u) {
         last_lvl = lvl;
         ui.redraw = 1;
+    }
+    {
+        static uint32_t last_hold;
+        uint32_t hs = (uint32_t)drone_hold_sec();
+        if (hs != last_hold) {          /* the HOLD clock ticks once a second */
+            last_hold = hs;
+            ui.redraw = 1;
+        }
     }
     if (pct != last_pct || (ui.msg_until && now >= ui.msg_until)) {
         last_pct = pct;
@@ -596,6 +614,10 @@ int app_expect(const char *what, int *got)
         *got = set_dirty;
     else if (!strcmp(what, "level"))
         *got = (int32_t)(drone_level() * 1000.0f);
+    else if (!strcmp(what, "hold"))
+        *got = (int32_t)drone_hold_sec();
+    else if (!strcmp(what, "aireff"))
+        *got = (int32_t)(drone_air_eff() * 100.0f);
     else
         return 0;
     return 1;
