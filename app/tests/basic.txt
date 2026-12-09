@@ -67,6 +67,11 @@ expect solo 84
 turn K1 2
 wait 30
 expect gain 92
+# K4 is SUB level (default half), not AIR any more: one detent = +2
+expect subvol 64
+turn K4 1
+wait 30
+expect subvol 66
 # the drone is sounding on its own (always-on stack)
 wav drone.wav
 wait 200

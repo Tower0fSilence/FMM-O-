@@ -42,8 +42,10 @@ next key replaces it.
 
 ## Controls
 
-- **K1 GAIN · K2 DETUNE · K3 TREM · K4 AIR** — amp drive, spread of the
-  detuned pairs, tremolo rate, room feedback.
+- **K1 GAIN · K2 DETUNE · K3 TREM · K4 SUB** — amp drive, spread of the
+  detuned pairs, tremolo rate (slow, max 2.5 Hz), sub-bass oscillator level
+  (default half). There is no AIR knob any more: the room feedback is fixed
+  and subtle internally, and its delays no longer move.
 - **SELECT** (or EDIT) cycles the cabinet IR — six real measured
   responses (Jester Dyne Brutal Pack, CC0): COOKIE MONSTER (V30/SM57),
   OCTOBER 32TH (DV-77/SM57), KITTEN SLAYER (Rockdriver/e606),
@@ -67,4 +69,4 @@ octave plus a detuned pair for the solo, through the chosen
 timbre's filter, vibrato and (for voices like the growl) formants. Together
 into one amp: drive, soft clip, supply sag, second clip, the cabinet IR (a
 real measured cabinet IR convolution, 1024 taps), a 20 Hz highpass,
-slow stereo tremolo and two modulated feedback delays for room air.
+slow stereo tremolo and two static feedback delays for room air.

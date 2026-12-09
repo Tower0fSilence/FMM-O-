@@ -18,10 +18,10 @@
  * host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 
-#define SET_MAGIC 0x464D4F34u            /* "FMO4" */
+#define SET_MAGIC 0x464D4F35u            /* "FMO5" */
 typedef struct {
     uint32_t magic;
-    uint8_t gain, detune, trem, air, solo_vol;   /* panel values 0..127 */
+    uint8_t gain, detune, trem, sub_vol, solo_vol;   /* panel values 0..127 (K4 = SUB level) */
     uint8_t cab, chord;
     uint8_t solo_key;                    /* right-key index from the solo floor, 0..28 */
     uint8_t chord_inst, solo_inst;       /* timbre indices (engine tables) */
@@ -36,7 +36,7 @@ static uint8_t set_dirty;
 static volatile uint8_t panicked;
 
 static const char *const ENC_NAME[NE] = {"SELECT", "ALGO", "PRESET", "K1", "K2", "K3", "K4"};
-static const char *const PAR_NAME[4] = {"GAIN", "DETUNE", "TREM", "AIR"};
+static const char *const PAR_NAME[4] = {"GAIN", "DETUNE", "TREM", "SUB"};
 
 static int32_t clampi(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -48,7 +48,7 @@ static void apply_panel(void)
     p.detune = (float)set.detune / 127.0f;
     p.trem_rate = (float)set.trem / 127.0f;
     p.trem_depth = 0.22f;                /* gentle by default: drone first, tremolo is the knob's rate */
-    p.air = (float)set.air / 127.0f;
+    p.sub_vol = (float)set.sub_vol / 127.0f;
     p.swell = 0.55f;                     /* fixed slow bow-like attack (feedback bloom) */
     p.solo_vol = (float)set.solo_vol / 127.0f;
     drone_params(&p);
@@ -67,7 +67,7 @@ static void apply_panel(void)
 static void settings_defaults(void)
 {
     set.magic = SET_MAGIC;
-    set.gain = 88; set.detune = 45; set.trem = 38; set.air = 45; set.solo_vol = 96;
+    set.gain = 88; set.detune = 45; set.trem = 38; set.sub_vol = 64; set.solo_vol = 96;
     set.cab = 0; set.chord = 0;
     set.solo_key = 0;
     set.chord_inst = 0; set.solo_inst = 0;
@@ -77,7 +77,7 @@ static void settings_defaults(void)
 static void settings_load(void)
 {
     if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC
-        || set.gain > 127u || set.detune > 127u || set.trem > 127u || set.air > 127u || set.solo_vol > 127u
+        || set.gain > 127u || set.detune > 127u || set.trem > 127u || set.sub_vol > 127u || set.solo_vol > 127u
         || set.cab >= DRONE_NCAB || set.chord >= DRONE_NCHORD
         || set.solo_key > 28u || set.chord_inst >= DRONE_NCHORD_INST || set.solo_inst >= DRONE_NSOLO_INST
         || set.sub_down < 1u || set.sub_down > 2u || set.solo_oct > 2u || set.growl_vowel >= DRONE_NVOWEL
@@ -400,7 +400,7 @@ static void input(void)
             continue;
         }
         parp = (k == EN_K1) ? &set.gain : (k == EN_K2) ? &set.detune
-             : (k == EN_K3) ? &set.trem : &set.air;
+             : (k == EN_K3) ? &set.trem : &set.sub_vol;
         *parp = (uint8_t)clampi((int32_t)*parp + 2 * (e > 0 ? 1 : -1), 0, 127);
         set_dirty = 1;
         apply_panel();
@@ -423,7 +423,7 @@ static void draw(void)
     uint32_t now = plat_ms(), i;
     int32_t pct = (int32_t)(plat_master() * 100u / 4096u);
     static const uint8_t WK[16] = PLAT_WHITE_KEYS, BK[11] = PLAT_BLACK_KEYS;
-    const uint8_t *vals[4] = {&set.gain, &set.detune, &set.trem, &set.air};
+    const uint8_t *vals[4] = {&set.gain, &set.detune, &set.trem, &set.sub_vol};
     int32_t solo_key = (int32_t)DRONE_LEFT_KEYS + drone_solo_key();
 
     cv_begin(240, 48, C_BLACK);
@@ -590,8 +590,8 @@ int app_expect(const char *what, int *got)
         *got = set.detune;
     else if (!strcmp(what, "trem"))
         *got = set.trem;
-    else if (!strcmp(what, "air"))
-        *got = set.air;
+    else if (!strcmp(what, "subvol"))
+        *got = set.sub_vol;
     else if (!strcmp(what, "solovol"))
         *got = set.solo_vol;
     else if (!strcmp(what, "chordinst"))

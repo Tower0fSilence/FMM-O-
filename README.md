@@ -127,7 +127,7 @@ solo voice (sub + saw pair, vibrato) ┘ -> sum
 -> preamp drive -> soft clip -> sag (supply ducking)
 -> clip + even harmonic
 -> CABINET IR: mono 1024-tap FIR convolution of a real measured IR, switchable, crossfaded
--> 20 Hz highpass -> slow stereo tremolo -> air (two modulated feedback delays)
+-> 20 Hz highpass -> slow stereo tremolo -> air (two static feedback delays, fixed subtle level, builds with hold time; no knob)
 -> safety clip
 ```
 
@@ -166,7 +166,7 @@ through the companion services); swapping the embedded set is a
 | LFO button | solo octave up (0→1→2→0) |
 | GLO button | growl vowel cycle (AH→EH→EE→OH→OO) |
 | EDIT button | cabinet IR (same as SELECT knob) |
-| K1 / K2 / K3 / K4 | GAIN (amp drive) · DETUNE · TREM (rate) · AIR (room feedback) |
+| K1 / K2 / K3 / K4 | GAIN (amp drive) · DETUNE · TREM (rate, max 2.5 Hz) · SUB (sub-bass oscillator level; default = half) |
 | SELECT knob | cabinet IR |
 | ALGO knob | solo level |
 | PRESET knob | chord transpose, semitone |

@@ -118,7 +118,8 @@ static int gen_delta[2];                   /* generative steps for chord voices 
 static uint32_t gen_timer;                 /* samples until the next voicing step */
 static float air_eff_cur;                  /* effective air feedback, for the UI/tests */
 static float env_well, sag, spk_hp, trem_phase;
-static float air_lp_l, air_lp_r, air_lfo, level_env;
+static float air_lp_l, air_lp_r, level_env;
+#define AIR_FIXED 0.20f   /* internal room-air amount (no knob): subtle, hold-built */
 static uint32_t rng_state = 0x2545F491u;
 #define AIR_N 4096u
 static float air_buf[2][AIR_N];
@@ -392,10 +393,10 @@ void drone_init(void)
     chord_env = CHORD_PROF[0].atk_start;
     pick_env = 0.0f;
     par.gain = 0.65f; par.detune = 0.35f; par.trem_rate = 0.30f;
-    par.trem_depth = 0.22f; par.air = 0.35f; par.swell = 0.35f; par.solo_vol = 0.75f;
+    par.trem_depth = 0.22f; par.sub_vol = 0.5f; par.swell = 0.35f; par.solo_vol = 0.75f;
     par_tgt = par;
     env_well = 0.0f; sag = 0.0f; spk_hp = 0.0f;
-    trem_phase = 0.0f; air_lp_l = air_lp_r = 0.0f; air_w = 0; air_lfo = 0.0f;
+    trem_phase = 0.0f; air_lp_l = air_lp_r = 0.0f; air_w = 0;
     level_env = 0.0f;
     for (i = 0; i < AIR_N; i++)
         air_buf[0][i] = air_buf[1][i] = 0.0f;
@@ -499,7 +500,7 @@ void drone_render(float *lr, uint32_t n)
     float c_solo_lp, c_hp, c_sag_a, c_sag_r, c_env, c_morph, c_solo_glide, c_airlp;
     float c_chord_atk, c_solo_atk, c_pick, c_vib;
 
-    trem_hz = 0.05f * fm_exp2f(par_tgt.trem_rate * 6.9069f);
+    trem_hz = 0.05f * fm_exp2f(par_tgt.trem_rate * 5.6439f);   /* 0.05..2.5 Hz: slow, never choppy */
     /* generative evolution, once per block (timescales are seconds-to-minutes):
      * long LFOs, random-walk drifts, hold-time feedback buildup, voicing steps */
     {
@@ -524,7 +525,7 @@ void drone_render(float *lr, uint32_t n)
             gen_timer -= n;
         }
         holdf = 1.0f - fm_exp2f(-1.442695f * hold_sec / 75.0f);   /* saturates ~3 min */
-        air_eff_cur = 0.82f * par_tgt.air * (0.55f + 0.45f * holdf);
+        air_eff_cur = 0.82f * AIR_FIXED * (0.55f + 0.45f * holdf);
         air_fb = air_eff_cur;
         s1 = fm_sinf(gen_ph[0] * 6.2831853f);
         s2 = fm_sinf(gen_ph[1] * 6.2831853f);
@@ -557,8 +558,8 @@ void drone_render(float *lr, uint32_t n)
         }
         gen_sub_mult = 0.92f + 0.16f * (0.5f + 0.5f * s2);
         gen_g34 = 0.85f + 0.30f * (0.5f + 0.5f * s1);
-        air_wet = 0.55f * par_tgt.air * (0.55f + 0.45f * holdf);
-        sub_post = (sub_down == 2) ? 0.26f : 0.38f;
+        air_wet = 0.55f * AIR_FIXED * (0.55f + 0.45f * holdf);
+        sub_post = ((sub_down == 2) ? 0.13f : 0.19f) * par.sub_vol * 2.0f;  /* default 0.5 = half of before */
     }
     c_solo_lp = lp_coeff(sp->lp_hz);
     c_hp = lp_coeff(20.0f);
@@ -582,7 +583,7 @@ void drone_render(float *lr, uint32_t n)
         par.detune += (par_tgt.detune - par.detune) * 0.002f;
         par.trem_rate += (par_tgt.trem_rate - par.trem_rate) * 0.002f;
         par.trem_depth += (par_tgt.trem_depth - par.trem_depth) * 0.002f;
-        par.air += (par_tgt.air - par.air) * 0.002f;
+        par.sub_vol += (par_tgt.sub_vol - par.sub_vol) * 0.002f;
         par.swell += (par_tgt.swell - par.swell) * 0.002f;
         par.solo_vol += (par_tgt.solo_vol - par.solo_vol) * 0.002f;
 
@@ -727,13 +728,8 @@ void drone_render(float *lr, uint32_t n)
             g_l = 1.0f - depth * (0.5f - 0.5f * fm_cosf(ph_l * 6.2831853f));
             g_r = 1.0f - depth * (0.5f - 0.5f * fm_cosf(trem_phase * 6.2831853f));
 
-            air_lfo += 0.07f / DRONE_SR;
-            if (air_lfo >= 1.0f) air_lfo -= 1.0f;
-            {
-                float mod = fm_sinf(air_lfo * 6.2831853f);
-                idx_l = 2430.0f + 340.0f * mod;
-                idx_r = 2690.0f - 300.0f * mod;
-            }
+            idx_l = 2430.0f;   /* static delays: a fixed body resonance, no sweeping modulation */
+            idx_r = 2690.0f;
             il = (uint32_t)idx_l; ir = (uint32_t)idx_r;
             wet_l = air_buf[0][(air_w + AIR_N - il) & (AIR_N - 1u)];
             wet_r = air_buf[1][(air_w + AIR_N - ir) & (AIR_N - 1u)];
