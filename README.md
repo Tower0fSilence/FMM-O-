@@ -72,6 +72,10 @@ The chord always carries a sine sub-bass oscillator locked to the chord
 fundamental. ENV toggles it between **f/2** (one octave below the root) and
 **f/4** (two octaves below). It is independent of the chord timbre, so a pad
 chord still sits on a physical sub, and an E.BASS chord strengthens it.
+The sub is routed **after the amp's sag stage** (and the sag follower is a
+slow AGC): feeding a 10–20 Hz sine through the fast sag follower made it
+pump the whole amp at the sub's frequency — measured AM up to 57% at f/4,
+the "motorboating" defect. Post-sag routing drops that to ~1–2%.
 
 ### Chord palette (left keys, in order)
 

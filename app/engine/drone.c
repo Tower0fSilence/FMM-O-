@@ -495,7 +495,7 @@ void drone_render(float *lr, uint32_t n)
     const prof_t *sp = &SOLO_PROF[solo_inst];
     float trem_hz, air_fb;
     float gen_lp_mult, gen_det_mult, gen_drv_mult, gen_sub_mult, gen_g34, air_wet;
-    float c_voice_v[5], bow_gain_v[5], bow_wobble_v[5], bow_noise_gain, solo_swell, room_swell;
+    float c_voice_v[5], bow_gain_v[5], bow_wobble_v[5], bow_noise_gain, solo_swell, room_swell, sub_post;
     float c_solo_lp, c_hp, c_sag_a, c_sag_r, c_env, c_morph, c_solo_glide, c_airlp;
     float c_chord_atk, c_solo_atk, c_pick, c_vib;
 
@@ -558,11 +558,12 @@ void drone_render(float *lr, uint32_t n)
         gen_sub_mult = 0.92f + 0.16f * (0.5f + 0.5f * s2);
         gen_g34 = 0.85f + 0.30f * (0.5f + 0.5f * s1);
         air_wet = 0.55f * par_tgt.air * (0.55f + 0.45f * holdf);
+        sub_post = (sub_down == 2) ? 0.26f : 0.38f;
     }
     c_solo_lp = lp_coeff(sp->lp_hz);
     c_hp = lp_coeff(20.0f);
-    c_sag_a = lp_coeff(900.0f);
-    c_sag_r = lp_coeff(2.5f);      /* slow sag release: the amp breathes */
+    c_sag_a = lp_coeff(25.0f);     /* slow AGC attack: never follows sub/fundamental cycles */
+    c_sag_r = lp_coeff(1.2f);      /* slow sag release: the amp breathes */
     c_env = tau_coeff(0.05f + 5.95f * par_tgt.swell * par_tgt.swell);
     c_morph = lp_coeff(0.35f);
     c_solo_glide = lp_coeff(1.8f);
@@ -592,7 +593,8 @@ void drone_render(float *lr, uint32_t n)
             solo_vib_env += (1.0f - solo_vib_env) * c_vib;
         pick_env += (0.0f - pick_env) * c_pick;
 
-        /* chord stack: sub-bass sine (always) + 4 sampled voices.
+        float sub_sine = 0.0f;
+        /* chord stack: sub-bass sine (always, routed after sag) + 4 sampled voices.
          * The sampled voices play the EBow loop at pitch ratios from the
          * gliding semitone targets, so every voicing is the same real
          * performance transposed -- attacks are the sample's own. */
@@ -623,10 +625,13 @@ void drone_render(float *lr, uint32_t n)
                    + (float)chord_sample_data[i1] * frac) * (1.0f / 32768.0f);
             }
             chord_v[v].lp += (s - chord_v[v].lp) * c_voice_v[v];
-            sum += CHORD_GAIN[v] * chord_v[v].lp * bow_gain_v[v]
-                 * (v == 0 ? cp->sub_scale * gen_sub_mult : (v >= 3) ? gen_g34 : 1.0f);
+            if (v == 0)
+                sub_sine = CHORD_GAIN[v] * chord_v[v].lp * bow_gain_v[v] * cp->sub_scale * gen_sub_mult;
+            else
+                sum += CHORD_GAIN[v] * chord_v[v].lp * bow_gain_v[v] * ((v >= 3) ? gen_g34 : 1.0f);
         }
         sum *= chord_env;
+        sub_sine *= chord_env;
 
         /* solo voice: sub octave + detuned pair, vibrato bloom, AM growl, formants */
         {
@@ -690,6 +695,7 @@ void drone_render(float *lr, uint32_t n)
             sag += (a - sag) * c;
         }
         y *= 1.0f / (1.0f + 0.55f * sag);
+        y += sub_sine * sub_post;
         y = soft_clip(y * 1.6f + 0.045f * y * y) * 0.92f;
         y += rng_noise() * 0.006f * (0.25f + par.gain);   /* idle amp hiss through the cab */
 
