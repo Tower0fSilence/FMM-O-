@@ -847,21 +847,25 @@ static void draw(void)
     }
     cv_blit(0, 0);
 
-    if (page_fx) {   /* identical bands 2+3 area: the FX parameter list */
+    if (page_fx) {   /* FX parameter list over the whole bands 2+3 area, in two
+                      * canvas bands (a single 192-row canvas would be cut at
+                      * CV_MAX=144 rows and leave stale home figures below) */
         static const char *const FX_ROW[7] = {"GAIN", "DISTORTION", "DETUNE", "TREM", "SOLO REV", "CH.REV", "SUB"};
         const uint8_t *vals[7] = {&set.gain, &set.dist, &set.detune, &set.trem, &set.srev_knob, &set.rev_knob, &set.sub_vol};
-        int32_t r;
-        cv_begin(240, 192, C_BLACK);
-        for (r = 0; r < 7; r++) {
-            char b[24], v[12];
-            b[0] = 0;
-            text_cat(b, FX_ROW[r]);
-            text_cat(b, " ");
-            int_text(r < 7 ? *vals[r] : 0, v);
-            text_cat(b, v);
-            cv_text(24, 12 + r * 25, &FONT_B, b, (r == fx_hi) ? C_HI : C_WHITE);
+        int32_t r, b;
+        for (b = 0; b < 2; b++) {
+            cv_begin(240, 96, C_BLACK);
+            for (r = b * 4; r < b * 4 + 4 && r < 7; r++) {
+                char t2[24], v[12];
+                t2[0] = 0;
+                text_cat(t2, FX_ROW[r]);
+                text_cat(t2, " ");
+                int_text(*vals[r], v);
+                text_cat(t2, v);
+                cv_text(24, 8 + (r - b * 4) * 22, &FONT_B, t2, (r == fx_hi) ? C_HI : C_WHITE);
+            }
+            cv_blit(0, 48 + b * 96);
         }
-        cv_blit(0, 48);
         return;
     }
 
