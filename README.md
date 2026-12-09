@@ -140,7 +140,7 @@ chord stack (sub sine + 4 sampled EBow-loop voices, pitch-tracked) ┐
 solo voice (detuned pair, vibrato; no sub) ┘ -> sum
 -> preamp drive -> soft clip -> sag (supply ducking)
 -> clip + even harmonic
--> CABINET IR: mono 1024-tap FIR convolution of a real measured IR, switchable, crossfaded
+-> CABINET IR: mono FIR convolution (256 taps @11025 Hz, decimated from the measured IRs) of a real measured IR, switchable per section, crossfaded
 -> 20 Hz highpass -> slow stereo tremolo -> air (two static feedback delays, fixed subtle level, builds with hold time; no knob)
 + granular reverb (same engine for chord and solo taps; chord wet via ARP presets, solo wet fixed subtle)
 -> safety clip

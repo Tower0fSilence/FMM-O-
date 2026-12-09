@@ -38,7 +38,7 @@ toolchain) without modifying fm1-base. On Linux CI the normal path is
 
 The page defaults to a 100 MHz emulated clock and warns *"fmm-o runs out
 of time at 100 MHz … its own sound breaks up"*, offering higher clocks.
-The cab convolution runs decimated at 22050 Hz (512 taps, ~11M MAC/s)
+The cab convolutions run decimated at 11025 Hz (256 taps per section, ~5.6M MAC/s for both sections together)
 and the tremolo/vibrato/pitch math is per-block; with that, the current
 build runs clean at the chip's own 240 MHz in this browser (no
 "runs out of time" warning; status line ~36% load on this host — the

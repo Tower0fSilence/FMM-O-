@@ -5,7 +5,8 @@
  * attack, vibrato, noise, AM growl, two formant peaks for the solo voice) so
  * the seven solo instruments and three chord instruments share one voice code.
  * Cabinet: real measured IRs (Jester Dyne Brutal Pack, CC0) converted by
- * tools/convert_ir.py into cab_ir_data.h: 1024 taps @44.1 kHz, onset-trimmed,
+ * tools/convert_ir.py into cab_ir_data.h: 512 taps @22050 Hz, decimated
+ * to 256 taps @11025 Hz at boot (pair-averaged), onset-trimmed,
  * tapered, RMS-matched across slots, int16; pre-converted to float at boot.
  * See docs/IR_SOURCES.md. */
 #include "drone.h"
@@ -372,13 +373,14 @@ static float cab_conv(const cabst_t *s, const float *ir)
         sum += ir[t] * s->hist[(s->pos + DRONE_CAB_TAPS - t) & (DRONE_CAB_TAPS - 1u)];
     return sum;
 }
-/* mono cabinet at half rate: decimate pairs, convolve 512 taps @22050 Hz,
- * linearly interpolate back up; crossfades IR changes over ~1024 decimated steps */
+/* mono cabinet at quarter rate: decimate by 4 (averaging), convolve
+ * 256 taps @11025 Hz (same 23 ms), linearly interpolate back up;
+ * crossfades IR changes over ~512 decimated steps */
 static float cab_process(cabst_t *s, float y)
 {
     s->acc += y;
-    if (++s->phase >= 2u) {
-        float yd = s->acc * 0.5f;
+    if (++s->phase >= 4u) {
+        float yd = s->acc * 0.25f;
         s->acc = 0.0f;
         s->phase = 0;
         s->hist[s->pos] = yd;
@@ -391,14 +393,14 @@ static float cab_process(cabst_t *s, float y)
             float a = cab_conv(s, cab_ir[s->prev]);
             float b = cab_conv(s, cab_ir[s->idx]);
             s->out_cur = a * s->fade + b * (1.0f - s->fade);
-            s->fade -= 1.0f / 1024.0f;
+            s->fade -= 1.0f / 512.0f;
             if (s->fade < 0.0f) s->fade = 0.0f;
         } else {
             s->out_cur = cab_conv(s, cab_ir[s->idx]);
         }
         s->pos = (s->pos + 1u) & (DRONE_CAB_TAPS - 1u);
     }
-    return s->out_prev + (s->out_cur - s->out_prev) * (s->phase == 0u ? 1.0f : 0.5f);
+    return s->out_prev + (s->out_cur - s->out_prev) * (s->phase == 0u ? 1.0f : (float)s->phase * 0.25f);
 }
 
 /* ---------------------------------------------------------------- pitches --- */
@@ -445,7 +447,7 @@ void drone_init(void)
         uint32_t c, t;
         for (c = 0; c < DRONE_NCAB; c++)
             for (t = 0; t < DRONE_CAB_TAPS; t++)
-                cab_ir[c][t] = (float)cab_ir_data[c][t] * (1.0f / 32768.0f);
+                cab_ir[c][t] = (float)(cab_ir_data[c][2 * t] + cab_ir_data[c][2 * t + 1]) * (0.5f / 32768.0f);   /* decimate 512@22050 -> 256@11025 */
     }
     solo_live = SOLO_PROF[0];
     form_set(&solo_live);
