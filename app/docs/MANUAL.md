@@ -25,8 +25,8 @@ next key replaces it.
   moving on its own: detune, brightness and drive drift slowly (long-period
   LFOs plus random walks), an extension voice steps a semitone or two every
   half-minute or so, and the room feedback fades slowly in and out over
-  the hold (the **SEQ** button sets the fade-in time: 30 s by default,
-  up to 480 s) — watch the `HOLD` clock. The chord itself never changes identity;
+  the hold (the **K2** knob sets the fade-in time, 30 s by default up to
+  480 s; **SEQ** steps 30/60/120/240/480 s) — watch the `HOLD` clock. The chord itself never changes identity;
   only the next key replaces it.
 - **Right keys are solo only** — a sustaining lead in the chosen timbre. It
   is a separate instrument with its own fixed base (B3 upwards): changing
@@ -39,10 +39,10 @@ next key replaces it.
   transient, bright), electric bass guitar (dark, fundamental-heavy), pad
   (slow swell), plus SUNN GTR, FUZZ GTR, SHO PAD, ORG PAD, BLACK ONE and
   LIFE METAL (the last two from the official album releases).
-- **SEL** cycles the solo preset (20): electric guitar, bass guitar, cello,
+- **SEL** cycles the solo preset (21): electric guitar, bass guitar, cello,
   baritone saxophone, growl vocal, bassoon, lead keyboard, and the research
   presets SUNN BOW, PEDAL STK, TREM PICK, SLEEP LD, FUZZ DOOM, SLUDGE BS,
-  AMP CELLO, DARKJAZZ, HICHIRIKI, RYUTEKI, ORGAN, BLACK ONE, LIFE METAL — see
+  AMP CELLO, DARKJAZZ, HICHIRIKI, RYUTEKI, ORGAN, BLACK ONE, LIFE METAL, SITAR — see
   `docs/SOUND_PROFILES.md` for the evidence behind each. The growl is
   noise plus a buzzing source through a vowel shaper (three formants):
   **GLO** cycles the vowel (AH, EH, EE, OH, OO — it morphs over ~1 s), and
@@ -52,12 +52,14 @@ next key replaces it.
 
 ## Controls
 
-- **K1 GAIN · K2 DETUNE · K3 TREM · K4 SUB** — amp drive, spread of the
-  detuned pairs (max ±12 cents a side), tremolo rate (0.02–0.8 Hz, subtle), sub-bass oscillator level
-  (default half). There is no AIR knob any more: the room feedback is fixed
-  and subtle internally, and its delays no longer move.
+- **K1 SOLO VOL · K2 FB TIME · K3 FB DENSITY · K4 SOLO INST** — the four
+  knobs belong to the solo side: solo level; feedback fade-in time
+  (30–480 s on a log scale, default 30 s; the SEQ button steps
+  30/60/120/240/480 s); room-feedback amount; and solo instrument
+  selection (the SEL button does the same). Amp gain, detune spread,
+  tremolo and sub-bass level are fixed at their defaults.
 - **SELECT** is the chord volume (the chord stack's level into the amp;
-  the solo keeps its fixed level). **EDIT** cycles the cabinet IR — six real measured
+  solo level is K1). **EDIT** cycles the cabinet IR — six real measured
   responses (Jester Dyne Brutal Pack, CC0): COOKIE MONSTER (V30/SM57),
   OCTOBER 32TH (DV-77/SM57), KITTEN SLAYER (Rockdriver/e606),
   KAIJU TAMER, WORLD COLLIDER (V30/SM57), BIG BUBBA (mixed speakers).

@@ -40,7 +40,7 @@ const char *const drone_chord_inst_name[DRONE_NCHORD_INST] = {
 const char *const drone_solo_inst_name[DRONE_NSOLO_INST] = {
     "E.GUITAR", "E.BASS", "CELLO", "BAR.SAX", "GROWL", "BASSOON", "KB LEAD",
     "SUNN BOW", "PEDAL STK", "TREM PICK", "SLEEP LD", "FUZZ DOOM", "SLUDGE BS",
-    "AMP CELLO", "DARKJAZZ", "HICHIRIKI", "RYUTEKI", "ORGAN", "BLACK ONE", "LIFE METAL",
+    "AMP CELLO", "DARKJAZZ", "HICHIRIKI", "RYUTEKI", "ORGAN", "BLACK ONE", "LIFE METAL", "SITAR",
 };
 const char *const drone_vowel_name[DRONE_NVOWEL] = {"AH", "EH", "EE", "OH", "OO"};
 
@@ -111,6 +111,7 @@ static const prof_t SOLO_PROF[DRONE_NSOLO_INST] = {
     {1350, 0.80f, 1.20f, WV_TRI,       0.30f,  0.15f, 0.85f, 4,  4.0f, 0.00f, 0.00f, 0,  500,  3, 1,   1200, 2, 1},   /* ORGAN: church organ lead (Bohren) */
     {2900, 1.55f, 0.70f, WV_SAW,       0.03f,  0.85f, 1.00f, 10, 5.5f, 0.07f, 0.50f, 12, 900,  5, 1.2f, 2600, 3, 1},   /* BLACK ONE (2005): tremolo-picked lead over the drone */
     {3200, 1.25f, 0.80f, WV_SAW,       0.20f,  0.35f, 0.95f, 18, 5.0f, 0.02f, 0.12f, 7,  750,  4, 1,   2800, 2, 1},   /* LIFE METAL (2019): bright modal lead, tape clarity */
+    {3600, 1.05f, 1.60f, WV_SAW,       0.06f,  0.75f, 0.70f, 6,  5.0f, 0.14f, 0.08f, 9,  2800, 6, 2,   4200, 4, 2},   /* SITAR: bright pluck, javari buzz, sympathetic shimmer */
 };
 
 typedef struct {
@@ -141,7 +142,7 @@ static float fb_phase;                     /* feedback fade cycle position 0..2 
 static float env_well, sag, spk_hp, trem_phase;
 static float vib_phase_g, am_phase_g;
 static float air_lp_l, air_lp_r, level_env;
-#define AIR_FIXED 0.20f   /* internal room-air amount (no knob): subtle, hold-built */
+#define AIR_FIXED 0.20f   /* internal room-air amount (K3 density scales it): subtle, hold-built */
 static uint32_t rng_state = 0x2545F491u;
 #define AIR_N 4096u
 static float air_buf[2][AIR_N];
@@ -425,7 +426,7 @@ void drone_init(void)
     chord_env = CHORD_PROF[0].atk_start;
     pick_env = 0.0f;
     par.gain = 0.65f; par.detune = 0.35f; par.trem_rate = 0.30f;
-    par.trem_depth = 0.10f; par.sub_vol = 0.5f; par.rev_wet = 0.12f; par.fb_time = 30.0f; par.swell = 0.35f; par.solo_vol = 0.75f; par.chord_vol = 1.0f;
+    par.trem_depth = 0.10f; par.sub_vol = 0.5f; par.rev_wet = 0.12f; par.fb_time = 30.0f; par.swell = 0.35f; par.solo_vol = 0.75f; par.chord_vol = 1.0f; par.fb_density = 1.0f;
     par_tgt = par;
     env_well = 0.0f; sag = 0.0f; spk_hp = 0.0f;
     trem_phase = 0.0f; air_lp_l = air_lp_r = 0.0f; air_w = 0;
@@ -598,7 +599,7 @@ void drone_render(float *lr, uint32_t n)
         fb_phase += dt / par.fb_time;                /* fade in over fb_time, out over fb_time */
         if (fb_phase >= 2.0f) fb_phase -= 2.0f;
         holdf = 0.45f + 0.55f * (fb_phase < 1.0f ? fb_phase : 2.0f - fb_phase);
-        air_eff_cur = 0.82f * AIR_FIXED * holdf;
+        air_eff_cur = 0.82f * AIR_FIXED * par.fb_density * holdf;
         air_fb = air_eff_cur;
         s1 = fm_sinf(gen_ph[0] * 6.2831853f);
         s2 = fm_sinf(gen_ph[1] * 6.2831853f);
@@ -631,7 +632,7 @@ void drone_render(float *lr, uint32_t n)
         }
         gen_sub_mult = 0.92f + 0.16f * (0.5f + 0.5f * s2);
         gen_g34 = 0.85f + 0.30f * (0.5f + 0.5f * s1);
-        air_wet = 0.55f * AIR_FIXED * holdf;
+        air_wet = 0.55f * AIR_FIXED * par.fb_density * holdf;
         sub_post = ((sub_down == 2) ? 0.13f : 0.19f) * par.sub_vol * 2.0f;  /* default 0.5 = half of before */
     }
     c_solo_lp = lp_coeff(sp->lp_hz);
@@ -682,6 +683,7 @@ void drone_render(float *lr, uint32_t n)
         par.swell += (par_tgt.swell - par.swell) * 0.002f;
         par.solo_vol += (par_tgt.solo_vol - par.solo_vol) * 0.002f;
         par.chord_vol += (par_tgt.chord_vol - par.chord_vol) * 0.002f;
+        par.fb_density += (par_tgt.fb_density - par.fb_density) * 0.002f;
 
         env_well += (1.0f - env_well) * c_env;
         chord_env += (1.0f - chord_env) * c_chord_atk;

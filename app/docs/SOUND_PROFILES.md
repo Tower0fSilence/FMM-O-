@@ -133,6 +133,12 @@ presets from 7/3 on are appended and append-only.
   550 Hz formant); no canonical doom reference — a parameterisation by analogy.
 - **Growl**: noise + vowel shaper (see README) — gated noise exciter through
   a 3-formant bank; morphing vowels.
+- **Sitar**: bright plucked attack with sympathetic-string shimmer and
+  javari-bridge buzz (parameterisation by analogy with the plucked/reed
+  profiles) → `SITAR`: fast 0.06 s bloom from 0.75, wide detuned pair
+  (1.6, sympathetic beating), buzz noise 0.14, metallic formants
+  +6/+4 dB @ 2800/4200 Hz. Fits the spiritual-jazz/raga side (Alice
+  Coltrane's tamboura-and-harp world) and the gagaku strata.
 - **Keyboards**: Bohren's organ/Rhodes/Mellotron world (→ `ORGAN`, `ORG PAD`)
   and the synth presence in Sunn O)))'s line-up (Moog player among the
   "seven oscillator" live band) → `KB LEAD`.
@@ -245,6 +251,7 @@ of specific songs.
 | 17 | ORGAN | Bohren church organ | triangle swell lead |
 | 18 | BLACK ONE | *Black One* (2005) (§6) | tremolo-picked lead, screech + hiss |
 | 19 | LIFE METAL | *Life Metal*/*Pyroclasts* (2019) (§6) | bright modal lead, tape clarity |
+| 20 | SITAR | sitar | bright pluck, javari buzz, sympathetic shimmer |
 
 ### Chord (FX button cycles, 0–6) — guitar/bass/pad families only
 

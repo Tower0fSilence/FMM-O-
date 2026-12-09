@@ -41,7 +41,7 @@
 #define DRONE_NCAB 6
 #define DRONE_CAB_TAPS 512u
 #define DRONE_NCHORD_INST 9
-#define DRONE_NSOLO_INST 20
+#define DRONE_NSOLO_INST 21
 #define DRONE_NVOWEL 5
 #define DRONE_GROWL_INST 4         /* index of GROWL in drone_solo_inst_name */
 
@@ -64,6 +64,7 @@ typedef struct {
     float swell;       /* 0..1 chord attack 0.05..6 s */
     float solo_vol;    /* 0..1 solo voice level into the amp */
     float chord_vol;   /* 0..1 chord stack level (SELECT knob) */
+    float fb_density;  /* 0..1 room feedback amount (K3 knob) */
 } drone_params_t;
 
 void drone_init(void);

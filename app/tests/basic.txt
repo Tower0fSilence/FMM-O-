@@ -67,15 +67,18 @@ wait 30
 expect struct 1
 expect chord 9
 expect solo 79
-# K1 is GAIN: two detents = +4
+# K1 is solo volume: default 96, two detents = +4
 turn K1 2
 wait 30
-expect gain 92
-# K4 is SUB level (default half), not AIR any more: one detent = +2
-expect subvol 64
+expect solovol 100
+# K4 cycles the solo instrument (like SEL): GROWL(4) -> BASSOON(5) and back
+expect soloinst 4
 turn K4 1
 wait 30
-expect subvol 66
+expect soloinst 5
+turn K4 -1
+wait 30
+expect soloinst 4
 # ARP cycles the granular reverb level: SUBTLE (1) -> MORE (2) -> BIG (3) -> OFF (0)
 expect rev 1
 tap ARP
@@ -118,7 +121,7 @@ expect vowel 1
 expect subdiv 2
 expect soloct 1
 expect struct 1
-expect gain 92
+expect solovol 100
 # MIDI: below C3 picks a chord (36..47 -> chords 0..11), above moves the solo by absolute pitch
 midi 90 30 64
 wait 30
@@ -192,3 +195,10 @@ expect chordvol 127
 turn SELECT -3
 wait 30
 expect chordvol 121
+# K2 = feedback timing knob (panel 0 = 30 s), K3 = feedback density
+turn K2 2
+wait 30
+expect fbknob 4
+turn K3 -2
+wait 30
+expect fbden 123

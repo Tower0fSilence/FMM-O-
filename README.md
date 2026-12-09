@@ -142,7 +142,7 @@ a few cents; every ~18–50 s an extension voice steps ±1–2 semitones and
 glides there (the chord's colour evolves, its identity doesn't); and the
 room-air feedback **fades slowly in and out** over the hold (triangle
 cycle: in over the fade time, back out over the same time, repeating) —
-the fade-in time is adjustable with the SEQ button (**30 s** / 60 / 120 /
+the fade-in time is adjustable with the **K2 knob** (30–480 s, log scale, default **30 s**) or stepped with the SEQ button (**30 s** / 60 / 120 /
 240 / 480 s, default 30 s, shown as `FB 30S` on screen). On top of that, a **slow swelling layer** keeps
 the sound breathing like a bow/feedback actually does: per-voice bow
 pressure (11–37 s periods, coherently shared) swells amplitude *and*
@@ -207,7 +207,7 @@ through the companion services); swapping the embedded set is a
 | EDIT button | cabinet IR |
 | ARP button | granular reverb level: OFF → SUBTLE (default) → MORE → BIG |
 | SEQ button | feedback fade-in time: 30S → 60S → 120S → 240S → 480S (default 30S) |
-| K1 / K2 / K3 / K4 | GAIN (amp drive) · DETUNE (max ±12¢/side) · TREM (rate 0.02–0.8 Hz, depth 10%) · SUB (sub-bass oscillator level; default = half) |
+| K1 / K2 / K3 / K4 | SOLO VOL · FB TIME (feedback fade-in 30–480 s, log) · FB DENSITY (room-feedback amount) · solo instrument (like SEL) |
 | SELECT knob | chord volume |
 | ALGO knob | stage next chord structure (engages on next left key) |
 | PRESET knob | chord timbre (guitar/bass/pad profiles) |
