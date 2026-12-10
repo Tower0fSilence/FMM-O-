@@ -378,16 +378,34 @@ static const float CHORD_ATK_SAT[DRONE_NCHORD_INST] = {
 };
 static const float CHORD_ATK_POST2[DRONE_NCHORD_INST] = {
     0.90f, 0.0f, 0.0f, 0.85f, 0.85f, 0.0f, 0.0f, 0.90f, 0.85f,
-};
+};   /* effected peak stage, but the strike is truncated to the click segment
+        (rt_fade ends at ~38 ms of source) so no sustained body buzzes */
 /* per-timbre post-clip lowpass (Hz, 0 = bypass): pre-clip shaping is erased
  * by the tanh ceiling at default gain, so guitar timbres are differentiated
  * after the final clip. E.BASS/PAD/SHO/ORG bypass (liked as-is). */
 static const float CHORD_POSTLP[DRONE_NCHORD_INST] = {
     2400.0f, 0.0f, 0.0f, 750.0f, 900.0f, 0.0f, 0.0f, 5200.0f, 3000.0f,
 };
-typedef struct { float pos, rate, gain, prev, age, rt_fade, delay, tb; int fam; uint8_t on; } atkplay_t;
+typedef struct { float pos, rate, gain, prev, age, rt_fade, delay, tb, f_tb, f_peak, f_fade; int fam; uint8_t on; } atkplay_t;
 static atkplay_t atk_so, atk_ch[4];   /* solo player + one chord-strike player per chord voice */
 static const float CHORD_ATKW[4] = {0.80f, 0.65f, 0.55f, 0.45f};   /* per-voice strike weights (root loudest) */
+static void atkplay_block(atkplay_t *p)   /* shaping factors once per render block, not per sample (CPU: exp/cos per sample on 4 chord players spiked chord presses out of time) */
+{
+    if (!p->on) {
+        p->f_tb = p->f_peak = p->f_fade = 1.0f;
+        return;
+    }
+    if (p->fam == ATK_FAM_PICK || p->fam == ATK_FAM_BASS || p->fam == ATK_FAM_HARP)
+        p->f_tb = 1.0f + 4.0f * p->tb * fm_exp2f(-p->pos * 0.0131f);
+    else
+        p->f_tb = 1.0f + 0.8f * fm_exp2f(-p->pos * 0.004f);
+    if (p->rt_fade > 0.0f) {
+        float t = p->age / p->rt_fade;
+        p->f_fade = t >= 1.0f ? 0.0f : 0.5f + 0.5f * fm_cosf(t * 3.14159265f);
+        p->f_peak = 1.0f + 2.5f * fm_exp2f(-p->age * 0.0005f);
+    } else
+        p->f_fade = p->f_peak = 1.0f;
+}
 static void atk_trigger(atkplay_t *p, int fam, float target_midi, float gain)
 {
     float rate;
@@ -411,6 +429,7 @@ static void atk_trigger(atkplay_t *p, int fam, float target_midi, float gain)
     p->rate = rate * (0.995f + 0.01f * rand01());   /* small round-robin humanisation */
     p->gain = gain * (0.85f + 0.3f * rand01());
     p->on = 1;
+    atkplay_block(p);
 }
 static float atkplay_next(atkplay_t *p)
 {
@@ -435,24 +454,20 @@ static float atkplay_next(atkplay_t *p)
      * click itself (first ~30 ms of source) gets boosted back to dominance.
      * Plucks also get edge emphasis (v - prev): the 11025 Hz boxcar decimation
      * smeared the pick snap, and the saturating amp masks plain level boosts. */
-    if (p->fam == ATK_FAM_PICK || p->fam == ATK_FAM_BASS || p->fam == ATK_FAM_HARP) {
-        v += 2.0f * (v - p->prev);
-        v *= 1.0f + 4.0f * p->tb * fm_exp2f(-p->pos * 0.0131f);
-    } else
-        v *= 1.0f + 0.8f * fm_exp2f(-p->pos * 0.004f);
+    if (p->fam == ATK_FAM_PICK || p->fam == ATK_FAM_BASS || p->fam == ATK_FAM_HARP)
+        v += 2.0f * (v - p->prev);   /* edge emphasis (cheap, per sample) */
+    v *= p->f_tb;   /* transient emphasis factor (per block) */
     p->prev = (float)f->data[i0] * (1.0f - frac) + (float)f->data[i0 + 1u] * frac;
     p->pos += p->rate;
     rem = (float)f->len - p->pos;
     if (rem < 220.0f)   /* ~20 ms raised tail fade: no click at slice end */
         v *= rem / 220.0f;
-    if (p->rt_fade > 0.0f) {   /* crossfade (chord layer): sample stretched into the drone, cosine-out over rt_fade samples */
-        float t = p->age / p->rt_fade;
-        if (t >= 1.0f) {
+    if (p->rt_fade > 0.0f) {   /* crossfade (chord layer): factors precomputed per block */
+        if (p->age >= p->rt_fade) {
             p->on = 0;
             return 0.0f;
         }
-        v *= 0.5f + 0.5f * fm_cosf(t * 3.14159265f);
-        v *= 1.0f + 2.5f * fm_exp2f(-p->age * 0.0005f);   /* pronounced strike peak in the first ~80 ms, then the crossfade takes over */
+        v *= p->f_fade * p->f_peak;
     }
     p->age += 1.0f;
     return v * (p->gain * (1.0f / 32768.0f));
@@ -710,8 +725,10 @@ void drone_init(void)
     { int cv; for (cv = 0; cv < 4; cv++) { atk_ch[cv].on = 0; atk_ch[cv].fam = -1; } }
     { int cv; for (cv = 0; cv < 4; cv++) {   /* boot chord gets its per-voice strike too */
         atk_trigger(&atk_ch[cv], CHORD_ATKFAM[chord_inst], chord_target_semi(cv + 1, 0.0f), CHORD_ATKGAIN[chord_inst]);
-        if (atk_ch[cv].on)
-            atk_ch[cv].rt_fade = (float)ATK_FAM[atk_ch[cv].fam].len * 0.85f / atk_ch[cv].rate;   /* fade completes before the slice ends: no step down to drone-only */
+        if (atk_ch[cv].on) {
+            float fl = 357.0f / atk_ch[cv].rate;   /* ~38 ms of source: the click segment only, body never plays */
+            atk_ch[cv].rt_fade = fl < 15435.0f ? fl : 15435.0f;
+        }
         atk_ch[cv].delay = (float)cv * 260.0f + rand01() * 120.0f;
     } }
     gen_ph[0] = gen_ph[1] = gen_ph[2] = 0.0f;
@@ -751,8 +768,10 @@ static void chord_atk_trigger(void)   /* chord strike: one recorded transient pe
     for (cv = 0; cv < 4; cv++) {
         if (cv < n) {
             atk_trigger(&atk_ch[cv], CHORD_ATKFAM[chord_inst], chord_target_semi(cv + 1, 0.0f), CHORD_ATKGAIN[chord_inst]);
-            if (atk_ch[cv].on)
-                atk_ch[cv].rt_fade = (float)ATK_FAM[atk_ch[cv].fam].len * 0.85f / atk_ch[cv].rate;   /* per-voice: fade done before slice end */
+            if (atk_ch[cv].on) {
+                float fl = 357.0f / atk_ch[cv].rate;   /* click segment only (~38 ms source), crossfaded into the drone */
+                atk_ch[cv].rt_fade = fl < 15435.0f ? fl : 15435.0f;
+            }
             atk_ch[cv].delay = (float)cv * 260.0f + rand01() * 120.0f;
         } else
             atk_ch[cv].on = 0;
@@ -1145,6 +1164,8 @@ void drone_render(float *lr, uint32_t n)
     c_solo_lp = lp_coeff(sp->lp_hz * atk_lp_jit * (1.0f + sa->bright * atk_hum_bright * atk_burst * atk_burst2));
     c_tail = tau_coeff(SOLO_TAIL_TAU[tail_inst]);
     c_chpost = CHORD_POSTLP[chord_inst] > 0.0f ? lp_coeff(CHORD_POSTLP[chord_inst]) : 1.0f;
+    atkplay_block(&atk_so);
+    atkplay_block(&atk_ch[0]); atkplay_block(&atk_ch[1]); atkplay_block(&atk_ch[2]); atkplay_block(&atk_ch[3]);
     c_hp = lp_coeff(20.0f);
     c_sag_a = lp_coeff(0.3f);      /* very slow AGC attack (~0.3 Hz): no motorboating; deep slow breathing instead */
     c_sag_r = lp_coeff(1.2f);      /* slow sag release: the amp breathes */

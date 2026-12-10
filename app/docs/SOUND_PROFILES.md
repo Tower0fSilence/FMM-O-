@@ -685,11 +685,15 @@ Tenth round (user report: dropped-object effect persists; add pan
 solo instruments):
 - Thud/fart balance: rate 0.0625 = sub thump (low-band share 0.31),
   rate 0.18 = detached buzz through saturation ("digital fart",
-  user-verified), 0.125 still buzzed. Attack shaping restored to the
-  round-8 balance the user liked verbatim (floor 0.0625, tb 1.0,
-  peak boost 2.5, SAT 6–14, POST2 0.85–0.9, PRE 4–5), keeping only
-  the structural fixes since (per-voice fade-before-slice-end,
-  complementary drone swell, sag-from-drone, CPU guards below).
+  user-verified), 0.125 still buzzed. Final balance: round-8 shaping
+  (floor 0.0625, tb 1.0, peak boost 2.5, SAT 6–14, POST2 0.85–0.9,
+  PRE 4–5) with the strike truncated to the click segment (~38 ms of
+  source, fade done by ~0.13 s) so the saturated body never sustains
+  into buzz, plus structural fixes (per-voice fade-before-slice-end,
+  complementary drone swell, sag-from-drone). Measured: attack bump
+  +4.3 dB, crest 2.18 (effected, not square, not dry), decay complete
+  by ~0.15 s. TREM PICK factory AM now max (depth 0.6 @ 11 Hz;
+  measured envelope AM 0.33).
   CPU: the round pushed the emulator out of time at
   240 MHz — sag detector no longer spends a tanh per sample (cheap
   clamped magnitude, drone-only as before), delay tap computed per

@@ -109,7 +109,7 @@ static void settings_defaults(void)
     { uint8_t *p4 = set.ipar[DRONE_GROWL_INST]; p4[0] = 120; p4[1] = 70; p4[2] = 20; p4[3] = 20; p4[4] = 100; p4[5] = 60; p4[6] = 60; }   /* GROWL: roar-voiced factory panels */
     { uint8_t *p12 = set.ipar[12]; p12[0] = 100; p12[1] = 45; p12[2] = 90; p12[3] = 70; p12[4] = 60; p12[5] = 25; p12[6] = 90; }   /* ANGEL CHOIR: detuned, vibrato, formant-voiced */
     { uint8_t *p13 = set.ipar[13]; p13[0] = 85; p13[1] = 40; p13[2] = 110; p13[3] = 35; p13[4] = 55; p13[5] = 40; p13[6] = 45; }   /* ETHEREAL: wide detune, breathy */
-    { uint8_t *p7 = set.ipar[7]; p7[4] = 90; }   /* TREM PICK: factory AM up (11 Hz tremolo picking out of the box) */
+    { uint8_t *p7 = set.ipar[7]; p7[4] = 127; }   /* TREM PICK: factory AM max (11 Hz tremolo picking, depth 0.6) */
     set.cab = 0; set.cab_solo = 0; set.fund = 0;
     set.solo_key = 0;
     set.chord_inst = 0; set.solo_inst = 0;
