@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fmm-o: FMM-O))) manual</title>
+<meta name="description" content="FMM-O))) manual for fmm-o, a firmware for the M-VAVE FM-1.">
+<style>
+/* paper and ink: warm white paper, ink-blue type, vermilion for what is played, mustard for asides; a shade of the
+   paper for code and callouts (CTL-1's; a firmware may restyle its site) */
+:root {
+  --paper: #fbf8f1; --sheet: #efe9dc; --rule: #ddd4c2; --ink: #1e2b5a; --muted: #5d6585;
+  --hot: #e5482e; --hot-t: #f8d3c9; --cool: #d9a21b; --cool-t: #f5e4b8;
+  --hot-ink: #c23a22;                                 /* the vermilion as text: 4.5:1 on the paper */
+  color-scheme: light;
+}
+body {
+  background: var(--paper); color: var(--ink); margin: 0;
+  font: 400 17px/1.6 "Helvetica Neue", Helvetica, Arial, sans-serif;
+  padding-inline: 16px; padding-block: 32px 64px;
+}
+main { max-width: 46rem; margin: 0 auto; }
+.page > .site { max-width: 46rem; margin-inline: auto; }
+main:focus { outline: none; }
+h1, h2, h3 { font-family: inherit; text-wrap: balance; line-height: 1.2; }
+h1 { font-size: 2.2rem; font-weight: 700; margin: 0 0 .4rem; letter-spacing: .02em; }
+h2 { font-size: 1.3rem; font-weight: 700; margin: 3rem 0 .8rem; padding-top: .8rem; border-top: 2px solid var(--ink); }
+h2 .num { color: var(--hot); margin-right: .5em; font-variant-numeric: tabular-nums; }
+h3 { font-size: 1.1rem; font-weight: 700; margin: 2rem 0 .5rem; }
+p, li { max-width: 65ch; }
+p { margin: 0 0 1rem; }
+ul, ol { padding-left: 1.3rem; margin: 0 0 1rem; }
+li { margin: .2rem 0; }
+li::marker { color: var(--hot); }
+strong { font-weight: 700; }
+a { color: var(--ink); text-decoration-color: var(--hot); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+a:hover { background: var(--hot-t); }
+:focus-visible { outline: 3px solid var(--hot-ink); outline-offset: 2px; }
+.skip { position: absolute; left: 16px; top: -100px; background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: 0 0 6px 6px; z-index: 1; }
+.skip:focus { top: 0; }
+code, pre { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .86em; }
+code { background: var(--sheet); padding: .08em .35em; border-radius: 3px; }
+pre { background: var(--sheet); border-radius: 6px; padding: 14px 16px; overflow-x: auto; line-height: 1.45; margin: 0 0 1.2rem; }
+pre code { background: none; padding: 0; font-size: inherit; }
+hr { display: none; }
+.table { overflow-x: auto; margin: 0 0 1.3rem; }
+table { border-collapse: collapse; width: 100%; font-size: .95rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; vertical-align: top; padding: .45rem .7rem .45rem 0; border-bottom: 1px solid var(--rule); }
+th { font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: .78rem; color: var(--muted); border-bottom: 2px solid var(--ink); }
+td:first-child { white-space: nowrap; }
+.lede { margin-bottom: 1.6rem; }
+.status { background: var(--sheet); border-radius: 6px; padding: 12px 16px; }
+.status p { margin: 0; }
+.site { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1.2rem; margin: 0 0 1.6rem; padding-bottom: .5rem; border-bottom: 2px solid var(--ink); }
+.site .home { font-size: 1.1rem; font-weight: 700; letter-spacing: .04em; color: var(--ink); text-decoration: none; }
+.site .home:hover { color: var(--hot-ink); background: none; }
+.site nav { margin-left: auto; display: flex; flex-wrap: wrap; gap: .2rem 1rem; font-size: .92rem; }
+.site nav a { color: var(--ink); text-underline-offset: 3px; }
+.site nav a[aria-current] { text-decoration: none; color: var(--hot-ink); }
+a.home { color: inherit; text-decoration: none; }
+a.home:hover { background: none; color: var(--hot-ink); }
+main > a.home { display: inline-block; font-size: .9rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 .4rem; }
+.callout { border-left: 4px solid var(--cool); background: var(--cool-t); padding: 10px 16px; margin: 0 0 1.2rem; max-width: 65ch; border-radius: 0 6px 6px 0; }
+.callout p { margin: 0; }
+details { background: var(--sheet); border-radius: 6px; padding: 0 16px; margin: 0 0 1.2rem; }
+details > summary { cursor: pointer; padding: 10px 0; }
+details[open] > summary { margin-bottom: .4rem; }
+details > :last-child { margin-bottom: 1rem; }
+.swatch { display: inline-block; width: .7em; height: .7em; margin-right: .4em; vertical-align: .02em; }
+nav.contents ol { columns: 2 14rem; column-gap: 2rem; padding-left: 1.3rem; }
+.figs { display: flex; flex-wrap: wrap; gap: 20px; margin: .4rem 0 1.6rem; }
+figure { margin: 0; flex: 0 1 auto; }
+figure img { display: block; max-width: 100%; height: auto; }
+figure.shot img { width: 300px; image-rendering: pixelated; border-radius: 4px; box-shadow: 0 0 0 1px var(--rule); }
+figure.wide { flex-basis: 100%; }
+figure.wide img { width: 100%; }
+figcaption { color: var(--muted); font-size: .88rem; margin-top: .4rem; max-width: 300px; }
+figure.wide figcaption { max-width: none; }
+nav.contents li { break-inside: avoid; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<div class="page">
+<main id="content" tabindex="-1">
+<a class="home" href="../">fmm-o</a>
+<h1>FMM-O))) manual</h1>
+<div class="figs"><figure class="shot"><img src="img/screen-ready.png" alt="FMM-O))) home screen" loading="lazy"><figcaption>FMM-O))) home screen: chord left, solo right</figcaption></figure></div>
+<p>FMM-O))) is an always-on drone instrument for the M-VAVE FM-1, built from fm1-base and the Felucca hardware layer. It recreates the Sunn O))), Sleep, OM, Electric Wizard, Melvins and My Dying Bride sound worlds: a sampled guitar chord stack tuned down to E1, through a saturated, sagging amp and real cabinet impulses, plus a separate solo instrument on the right-hand keys. Research behind every timbre: <code>docs/SOUND_PROFILES.md</code>.</p>
+<p><strong>It boots silent</strong> — no chord or solo sounds until the first key press starts that side (the restored panel is shown and ready). <strong>There is no note-off.</strong> Press a key and that chord or solo note sustains until the next key replaces it. Releasing a key does not stop the sound (duo and slide releases are described below); pressing the active key again fades that side out, and any key on that side fades it back in.</p>
+<h2 id="the-keyboard-is-split-in-two">The keyboard is split in two</h2>
+<ul><li><strong>Left keys (0–11) are fundamentals only</strong> — twelve notes chromatic from E1 (E, F, F#, G, …). The chord <strong>structure</strong> (voicing) never changes when you press them; every chord note follows the fundamental. Voices glide to the new root in about half a second.</li><li><strong>Right keys (12–26) are solo only</strong> — a sustaining lead voice from its own fixed base (B3 + key + 12 × solo octave, plus a per-instrument register offset). The solo is a separate instrument: chord changes, structure changes and chord timbre never retune or restart it, and solo changes never touch the chord.</li></ul>
+<h3 id="solo-playing-modes-space-page">Solo playing modes (SPACE page)</h3>
+<ul><li><strong>HIT</strong> (default): every key press re-attacks. Press a second key while holding the first and the first note keeps sounding underneath as a sustained second voice (<strong>duo</strong>, max 2 voices); releasing the second key lets it ring out under the first, releasing the top key returns legato to a still-held key.</li><li><strong>SLIDE</strong>: legato — new keys glide to the new pitch with no re-attack, monophonic.</li></ul>
+<h2 id="pages-and-knobs">Pages and knobs</h2>
+<p>The <strong>FX</strong> button cycles five pages: <strong>home → FX → chord → SPACE → reverb → home</strong>. <strong>HOME</strong> returns to the home page (and unmutes both sections); pressing HOME again on the home page resets structure and fundamental to E5. Holding <strong>SEL</strong> while turning any value knob turns in coarse steps (×5).</p>
+<h3 id="home-page-the-performance-surface">Home page (the performance surface)</h3>
+<div class="table" tabindex="0" role="region" aria-label="Table: Home page (the performance surface) (Knob, Action)"><table><thead><tr><th>Knob</th><th>Action</th></tr></thead><tbody><tr><td>SELECT</td><td>chord volume</td></tr><tr><td>ALGO</td><td>chord structure, immediate (36 voicings, no staging)</td></tr><tr><td>PRESET</td><td>chord timbre (9 profiles)</td></tr><tr><td>K1</td><td>solo volume</td></tr><tr><td>K2</td><td>solo octave 0–2</td></tr><tr><td>K3</td><td>room-feedback density</td></tr><tr><td>K4</td><td>solo instrument (like SEL)</td></tr></tbody></table></div>
+<h3 id="fx-page-solo-timbre-editor">FX page — solo timbre editor</h3>
+<p>Every knob edits the <strong>current solo instrument</strong>; edits are stored per instrument (15 panels): SELECT LP · ALGO DRIVE · PRESET DETUNE · K1 VIBRATO · K2 AM · K3 NOISE · K4 FORMANT. Instruments ship with clean factory bases (a few — GROWL, SCREAM, BAR.SAX, BASSOON, FUZZ DOOM, MDB CLEAN — ship voiced).</p>
+<h3 id="chord-page">Chord page</h3>
+<p>SELECT chord volume · ALGO structure · PRESET chord timbre · K1 fundamental · K2 sub-bass level · K3 sub divider f/2–f/4 · K4 amp saturation.</p>
+<h3 id="space-page">SPACE page</h3>
+<p>SELECT chord pan (±50%) · ALGO solo pan (±50%) · PRESET delay time (30–440 ms) · K1 delay level · K2 glide HIT/SLIDE toggle · K3 duophonic on/off · K4 room-feedback fade time (30–480 s).</p>
+<h3 id="reverb-page">Reverb page</h3>
+<p>One shared granular reverb engine for both sections: SELECT chord wet · ALGO solo wet · PRESET grain size · K1 density · K2 pitch · K3 spread · K4 damp.</p>
+<h2 id="buttons">Buttons</h2>
+<div class="table" tabindex="0" role="region" aria-label="Table: Buttons (Button, Action)"><table><thead><tr><th>Button</th><th>Action</th></tr></thead><tbody><tr><td>FX</td><td>cycle pages (above)</td></tr><tr><td>SEL</td><td>solo instrument +1 (pitch-continuous switching)</td></tr><tr><td>ENV</td><td>sub-bass oscillator f/2 ↔ f/4</td></tr><tr><td>LFO</td><td>solo octave cycle 0→1→2→0 (K2/OCT± set it directly)</td></tr><tr><td>GLO</td><td>growl vowel cycle AH→EH→EE→OH→OO (also advances on each new GROWL key)</td></tr><tr><td>EDIT</td><td>chord-section cabinet IR (6 IRs)</td></tr><tr><td>SEQ</td><td>solo-section cabinet IR (6 IRs, independent)</td></tr><tr><td>ARP</td><td>chord reverb preset OFF→SUBTLE→MORE→BIG</td></tr><tr><td>OCT− / OCT+</td><td>solo octave down/up (stock FM-1 semantics; structure is ALGO)</td></tr><tr><td>SAVE</td><td>store the panel (LED lit while unsaved changes exist)</td></tr><tr><td>HOME</td><td>home page + unmute; again on home page: reset to E5</td></tr><tr><td>MASTER</td><td>volume</td></tr></tbody></table></div>
+<p>MIDI mirrors the split: notes below C3 (48) select fundamentals, notes at or above C3 set the solo by absolute pitch. Note-offs release the solo only in the duo/slide senses above; the last note always drones on.</p>
+<h2 id="instruments">Instruments</h2>
+<p><strong>Chord timbres</strong> (PRESET knob; guitar/bass/pad families only): E.GUITAR, E.BASS, PAD, SUNN GTR, FUZZ GTR, SHO PAD, ORG PAD, BLACK ONE, LIFE METAL. A sine sub-bass oscillator always tracks the fundamental at f/2 or f/4 (ENV), independent of timbre.</p>
+<p><strong>Solo instruments</strong> (SEL/K4; each in its own register, switching keeps the sounding pitch): E.GUITAR, E.BASS, CELLO, BAR.SAX, GROWL, BASSOON, SUNN BOW, TREM PICK, FUZZ DOOM, ORGAN, SITAR, SCREAM, ANGEL CHOIR, ETHEREAL, MDB CLEAN (My Dying Bride-reference clean guitar: fingerpicked attack, modulated chorus, long ring, patch delay/reverb — see <code>docs/SOUND_PROFILES.md</code> §2c).</p>
+<h2 id="chord-structures-36-algo-order">Chord structures (36, ALGO order)</h2>
+<p><code>5, m, mpent, phr, blues, m7b5, mb5, 5b5, dor, sus4, sus2, -Yo5, -Yo, -In, dim, aug, m#5, 7b5, -Yo9, m9, m13, maj9, maj7#11, -Clus1, -In5, 7#9, 7b9, maj#11, 7#5, maj9#11, quart, m11, -Clus2, -Clus3, wtone, clus</code> — doom-metal usage first, across doom, stoner, sludge, gagaku, doom jazz, psych, prog, spiritual, fusion and free-jazz categories.</p>
+<h2 id="sound">Sound</h2>
+<p>Chord voices play a real CC0 EBow guitar loop, pitch-tracked per voice; solo voices are Karplus–Strong plucks (excited by real recorded attacks) or oscillator/reed/formant voices, all with sampled/recorded-modelled attacks. Both sections run through per-section saturated amp + sag into their own cabinet IR (real measured CC0 cabinet responses, 128 taps at 5512 Hz), then a shared granular reverb (separate wet per section) and a 30–440 ms feedback delay on the solo. Held chords evolve over minutes: detune/brightness/drive drift, an extension voice wanders a semitone or two, and the room feedback fades in and out on the FB TIME cycle — the chord's identity never changes on its own. The screen's HOLD clock shows how long the current chord has been held.</p>
+<h2 id="saving-backup-and-restore">Saving, backup and restore</h2>
+<p><strong>SAVE</strong> stores the whole panel (knobs, pages, per-instrument FX edits) to the FM-1; the SAVE LED stays lit while changes are unsaved. Over USB you can also back up and restore the saved settings from the backup page (<code>backup/</code> on the site, Chrome/Edge) or with <code>fm1_backup.py</code> from fm1-base, and keep the settings as a file through the companion page. Restoring replaces all saved settings with the backup's.</p>
+<h2 id="try-it-and-install">Try it and install</h2>
+<ul><li>Browser emulator (<code>emu/</code> on the site) — the same code in WASM; no hardware needed.</li><li>Install page (<code>install/</code>) — flashes the firmware over USB from Chrome/Edge and can put M-VAVE's firmware back. If an install is interrupted (cable pulled, browser closed), the unit stays in update mode with the loader intact: reconnect and press Install again to resume/finish — see <code>docs/RELEASE.md</code>.</li><li>Backup page (<code>backup/</code>) — save/restore your settings over USB.</li></ul>
+</main>
+</div>
+</body>
+</html>
