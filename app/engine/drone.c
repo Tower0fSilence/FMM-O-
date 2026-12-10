@@ -727,7 +727,8 @@ void drone_init(void)
         atk_trigger(&atk_ch[cv], CHORD_ATKFAM[chord_inst], chord_target_semi(cv + 1, 0.0f), CHORD_ATKGAIN[chord_inst]);
         if (atk_ch[cv].on) {
             float fl = 357.0f / atk_ch[cv].rate;   /* ~38 ms of source: the click segment only, body never plays */
-            atk_ch[cv].rt_fade = fl < 15435.0f ? fl : 15435.0f;
+            if (fl > 1764.0f && chord_inst != 1) fl = 1764.0f;   /* guitars: ~40 ms attack envelope (E.BASS keeps its longer strike) */
+            atk_ch[cv].rt_fade = fl;
         }
         atk_ch[cv].delay = (float)cv * 260.0f + rand01() * 120.0f;
     } }
@@ -770,7 +771,8 @@ static void chord_atk_trigger(void)   /* chord strike: one recorded transient pe
             atk_trigger(&atk_ch[cv], CHORD_ATKFAM[chord_inst], chord_target_semi(cv + 1, 0.0f), CHORD_ATKGAIN[chord_inst]);
             if (atk_ch[cv].on) {
                 float fl = 357.0f / atk_ch[cv].rate;   /* click segment only (~38 ms source), crossfaded into the drone */
-                atk_ch[cv].rt_fade = fl < 15435.0f ? fl : 15435.0f;
+                if (fl > 1764.0f && chord_inst != 1) fl = 1764.0f;   /* guitars: ~40 ms attack envelope */
+                atk_ch[cv].rt_fade = fl;
             }
             atk_ch[cv].delay = (float)cv * 260.0f + rand01() * 120.0f;
         } else

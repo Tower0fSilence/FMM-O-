@@ -717,6 +717,12 @@ solo instruments):
   DLY LVL); settings magic FMOL. Host suite 96 checks pass incl.
   space-page and new-instrument walk expects.
 
+Eleventh round (user request: ~40 ms attack envelope for chord
+guitars): guitar-timbre strikes now complete their crossfade in
+40 ms real time (E.BASS keeps its longer liked strike). Measured:
+strike confined to the first ~50 ms (crest 2.35–2.40, effected),
+steady drone immediately after, no sustained buzz plateau.
+
 ## Sources
 
 - Guitar World, Sunn O))) gear interview (drop A, Travis Bean, RAT/Life Pedal, Model T wall) — guitarworld.com/artists/guitarists/sunn-o-stephen-omalley-greg-anderson
