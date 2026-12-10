@@ -807,8 +807,8 @@ for unique soundings):
 Controls revision (user request: tight, user-friendly, easy to access
 and remember): home page is now the performance surface — SELECT chord
 vol, ALGO structure (immediate, staging abolished), PRESET chord timbre,
-K1 solo vol, K2 solo octave, K3 FB density, K4 solo instrument — with a
-persistent legend line under the note names. Set-and-forget parameters
+K1 solo vol, K2 solo octave, K3 FB density, K4 solo instrument.
+Set-and-forget parameters
 moved off the home knobs: FB TIME to the SPACE page (K4). Page cycle
 reordered home → FX → chord → SPACE → reverb so pans/delay/glide are
 three taps away. HOME button now goes to the home page and unmutes

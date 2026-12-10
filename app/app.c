@@ -1150,9 +1150,6 @@ static void draw(void)
         solo_text(n);
         cv_text(180 - text_w(&FONT_L, n) / 2, 44, &FONT_L, n, C_HI);
         cv_text(180 - text_w(&FONT_L, n) / 2 + 1, 44, &FONT_L, n, C_HI);
-        /* home knob legend (encoder order left-to-right as on the panel) */
-        cv_text(120 - text_w(&FONT_B, "CH VOL - STRUCT - TIMBRE") / 2, 88, &FONT_B, "CH VOL - STRUCT - TIMBRE", C_LINE);
-        cv_text(120 - text_w(&FONT_B, "SO VOL - OCT - FB - INST") / 2, 106, &FONT_B, "SO VOL - OCT - FB - INST", C_LINE);
     }
     cv_blit(0, 48);
 
