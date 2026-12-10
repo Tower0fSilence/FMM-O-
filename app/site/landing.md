@@ -2,8 +2,8 @@
 
 FMM-O))) is an always-on drone instrument for the M-VAVE FM-1: an ultra-low
 chord stack driven into a saturated, sagging amp, with slow tremolo and room
-feedback — a pocket recreation of the Sunn O))) sound world. It starts droning
-the moment it boots; keys and knobs move the root, the voicing and the amp.
+feedback — a pocket recreation of the Sunn O))) sound world. It boots silent; the
+first key starts the drone, and keys and knobs then move the root, the voicing and the amp.
 
 ![The FMM-O))) screen](manual/img/screen-ready.png "FMM-O))) on the FM-1's screen")
 

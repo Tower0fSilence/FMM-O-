@@ -44,6 +44,34 @@ Publishing needs the GitHub repository, which does not exist yet.
   and serve `app/build/site` statically. Needs a release package
   (step above) — the generator refuses dev identities.
 
+## Chip versions + install interruption safety (verified 2026-12-10)
+
+- **Both FM-1 flash parts**: stock units carry a Puya P25Q80
+  (JEDEC `856014`); newer units a UC25HQ80 (`B36014`, same 1 MiB SPI
+  NOR). The platform boot accepts exactly these two
+  (`device/fm1_flash_ok.h`, `FM1B_FLASH_JEDEC_OK`, used in
+  `main_fm1.c`'s boot check); both constants are present in the
+  built ELF, and the generated `firmware.json` lists both in
+  `hardware.flash`. The update loader and installers
+  (`fm1_install.py`, web installer) speak the same protocol to
+  either part — one package serves both versions. A firmware that
+  only knew the Puya would refuse to update on UC units; ours
+  does not.
+- **Interrupted installs do not brick**: the running firmware only
+  *stages* the update loader (staging area `0xE0000..0xE4FFF`); the
+  loader then writes the app region and commits. The boot loader /
+  chip update mode is never overwritten by an app install, and the
+  web installer *resumes* an interrupted write (`up.resume`) — the
+  unit stays in update mode until finished, so: reconnect, press
+  Install again. Repeated failed boots fall back through safe mode
+  to the chip's own update mode (bootguard in `main_fm1.c`), and
+  `fm1_rescue.py` (felucca-bsp tools) recovers a unit that will not
+  start at all. Saved settings ride on CRC-checked A/B copies
+  (torn write → older valid copy; our settings layer re-validates
+  ranges/magic and falls back to defaults). As always: do not pull
+  USB/power mid-write if you can avoid it, and keep a backup
+  (`backup/` page) before updating across versions.
+
 ## Metadata (already in place)
 
 - `app/fm1.toml`: `install` page URL, `screenshot`

@@ -141,6 +141,10 @@ void app_init(void)
     drone_init();
     settings_load();
     apply_panel();
+    chord_muted = 1;   /* silent boot: the restored panel is ready but nothing sounds */
+    solo_muted = 1;    /* until the first key press on that side unmutes it */
+    drone_set_chord_mute(1);
+    drone_set_solo_mute(1);
     panicked = 0;
 }
 

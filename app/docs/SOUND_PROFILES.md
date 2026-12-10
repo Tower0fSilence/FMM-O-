@@ -1006,7 +1006,11 @@ differ strongly (mid share 0.32 vs 0.76); steady levels and peaks
 unchanged (≤0.17) on every instrument. Factory formant panels were
 designed for the intended gains, so no retuning was needed beyond
 keeping them (all are user-adjustable on the FX page, and now
-actually work).
+actually work). Silent boot (user request): the engine starts
+chord/solo-muted with both fades at 0 — digital silence until the
+first key press on that side (verified by capture: peak exactly 0
+with no keys, full level from the first press; solo unmute now
+strikes instantly like the chord side instead of fading in).
 
 ## Sources
 

@@ -5,9 +5,10 @@ and its neighbouring worlds — Sleep, OM, Electric Wizard, Melvins and
 Crowbar doom/stoner/sludge, doom jazz, gagaku, fusion, prog, psych,
 spiritual and free jazz (see `app/docs/SOUND_PROFILES.md`):
 an ultra-low chord stack driven into a saturated, sagging amp, with slow
-tremolo, room feedback and switchable cabinet IRs. Turn it on and it is
-already droning; the keyboard only moves it. **Nothing releases** — chords and
-solo notes sustain until the next one is pressed.
+tremolo, room feedback and switchable cabinet IRs. It boots silent — no
+chord or solo sounds until the first key press starts that side (the
+restored panel is shown and ready). **Nothing releases** — once started,
+chords and solo notes sustain until the next one is pressed.
 
 **Status: v2.** The split keyboard, chord palette with instrument timbres,
 solo voices, sub-bass divider and cabinet IRs are implemented and

@@ -803,6 +803,8 @@ void drone_init(void)
     pick_env = 0.0f;
     strike_env = 1.0f;   /* boot chord blooms like a strike */
     solo_held = 0; slot1_idx = -1; tail_held = 0;
+    chord_muted = 1; solo_muted = 1;
+    fade_ch = 0.0f; fade_so = 0.0f;   /* silent boot: no chord or solo sounds until the first key press unmutes (app-owned flags mirror this) */
     main_gain = 1.0f; main_gain_tgt = 1.0f;
     glide_mode = 0; duo_on = 1;
     par.gain = 0.65f; par.detune = 0.35f; par.trem_rate = 0.30f;
@@ -1068,6 +1070,7 @@ void drone_set_solo_mute(int on)   /* same solo key again: fade the solo out/in 
 {
     solo_muted = on ? 1 : 0;
     if (!solo_muted) {
+        fade_so = 1.0f;   /* strike from silence like the chord side: the first key (incl. at boot) attacks at full level, no 1.5 s fade-in swell */
         solo_tail_capture();
         solo_retarget_atk();
     }

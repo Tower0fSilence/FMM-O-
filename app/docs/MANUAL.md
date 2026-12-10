@@ -9,7 +9,9 @@ guitar chord stack tuned down to E1, through a saturated, sagging amp and
 real cabinet impulses, plus a separate solo instrument on the right-hand
 keys. Research behind every timbre: `docs/SOUND_PROFILES.md`.
 
-**There is no note-off.** Press a key and that chord or solo note sustains
+**It boots silent** — no chord or solo sounds until the first key press
+starts that side (the restored panel is shown and ready). **There is
+no note-off.** Press a key and that chord or solo note sustains
 until the next key replaces it. Releasing a key does not stop the sound
 (duo and slide releases are described below); pressing the active key
 again fades that side out, and any key on that side fades it back in.
@@ -154,4 +156,7 @@ Restoring replaces all saved settings with the backup's.
 - Browser emulator (`emu/` on the site) — the same code in WASM; no hardware needed.
 - Install page (`install/`) — flashes the firmware over USB from
   Chrome/Edge and can put M-VAVE's firmware back.
+  If an install is interrupted (cable pulled, browser closed), the unit
+  stays in update mode with the loader intact: reconnect and press
+  Install again to resume/finish — see `docs/RELEASE.md`.
 - Backup page (`backup/`) — save/restore your settings over USB.
