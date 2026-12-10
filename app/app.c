@@ -23,7 +23,7 @@
  * host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 
-#define SET_MAGIC 0x464D4F4Bu            /* "FMOK" */
+#define SET_MAGIC 0x464D4F4Cu            /* "FMOL" (bumped: pan/delay fields + 2 solo instruments) */
 typedef struct {
     uint32_t magic;
     uint8_t solo_vol, chord_vol, fb_knob, fb_den;   /* panel values 0..127 (home knobs) */
@@ -37,6 +37,7 @@ typedef struct {
     uint8_t solo_oct;                    /* solo's own octave steps, 0..2 */
     uint8_t growl_vowel;                 /* growl vowel shaper: 0..4 (AH EH EE OH OO) */
     uint8_t rev;                         /* granular reverb level: 0 off, 1 subtle (default), 2 more, 3 big */
+    uint8_t ch_pan, so_pan, dly_time, dly_lvl;   /* space page: pans (64 = center) + solo delay */
     int8_t struct_pend;                  /* staged structure (ALGO knob), engages on next left key */
     int8_t struct_idx;                   /* engaged chord structure (voicing) 0..27 */
 } settings_t;
@@ -80,6 +81,10 @@ static void apply_panel(void)
     p.chord_vol = (float)set.chord_vol / 127.0f;
     p.fb_density = (float)set.fb_den / 127.0f;
     p.dist = (float)set.sat / 127.0f;    /* amp saturation (chord-page K4) */
+    p.ch_pan = ((float)set.ch_pan - 64.0f) / 128.0f;   /* -0.5..+0.49 (max 50% travel) */
+    p.so_pan = ((float)set.so_pan - 64.0f) / 128.0f;
+    p.dly_time = 0.03f + (float)set.dly_time / 127.0f * 0.19f;   /* 30..220 ms */
+    p.dly_lvl = (float)set.dly_lvl / 127.0f * 0.9f;
     drone_params(&p);
     drone_set_fundamental(set.fund);
     drone_set_solo_key(set.solo_key);
@@ -100,19 +105,22 @@ static void settings_defaults(void)
     set.solo_vol = 96; set.chord_vol = 127; set.fb_knob = 0; set.fb_den = 127;
     set.rev_knob = 38; set.sat = 88; set.srev_knob = 38; set.gr_size = 59; set.gr_density = 59; set.gr_pitch = 64; set.gr_spread = 127; set.gr_damp = 42; set.sub_vol = 64;
     { int j; for (j = 0; j < DRONE_NSOLO_INST; j++) { set.ipar[j][0] = 120; set.ipar[j][1] = 52; set.ipar[j][2] = set.ipar[j][3] = set.ipar[j][4] = set.ipar[j][5] = set.ipar[j][6] = 0; } }
-    { uint8_t *p11 = set.ipar[DRONE_NSOLO_INST - 1]; p11[0] = 100; p11[1] = 70; p11[2] = 20; p11[3] = 30; p11[4] = 90; p11[5] = 105; p11[6] = 127; }   /* SCREAM: voiced factory panels */
+    { uint8_t *p11 = set.ipar[DRONE_SCREAM_INST]; p11[0] = 100; p11[1] = 70; p11[2] = 20; p11[3] = 30; p11[4] = 90; p11[5] = 105; p11[6] = 127; }   /* SCREAM: voiced factory panels */
     { uint8_t *p4 = set.ipar[DRONE_GROWL_INST]; p4[0] = 120; p4[1] = 70; p4[2] = 20; p4[3] = 20; p4[4] = 100; p4[5] = 60; p4[6] = 60; }   /* GROWL: roar-voiced factory panels */
+    { uint8_t *p12 = set.ipar[12]; p12[0] = 100; p12[1] = 45; p12[2] = 90; p12[3] = 70; p12[4] = 60; p12[5] = 25; p12[6] = 90; }   /* ANGEL CHOIR: detuned, vibrato, formant-voiced */
+    { uint8_t *p13 = set.ipar[13]; p13[0] = 85; p13[1] = 40; p13[2] = 110; p13[3] = 35; p13[4] = 55; p13[5] = 40; p13[6] = 45; }   /* ETHEREAL: wide detune, breathy */
     set.cab = 0; set.cab_solo = 0; set.fund = 0;
     set.solo_key = 0;
     set.chord_inst = 0; set.solo_inst = 0;
     set.sub_down = 1; set.solo_oct = 0; set.growl_vowel = 0;
     set.rev = 1;   /* subtle granular reverb by default */
+    set.ch_pan = 64; set.so_pan = 64; set.dly_time = 64; set.dly_lvl = 40;   /* pans centered; delay subtle */
     set.struct_idx = 0; set.struct_pend = 0;
 }
 static void settings_load(void)
 {
     if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC
-        || set.solo_vol > 127u || set.chord_vol > 127u || set.fb_knob > 127u || set.fb_den > 127u || set.sat > 127u || set.sub_vol > 127u || set.rev_knob > 127u || set.srev_knob > 127u || set.gr_size > 127u || set.gr_density > 127u || set.gr_pitch > 127u || set.gr_spread > 127u || set.gr_damp > 127u
+        || set.solo_vol > 127u || set.chord_vol > 127u || set.fb_knob > 127u || set.fb_den > 127u || set.sat > 127u || set.sub_vol > 127u || set.rev_knob > 127u || set.srev_knob > 127u || set.gr_size > 127u || set.gr_density > 127u || set.gr_pitch > 127u || set.gr_spread > 127u || set.gr_damp > 127u || set.ch_pan > 127u || set.so_pan > 127u || set.dly_time > 127u || set.dly_lvl > 127u
         || set.cab >= DRONE_NCAB || set.cab_solo >= DRONE_NCAB || set.fund >= DRONE_NFUND
         || set.solo_key > 28u || set.chord_inst >= DRONE_NCHORD_INST || set.solo_inst >= DRONE_NSOLO_INST
         || set.sub_down < 1u || set.sub_down > 2u || set.solo_oct > 2u || set.growl_vowel >= DRONE_NVOWEL || set.rev > 3u
@@ -448,6 +456,26 @@ static void chord_knob(int32_t k, int32_t e)   /* chord page: every encoder is a
     }
 }
 
+static void space_knob(int32_t k, int32_t e)   /* SPACE page: per-section pan (max +-50%) + solo delay */
+{
+    static const char *const SP_ROW[4] = {"CH PAN", "SO PAN", "DLY TIME", "DLY LVL"};
+    char t[12];
+    uint8_t *pp = (k == EN_SELECT) ? &set.ch_pan : (k == EN_ALGO) ? &set.so_pan
+                : (k == EN_PRESET) ? &set.dly_time : (k == EN_K1) ? &set.dly_lvl : 0;
+    if (!pp)
+        return;
+    *pp = (uint8_t)clampi((int32_t)*pp + 2 * (e > 0 ? 1 : -1), 0, 127);
+    fx_hi = (uint8_t)k;
+    set_dirty = 1;
+    apply_panel();
+    if (k == EN_SELECT || k == EN_ALGO)
+        int_text((int32_t)*pp - 64, t);   /* -64..63 ~= -50%..+50% */
+    else if (k == EN_PRESET)
+        int_text((int32_t)(30.0f + (float)*pp / 127.0f * 190.0f + 0.5f), t);   /* ms */
+    else
+        int_text(*pp, t);
+    app_say(SP_ROW[k], t);
+}
 static void rev_knob_fn(int32_t k, int32_t e)   /* REVERB page: granular parameters, wet per section */
 {
     static const char *const REVROW[7] = {"CH.WET", "SO.WET", "SIZE", "DENSITY", "PITCH", "SPREAD", "DAMP"};
@@ -494,10 +522,10 @@ static void input(void)
         uint32_t bit = 1u << k;
         if (!(btn & bit) || (ui.btn & bit))
             continue;
-        if (k == B_FX) {   /* cycle pages: home -> FX -> chord -> home */
-            page_mode = (uint8_t)((page_mode + 1) % 4);
+        if (k == B_FX) {   /* cycle pages: home -> FX -> chord -> reverb -> space -> home */
+            page_mode = (uint8_t)((page_mode + 1) % 5);
             ui.redraw = 1;
-            app_say(page_mode == 1 ? "FX PAGE" : page_mode == 2 ? "CHORD PAGE" : page_mode == 3 ? "REVERB PAGE" : "HOME PAGE", "");
+            app_say(page_mode == 1 ? "FX PAGE" : page_mode == 2 ? "CHORD PAGE" : page_mode == 3 ? "REVERB PAGE" : page_mode == 4 ? "SPACE PAGE" : "HOME PAGE", "");
         }
         else if (k == B_SEL)
             cycle_solo_inst(1);
@@ -564,6 +592,10 @@ static void input(void)
         }
         if (page_mode == 3) {   /* reverb page: granular parameters */
             rev_knob_fn(k, e);
+            continue;
+        }
+        if (page_mode == 4) {   /* space page: pans + solo delay */
+            space_knob(k, e);
             continue;
         }
         if (k == EN_SELECT) {   /* chord volume (cabinet IR is the EDIT button now) */
@@ -960,6 +992,9 @@ static void draw(void)
     } else if (page_mode == 3) {
         cv_text(10, 8, &FONT_B, "REVERB", C_WHITE);
         cv_text(78, 8, &FONT_B, "GRANULAR", C_HI);
+    } else if (page_mode == 4) {
+        cv_text(10, 8, &FONT_B, "SPACE", C_WHITE);
+        cv_text(70, 8, &FONT_B, "PAN DELAY", C_HI);
     }
     cv_blit(0, 0);
 
@@ -1022,6 +1057,29 @@ static void draw(void)
                 text_cat(t2, REV_ROW2[r]);
                 text_cat(t2, " ");
                 int_text(*rvals[r], v);
+                text_cat(t2, v);
+                cv_text(24, 8 + (r - b * 4) * 22, &FONT_B, t2, (r == fx_hi) ? C_HI : C_WHITE);
+            }
+            cv_blit(0, 48 + b * 96);
+        }
+        return;
+    }
+
+    if (page_mode == 4) {   /* space parameter list (pans + solo delay), same two-band layout */
+        static const char *const SP_ROW2[4] = {"CH PAN", "SO PAN", "DLY TIME", "DLY LVL"};
+        const uint8_t *svals[4] = {&set.ch_pan, &set.so_pan, &set.dly_time, &set.dly_lvl};
+        int32_t r, b;
+        for (b = 0; b < 2; b++) {
+            cv_begin(240, 96, C_BLACK);
+            for (r = b * 4; r < b * 4 + 4 && r < 4; r++) {
+                char t2[24], v[12];
+                t2[0] = 0;
+                text_cat(t2, SP_ROW2[r]);
+                text_cat(t2, " ");
+                v[0] = 0;
+                if (r < 2) int_text((int32_t)*svals[r] - 64, v);
+                else if (r == 2) int_text((int32_t)(30.0f + (float)*svals[r] / 127.0f * 190.0f + 0.5f), v);
+                else int_text(*svals[r], v);
                 text_cat(t2, v);
                 cv_text(24, 8 + (r - b * 4) * 22, &FONT_B, t2, (r == fx_hi) ? C_HI : C_WHITE);
             }
@@ -1160,6 +1218,14 @@ int app_expect(const char *what, int *got)
         *got = set.rev_knob;
     else if (!strcmp(what, "sat"))
         *got = set.sat;
+    else if (!strcmp(what, "chpan"))
+        *got = set.ch_pan;
+    else if (!strcmp(what, "sopan"))
+        *got = set.so_pan;
+    else if (!strcmp(what, "dlytime"))
+        *got = set.dly_time;
+    else if (!strcmp(what, "dlylvl"))
+        *got = set.dly_lvl;
     else if (!strcmp(what, "chordmute"))
         *got = chord_muted;
     else if (!strcmp(what, "solomute"))

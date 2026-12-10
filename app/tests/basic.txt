@@ -213,6 +213,11 @@ tap SEL
 wait 30
 expect soloinst 11
 expect solo 83
+tap SEL
+tap SEL
+wait 30
+expect soloinst 13
+expect solo 71
 # REVERB page (4th stop, currently active after the chord-page tap): separate granular wet/grain params
 turn ALGO 1
 wait 30
@@ -220,6 +225,22 @@ expect srev 40
 turn SELECT -1
 wait 30
 expect revknob 36
+tap FX
+wait 30
+# SPACE page (5th stop): per-section pans (64 = center, max +-50%) + solo delay
+expect chpan 64
+turn SELECT 1
+wait 30
+expect chpan 66
+turn ALGO -1
+wait 30
+expect sopan 62
+turn PRESET 1
+wait 30
+expect dlytime 66
+turn K1 -1
+wait 30
+expect dlylvl 38
 tap FX
 wait 30
 # same key again fades that section out; any key in the section fades it back in

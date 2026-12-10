@@ -672,13 +672,44 @@ sag follower, ducking the drone for ~1 s after landing. Fixes:
 per-voice crossfade duration = 85% of that voice's stretched slice
 life (fade completes before the slice ends, gain reaches exactly 0
 while the slice is still sounding); sag now follows the drone-only
-signal; complementary drone swell (drone −35% at the strike,
+signal; complementary drone swell (drone −50% at the strike,
 recovering cosine-wise as the sample fades); gentler transient
 shaping on chord players (tb 0.45, peak boost 2.5→1.4, POST2 down).
 Measured: fundamental-change envelope now decays smoothly from the
 strike bloom to the steady drone with no step at any slice end
 (largest 50 ms hop step ~2.6 dB, within bow-AM wander); boot settles
 the same way. Peaks ≤0.19 FS, muted still digital silence.
+
+Tenth round (user report: dropped-object effect persists; add pan
+(±50%) to both sections, delay on solo, angelic choir + ethereal pad
+solo instruments):
+- Thud/fart balance: rate 0.0625 = sub thump (low-band share 0.31),
+  rate 0.18 = detached buzz through saturation ("digital fart",
+  user-verified). Settled at floor 0.125 (top-voicing octave) with
+  the crossfade capped at 0.5 s (click strikes and blends before the
+  stretched body can thud or buzz), tb 0.7 on chord players, peak
+  boost 2.0. CPU: the round pushed the emulator out of time at
+  240 MHz — sag detector no longer spends a tanh per sample (cheap
+  clamped magnitude, drone-only as before), delay tap computed per
+  block with conditional wrap (no modulo/division in the hot loop),
+  POST2 tanh guarded to strike samples only.
+- Pan: per-section pan params (−0.5…+0.5, linear law, center = dual
+  mono as before), applied at the cabinet sum into separate L/R
+  speaker highpasses feeding the shared air/tremolo stage. Measured
+  ±5–6 dB L/R at the extremes.
+- Solo delay: mono half-rate (22050 Hz) ring tapped post-cabinet,
+  30–220 ms, feedback 0.38 through a damp lowpass, wet level knob.
+  RAM was the constraint (~3 KB free): KS and tail delay lines
+  converted float→int16 (scale 6000) to fund it; solo levels
+  unchanged within variance. Old-note echo energy +3–4 dB in the
+  repeat window with delay on.
+- New solo instruments ANGEL CHOIR (slow formant swell, detuned
+  pair, vibrato bloom) and ETHEREAL (slow triad-pad bloom, wide
+  detune, breath noise), appended as indices 12–13; SCREAM pinned
+  as DRONE_SCREAM_INST (was implicit last-index).
+- UI: fifth FX-cycle stop SPACE page (CH PAN / SO PAN / DLY TIME /
+  DLY LVL); settings magic FMOL. Host suite 96 checks pass incl.
+  space-page and new-instrument walk expects.
 
 ## Sources
 
