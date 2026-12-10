@@ -242,15 +242,15 @@ typedef struct {
 
 static const prof_t CHORD_PROF[DRONE_NCHORD_INST] = {
     /* lp, drive, det, wave, atk_tau, atk_start, sub, vib_c, vib_hz, noise(pick), am_d, am_hz, formants... */
-    {3800, 3.00f, 1.00f, WV_SAW,      0.08f, 0.90f, 1.00f, 0, 5, 0.30f, 0, 0, 600, 12, 1.0f, 2500, 12, 1.2f},   /* E.GUITAR: RAT crunch, 600 Hz presence body (vs LIFE clean/slow) */
-    {550,  0.90f, 0.45f, WV_SINE_SAW, 0.12f, 0.80f, 1.45f, 0, 5, 0.15f, 0, 0, 1000, 0, 1, 1000, 0, 1},
-    {200,  0.40f, 2.20f, WV_TRI,      2.20f, 0.12f, 1.60f, 0, 5, 0.00f, 0, 0, 350, 10, 1.0f, 140, -6, 1.0f},   /* PAD: mid-low pad (formant 350 up / 140 down), sub-heavy */
-    {120,  0.50f, 1.40f, WV_SAW,      1.30f, 0.30f, 1.00f, 0, 5, 0.18f, 0, 0, 70, 12, 0.7f, 220, -14, 1.0f},  /* SUNN GTR: sub-band wall (formant boost 70 / cut 220), wide beating, slow bloom */
-    {180,  3.40f, 0.50f, WV_SQUARE,   0.15f, 0.85f, 1.50f, 0, 5, 0.25f, 0, 0, 140, 8, 1.0f, 350, -14, 1.0f},  /* FUZZ GTR: FZ-2 grind pushed low (voice LP 180 + formant 140 up / 350 cut) */
-    {750,  0.70f, 2.00f, WV_TRI,      2.20f, 0.05f, 0.90f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* SHO PAD: aitake breath, te-utsuri slow */
-    {1600, 0.55f, 1.30f, WV_TRI,      1.60f, 0.20f, 0.95f, 0, 5, 0.00f, 0, 0, 800, 5, 1.0f, 1600, 5, 1.0f},  /* ORG PAD: organ harmonic formants 800/1600 */
-    {5000, 2.60f, 1.00f, WV_SAW,      0.04f, 0.85f, 1.05f, 0, 5, 0.35f, 0.32f, 11.0f, 300, -8, 1.0f, 4500, 12, 1.2f},  /* BLACK ONE: peak cut at 300 lifts relative highs (presence formant+drive), instant strike, 11 Hz tremolo AM */
-    {2800, 0.90f, 1.50f, WV_SAW,      0.55f, 0.35f, 1.00f, 0, 5, 0.15f, 0, 0, 500, 8, 1.0f, 2500, 0, 1.0f},  /* LIFE METAL (2019): clean bright headroom, swell bloom */
+    {3800, 1.90f, 1.00f, WV_SAW,      0.08f, 0.90f, 1.00f, 0, 5, 0.30f, 0, 0, 600, 12, 1.0f, 2500, 12, 1.2f},   /* E.GUITAR: RAT crunch, 600 Hz presence body (vs LIFE clean/slow); drive rebalanced for headroom */
+    {550,  1.50f, 0.45f, WV_SINE_SAW, 0.12f, 0.80f, 1.45f, 0, 5, 0.15f, 0, 0, 1000, 0, 1, 1000, 0, 1},   /* E.BASS: drive up (was clean even at full SAT after headroom cut) */
+    {200,  0.85f, 2.20f, WV_TRI,      2.20f, 0.12f, 1.60f, 0, 5, 0.00f, 0, 0, 350, 10, 1.0f, 140, -6, 1.0f},   /* PAD: mid-low pad (formant 350 up / 140 down), sub-heavy; drive up */
+    {120,  1.05f, 1.40f, WV_SAW,      1.30f, 0.30f, 1.00f, 0, 5, 0.18f, 0, 0, 70, 12, 0.7f, 220, -14, 1.0f},  /* SUNN GTR: sub-band wall (formant boost 70 / cut 220), wide beating, slow bloom; drive up */
+    {180,  2.20f, 0.50f, WV_SQUARE,   0.15f, 0.85f, 1.50f, 0, 5, 0.25f, 0, 0, 140, 8, 1.0f, 350, -14, 1.0f},  /* FUZZ GTR: FZ-2 grind pushed low (voice LP 180 + formant 140 up / 350 cut); drive rebalanced */
+    {750,  1.00f, 2.00f, WV_TRI,      2.20f, 0.05f, 0.90f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* SHO PAD: aitake breath, te-utsuri slow; drive up slightly */
+    {1600, 0.85f, 1.30f, WV_TRI,      1.60f, 0.20f, 0.95f, 0, 5, 0.00f, 0, 0, 800, 5, 1.0f, 1600, 5, 1.0f},  /* ORG PAD: organ harmonic formants 800/1600; drive up slightly */
+    {5000, 1.90f, 1.00f, WV_SAW,      0.04f, 0.85f, 1.05f, 0, 5, 0.35f, 0.32f, 11.0f, 300, -8, 1.0f, 4500, 12, 1.2f},  /* BLACK ONE: peak cut at 300 lifts relative highs (presence formant+drive), instant strike, 11 Hz tremolo AM; drive rebalanced */
+    {2800, 1.35f, 1.50f, WV_SAW,      0.55f, 0.35f, 1.00f, 0, 5, 0.15f, 0, 0, 500, 8, 1.0f, 2500, 0, 1.0f},  /* LIFE METAL (2019): clean bright headroom, swell bloom; drive up (was washed out after headroom cut + 5.5k cab) */
 };
 static const prof_t SOLO_PROF[DRONE_NSOLO_INST] = {
     {5000, 1.00f, 0.00f, WV_SAW, 0.05f, 0.92f, 1.00f, 0, 5.5f, 0.00f, 0.00f, 0, 900, 0, 1, 3200, 0, 1},   /* E.GUITAR: clean factory base */
@@ -1498,7 +1498,8 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
     float trem_gl, trem_gr, vib_semi_blk;
     float ch_gl, ch_gr, so_gl, so_gr;   /* per-section pan gains (max 50% travel) */
     uint32_t dly_tap_blk;
-    float chord_sum_h = 0.0f, chord_sub_h = 0.0f;   /* half-rate chord render hold (hardware CPU) */
+    float chord_sum_h = 0.0f, chord_sub_h = 0.0f;   /* half-rate chord render: current + previous values for linear interpolation (hardware CPU; ZOH stepped audibly on attacks) */
+    float chord_prev_h = 0.0f, chord_sub_prev_h = 0.0f;
     float dly_wet_blk;
     float dt_solo[3], step_chord[5], dt_sub;
     {
@@ -1591,6 +1592,7 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
          * drone loses nothing audible, and the pi32 cannot afford more
          * (hardware: full-rate chord+solo overran blocks - bursty audio). */
         if ((i & 1u) == 0) {
+            chord_prev_h = chord_sum_h; chord_sub_prev_h = chord_sub_h;
             chord_sum_h = 0.0f;
             for (v = 0; v < 5; v++) {
                 if (fade_ch < 0.0001f) {   /* muted chord: advance playheads only */
@@ -1633,8 +1635,12 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
                     chord_sum_h += CHORD_GAIN[v] * chord_v[v].lp * bow_gain_v[v] * ((v >= 3) ? gen_g34 : 1.0f);
             }
         }
-        sum = chord_sum_h;
-        sub_sine = chord_sub_h;
+        if ((i & 1u) == 0) {
+            sum = chord_prev_h; sub_sine = chord_sub_prev_h;   /* 2-sample delayed value; odd sample ramps to current (linear, no ZOH steps) */
+        } else {
+            sum = 0.5f * (chord_prev_h + chord_sum_h);
+            sub_sine = 0.5f * (chord_sub_prev_h + chord_sub_h);
+        }
         sum *= chord_env * par.chord_vol * fade_ch;   /* strike-and-ring: no palm-mute duck (Sunn O))) records never choke the chord) */       /* SELECT knob: chord section level (incl. reverb tap) */
         sum_raw = sum;
         sum *= 1.0f + 2.2f * strike_env;   /* picked-chord bloom: voices hit ~3x harder than sustain into amp breakup, decay back over ~0.3 s */
@@ -1755,7 +1761,7 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
         /* per-section amps (shared GAIN/DISTORTION recipe, own sag + clip),
          * each into its OWN cabinet IR, summed after the cabinets */
         {
-            float pre = (0.25f + 2.5f * par.gain) * (0.35f + 2.6f * par.dist) * env_well;   /* gentler saturation so instrument spectra survive (hardware report v0.1.x: everything extremely saturated through the unit's own amp/speaker - the old (0.5+4.5d) factor pushed ~7x into the tanh knee by default) */
+            float pre = (0.25f + 1.6f * par.gain) * (0.35f + 2.6f * par.dist) * env_well;   /* gentler saturation so instrument spectra survive (hardware: old staging railed the tanh at chord vol ~10/127 - no headroom; fixed gain lowered, timbre drives rebalanced below) */
             float xc = (sum * cp->drive * gen_drv_mult
                       + atk_samp_ch * CHORD_ATK_PRE[chord_inst] * cp->drive * gen_drv_mult
                       + par.chord_vol * fade_ch * cp->noise * 0.20f * pick_env * rng_noise()
