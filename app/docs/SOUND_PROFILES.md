@@ -623,6 +623,30 @@ cabinet. Measured: 5 ms windows at a fundamental change jump to
 −15 dBFS vs −24 steady (+9 dB) and decay smoothly over ~0.5 s into
 the drone; peaks 0.19 FS. Solo path unchanged.
 
+Seventh round (user report: guitar chord timbres sound like hitting
+an elastic band — dry samples, no FX in them; E.BASS/SHO/ORG liked,
+keep). Root cause measured: all guitar timbres profiled nearly
+identical (RMS −24 dB, HF ratio 0.18–0.20) because per-timbre drives
+1.15–1.7 all land on the same tanh ceiling (pre ≈ ×6.8), and the
+post-clip pick transient sat completely dry over the driven drone.
+Redesign:
+- Attack routing split per timbre (CHORD_ATK_PRE/POST): guitar
+  strikes mostly saturate with the drone through the front clip
+  (timbre character), with a small post-clip peak component;
+  E.BASS keeps its all-post routing untouched.
+- Per-timbre post-clip lowpass (750 Hz SUNN GTR, 900 FUZZ, 2400
+  E.GUITAR, 3000 LIFE METAL, 5200 BLACK ONE; bypass for the liked
+  timbres) — spectral shaping that survives the ceiling.
+- Drives rebalanced around the ceiling: LIFE METAL 0.6 (clean
+  headroom), E.GUITAR 1.2 (crunch edge), SUNN GTR 3.2 dark wall,
+  FUZZ GTR 4.6 sub-heavy grind, BLACK ONE 3.6 bright + 11 Hz
+  tremolo-pick AM applied post-clip (pre-clip AM was compressed away).
+Measured before→after (band shares <300 Hz / 300–1200 Hz / >2 kHz):
+SUNN GTR hi 0.016→0.003, FUZZ hi 0.011→0.004 (dark walls); BLACK ONE
+hi 0.018→0.026 with 11 Hz envelope AM 0.002→0.147 (black-metal
+pulse); LIFE METAL cleaner/quieter (−25.1 dBFS); E.BASS byte-identical
+profile. Boot strike still peaks −15 dBFS (5 ms) over −21 steady.
+
 ## Sources
 
 - Guitar World, Sunn O))) gear interview (drop A, Travis Bean, RAT/Life Pedal, Model T wall) — guitarworld.com/artists/guitarists/sunn-o-stephen-omalley-greg-anderson
