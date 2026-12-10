@@ -348,7 +348,7 @@ static float air_lp_l, air_lp_r, level_env;
 #define AIR_FIXED 0.20f   /* internal room-air amount (K3 density scales it): subtle, hold-built */
 static uint32_t rng_state = 0x2545F491u;
 #define AIR_N 4096u
-static float air_buf[2][AIR_N];
+static int16_t air_buf[2][AIR_N];   /* int16 via sat16 scale 6000 (was float: 16 KB RAM freed for core-2 job buffers) */
 static uint32_t air_w;
 
 /* minimal granular reverb: one engine (a short ring buffer clouded back
@@ -360,7 +360,7 @@ static uint32_t air_w;
 typedef struct { float pos, len, age, rate, gl, gr, inv_len; uint8_t on; } grain_t;
 typedef struct {
     int16_t buf[GRAN_N];
-    uint32_t wr, spawn_t;
+    uint32_t wr, spawn_t, rng;   /* rng: per-engine spawn randomness (two cores tap grains concurrently) */
     float lp_l, lp_r;
     grain_t grains[GRAN_MAX];
 } gran_t;
@@ -795,16 +795,17 @@ static PLAT_RAM_CODE float cab_conv(const cabst_t *s, const float *ir)
     }
     return (s0 + s1) + (s2 + s3);
 }
-/* mono cabinet at eighth rate: decimate by 8 (averaging), convolve
- * 128 taps @5512 Hz (23 ms span, >=98% of IR energy), cubic-interpolate
+/* mono cabinet at quarter rate: decimate by 4 (averaging), convolve
+ * 128 taps @11025 Hz (11.6 ms span, >=98% of IR energy), cubic-interpolate
  * back up; crossfades IR changes over ~512 decimated steps.
- * (Quarter rate retested with half-rate chord + RAM path: still starves
- * blocks with both sections sounding - eighth rate is the hardware budget.) */
+ * (Two convolutions on one core starved blocks with both sections
+ * sounding; with the chord section on core 2 the convolutions stay
+ * on core 1 and quarter rate fits again.) */
 static PLAT_RAM_CODE float cab_process(cabst_t *s, float y)
 {
     s->acc += y;
-    if (++s->phase >= 8u) {
-        float yd = s->acc * 0.125f;
+    if (++s->phase >= 4u) {
+        float yd = s->acc * 0.25f;
         s->acc = 0.0f;
         s->phase = 0;
         s->hist[s->pos] = yd;
@@ -828,7 +829,7 @@ static PLAT_RAM_CODE float cab_process(cabst_t *s, float y)
     if (s->phase == 0u)
         return s->out_cur;
     {   /* Catmull-Rom cubic between out_prev (P1) and out_cur (P2), P0 = o_hist[0], P3 = P2 (causal) */
-        float t = (float)s->phase * 0.125f, t2 = t * t, t3 = t2 * t;
+        float t = (float)s->phase * 0.25f, t2 = t * t, t3 = t2 * t;
         float p0 = s->o_hist[0], p1 = s->out_prev, p2 = s->out_cur;
         return 0.5f * ((2.0f * p1) + (-p0 + p2) * t + (2.0f * p0 - 5.0f * p1 + 3.0f * p2) * t2 + (-p0 + 3.0f * p1 - 2.0f * p2) * t3);
     }
@@ -878,7 +879,7 @@ void drone_init(void)
         uint32_t c, t;
         for (c = 0; c < DRONE_NCAB; c++)
             for (t = 0; t < DRONE_CAB_TAPS; t++)
-                cab_ir[c][t] = (float)(cab_ir_data[c][4 * t] + cab_ir_data[c][4 * t + 1] + cab_ir_data[c][4 * t + 2] + cab_ir_data[c][4 * t + 3]) * (0.25f / 32768.0f);   /* decimate 512@22050 -> 128@5512 (23 ms span preserved) */
+                cab_ir[c][t] = (float)(cab_ir_data[c][2 * t] + cab_ir_data[c][2 * t + 1]) * (0.5f / 32768.0f);   /* decimate 512@22050 -> 128@11025 (first 256 source taps = 11.6 ms, >=98% energy) */
     }
     solo_live = SOLO_PROF[0];
     form_set(&solo_live);
@@ -937,8 +938,8 @@ void drone_init(void)
         gran_ch.buf[i] = gran_so.buf[i] = 0;
     for (i = 0; i < GRAN_MAX; i++)
         gran_ch.grains[i].on = gran_so.grains[i].on = 0;
-    gran_ch.wr = gran_ch.spawn_t = 0; gran_ch.lp_l = gran_ch.lp_r = 0.0f;
-    gran_so.wr = gran_so.spawn_t = 0; gran_so.lp_l = gran_so.lp_r = 0.0f;
+    gran_ch.wr = gran_ch.spawn_t = 0; gran_ch.lp_l = gran_ch.lp_r = 0.0f; gran_ch.rng = 0x2545F491u ^ 0xA5A5A5A5u;
+    gran_so.wr = gran_so.spawn_t = 0; gran_so.lp_l = gran_so.lp_r = 0.0f; gran_so.rng = 0x2545F491u;
     for (i = 0; i < DLY_N; i++)
         dly_buf[i] = 0;
     dly_wr = 0; dly_lp = 0.0f; dly_in_acc = 0.0f; dly_phase = 0; dly_tap_cur = 0.0f;
@@ -1317,6 +1318,13 @@ int drone_gen_delta(int voice)
 }
 float drone_level(void) { return level_env; }
 
+static __attribute__((always_inline)) inline float gran_rand01(gran_t *g)
+{
+    uint32_t x = g->rng;
+    x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+    g->rng = x;
+    return (float)((int32_t)(x >> 1)) * (1.0f / 2147483648.0f);
+}
 static PLAT_RAM_CODE void gran_spawn(gran_t *g)
 {
     int i;
@@ -1325,16 +1333,16 @@ static PLAT_RAM_CODE void gran_spawn(gran_t *g)
         float len, lag, pan;
         if (gr->on)
             continue;
-        len = (500.0f + 900.0f * rand01()) * par.gran_size;
+        len = (500.0f + 900.0f * gran_rand01(g)) * par.gran_size;
         lag = len + 150.0f + 400.0f * rand01();
         if (lag > 1900.0f) { lag = 1900.0f; len = lag - 150.0f; }
         if (len < 32.0f) len = 32.0f;
-        pan = (rand01() * 2.0f - 1.0f) * par.gran_spread;
+        pan = (gran_rand01(g) * 2.0f - 1.0f) * par.gran_spread;
         gr->pos = (float)(((int32_t)g->wr - (int32_t)lag) & (int32_t)(GRAN_N - 1u));
         gr->len = len;
         gr->inv_len = 1.0f / len;   /* per-sample ph = age*inv_len: no division in the render loop (pi32 div is slow) */
         gr->age = 0.0f;
-        gr->rate = par.gran_pitch * (0.98f + 0.04f * rand01());
+        gr->rate = par.gran_pitch * (0.98f + 0.04f * gran_rand01(g));
         gr->gl = (1.0f - pan) * 0.7f;
         gr->gr = (1.0f + pan) * 0.7f;
         gr->on = 1;
@@ -1384,6 +1392,78 @@ static PLAT_RAM_CODE void gran_render(gran_t *g, float wet, float *wl, float *wr
 }
 
 /* ----------------------------------------------------------------- render --- */
+
+/* ---- chord-section job for core 2 (full-rate voices; buffers joined on core 1) ---- */
+static float job_sum[256], job_raw[256], job_sub[256], job_atk[256];
+static float job_det_now, job_gen_det, job_gen_g34, job_gen_sub, job_c_morph, job_chord_pre, job_dt_sub;
+static float job_c_voice[5], job_bow_gain[5], job_bow_wobble[5], job_step[5];
+static PLAT_RAM_CODE void chord_job(uint32_t n_arg)   /* RAM-resident job (dispatch from RAM render must reach it); helpers in RAM too */
+{
+    uint32_t i;
+    int v;
+    const prof_t *cp = &CHORD_PROF[chord_inst];
+    for (i = 0; i < n_arg; i++) {
+        float sum = 0.0f, sub = 0.0f, atks = 0.0f;
+        for (v = 0; v < 5; v++) {
+            if (fade_ch < 0.0001f) {   /* muted chord: advance playheads only */
+                if (v == 0) {
+                    chord_v[v].phase += job_dt_sub;
+                    if (chord_v[v].phase >= 1.0f) chord_v[v].phase -= 1.0f;
+                } else {
+                    chord_v[v].spos += job_step[v];
+                    while (chord_v[v].spos >= (float)CHORD_SAMPLE_LEN)
+                        chord_v[v].spos -= (float)CHORD_SAMPLE_LEN;
+                }
+                continue;
+            }
+            {
+                float tgt = chord_target_semi(v, job_det_now * cp->det_scale * job_gen_det)
+                          + drift_cents[v] * 0.01f
+                          + job_bow_wobble[v];
+                float s;
+                chord_v[v].semi += (tgt - chord_v[v].semi) * job_c_morph;
+                if (v == 0) {
+                    chord_v[v].phase += job_dt_sub;
+                    if (chord_v[v].phase >= 1.0f) chord_v[v].phase -= 1.0f;
+                    s = fm_sinf(chord_v[v].phase * 6.2831853f);
+                } else {
+                    uint32_t i0, i1;
+                    float frac;
+                    chord_v[v].spos += job_step[v];
+                    while (chord_v[v].spos >= (float)CHORD_SAMPLE_LEN)
+                        chord_v[v].spos -= (float)CHORD_SAMPLE_LEN;
+                    i0 = (uint32_t)chord_v[v].spos;
+                    frac = chord_v[v].spos - (float)i0;
+                    i1 = (i0 + 1u >= (uint32_t)CHORD_SAMPLE_LEN) ? 0u : i0 + 1u;
+                    s = ((float)chord_sample_data[i0] * (1.0f - frac)
+                       + (float)chord_sample_data[i1] * frac) * (1.0f / 32768.0f);
+                }
+                chord_v[v].lp += (s - chord_v[v].lp) * job_c_voice[v];
+                if (v == 0)
+                    sub = CHORD_GAIN[v] * chord_v[v].lp * job_bow_gain[v] * cp->sub_scale * job_gen_sub;
+                else
+                    sum += CHORD_GAIN[v] * chord_v[v].lp * job_bow_gain[v] * ((v >= 3) ? job_gen_g34 : 1.0f);
+            }
+        }
+        sum *= chord_env * job_chord_pre * fade_ch;
+        job_raw[i] = sum;
+        sum *= 1.0f + 2.2f * strike_env;
+        if (atk_ch[0].on && atk_ch[0].rt_fade > 0.0f) {
+            float xf_t = atk_ch[0].age / atk_ch[0].rt_fade;
+            if (xf_t < 1.0f)
+                sum *= 1.0f - 0.50f * (0.5f + 0.5f * fm_cosf(xf_t * 3.14159265f));
+        }
+        sub *= chord_env * par.chord_vol * fade_ch;
+        for (v = 0; v < 4; v++)
+            atks += PLAT_FAR(atkplay_next)(&atk_ch[v]) * CHORD_ATKW[v];
+        atks *= job_chord_pre * fade_ch;
+        if (chf_active)
+            sum = PLAT_FAR(chf_apply)(sum);
+        PLAT_FAR(gran_tap)(&gran_ch, sum + atks, par.rev_wet);
+        job_sum[i] = sum; job_sub[i] = sub; job_atk[i] = atks;
+    }
+}
+
 PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio path (hardware: XIP fetch stalls made blocks overrun - bursty/held samples) */
 {
     uint32_t i;
@@ -1450,7 +1530,7 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
                 drift_amp[jj] = ou_step(drift_amp[jj], 0.08f, 0.18f, dt);
                 bow_gain_v[jj] = (0.62f + 0.68f * bp)   /* deeper chord AM breathing (swell) */ * fm_exp2f(drift_amp[jj] * 0.25f)
                                * (0.78f + 0.44f * (0.5f + 0.5f * fm_sinf(gen_ph_slow[0] * 6.2831853f)));
-                c_voice_v[jj] = lp_coeff(2.0f * cp->lp_hz * gen_lp_mult * (0.60f + 0.80f * bp) * (1.0f + CHORD_ATK[chord_inst].bright * pick_env));   /* x2: voices render at half rate */
+                c_voice_v[jj] = lp_coeff(cp->lp_hz * gen_lp_mult * (0.60f + 0.80f * bp) * (1.0f + CHORD_ATK[chord_inst].bright * pick_env));
                 bow_wobble_v[jj] = 0.06f * fm_sinf(bow_ph[jj] * 6.2831853f);   /* ±6 cents wow */
             }
             bow_noise_gain = 0.020f + 0.050f * (0.5f + 0.5f * fm_sinf(gen_ph_slow[0] * 6.2831853f + 1.57f));
@@ -1497,8 +1577,7 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
     float trem_gl, trem_gr, vib_semi_blk;
     float ch_gl, ch_gr, so_gl, so_gr;   /* per-section pan gains (max 50% travel) */
     uint32_t dly_tap_blk;
-    float chord_sum_h = 0.0f, chord_sub_h = 0.0f;   /* half-rate chord render: current + previous values for linear interpolation (hardware CPU; ZOH stepped audibly on attacks) */
-    float chord_prev_h = 0.0f, chord_sub_prev_h = 0.0f;
+    float det_now;   /* per-block, after the env/par smoothing loop below */
     float dly_wet_blk;
     float chord_pre = 1.0f, solo_pre = 1.0f;   /* volume split: pre (0.3+0.7*vol, gain interaction) x post = vol (level) - hardware: linear/sqrt pre-only volumes railed the tanh by panel ~10 and then did nothing */
     float dt_solo[3], step_chord[5], dt_sub;
@@ -1541,12 +1620,7 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
             step_chord[vv] = (CHORD_SAMPLE_SR / DRONE_SR)
                            * fm_exp2f((chord_v[vv].semi - CHORD_SAMPLE_ROOT) / 12.0f);
     }
-    for (i = 0; i < n; i++) {
-        float sum = 0.0f, ssum = 0.0f, x, y, yl = 0.0f, yr = 0.0f, sum_raw = 0.0f;
-        float atk_samp_so = 0.0f, atk_samp_ch = 0.0f;   /* sampled transients: injected after the first amp clip (see amp block) */
-        int32_t k;
-        float det_now = 12.0f * par.detune;   /* ±12 cents max per side (was 28: too drastic) */
-
+    for (v = 0; v < (int)n; v++) {
         par.gain += (par_tgt.gain - par.gain) * 0.002f;
         par.detune += (par_tgt.detune - par.detune) * 0.002f;
         par.trem_rate += (par_tgt.trem_rate - par.trem_rate) * 0.002f;
@@ -1584,82 +1658,14 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
         fade_ch += ((chord_muted ? 0.0f : 1.0f) - fade_ch) * c_fade;
         fade_so += ((solo_muted ? 0.0f : 1.0f) - fade_so) * c_fade;
         symp_env += (1.0f - symp_env) * c_symp;
-
-        float sub_sine = 0.0f;
-        /* chord stack: sub-bass sine (always, routed after sag) + 4 sampled voices.
-         * The sampled voices play the EBow loop at pitch ratios from the
-         * gliding semitone targets, so every voicing is the same real
-         * performance transposed -- attacks are the sample's own.
-         * Rendered at half rate (even samples, held between): a dark LF
-         * drone loses nothing audible, and the pi32 cannot afford more
-         * (hardware: full-rate chord+solo overran blocks - bursty audio). */
-        if ((i & 1u) == 0) {
-            chord_prev_h = chord_sum_h; chord_sub_prev_h = chord_sub_h;
-            chord_sum_h = 0.0f;
-            for (v = 0; v < 5; v++) {
-                if (fade_ch < 0.0001f) {   /* muted chord: advance playheads only */
-                    if (v == 0) {
-                        chord_v[v].phase += dt_sub * 2.0f;
-                        if (chord_v[v].phase >= 1.0f) chord_v[v].phase -= 1.0f;
-                    } else {
-                        chord_v[v].spos += step_chord[v] * 2.0f;
-                        while (chord_v[v].spos >= (float)CHORD_SAMPLE_LEN)
-                            chord_v[v].spos -= (float)CHORD_SAMPLE_LEN;
-                    }
-                    continue;
-                }
-                float tgt = chord_target_semi(v, det_now * cp->det_scale * gen_det_mult)
-                          + drift_cents[v] * 0.01f        /* generative tuning drift */
-                          + bow_wobble_v[v];   /* bow-pressure pitch wobble (per-block) */
-                float s;
-                chord_v[v].semi += (tgt - chord_v[v].semi) * (c_morph * 2.0f);
-                if (v == 0) {
-                    chord_v[v].phase += dt_sub * 2.0f;
-                    if (chord_v[v].phase >= 1.0f) chord_v[v].phase -= 1.0f;
-                    s = fm_sinf(chord_v[v].phase * 6.2831853f);
-                } else {
-                    float step = step_chord[v] * 2.0f;
-                    uint32_t i0, i1;
-                    float frac;
-                    chord_v[v].spos += step;
-                    while (chord_v[v].spos >= (float)CHORD_SAMPLE_LEN)
-                        chord_v[v].spos -= (float)CHORD_SAMPLE_LEN;
-                    i0 = (uint32_t)chord_v[v].spos;
-                    frac = chord_v[v].spos - (float)i0;
-                    i1 = (i0 + 1u >= (uint32_t)CHORD_SAMPLE_LEN) ? 0u : i0 + 1u;
-                    s = ((float)chord_sample_data[i0] * (1.0f - frac)
-                       + (float)chord_sample_data[i1] * frac) * (1.0f / 32768.0f);
-                }
-                chord_v[v].lp += (s - chord_v[v].lp) * c_voice_v[v];
-                if (v == 0)
-                    chord_sub_h = CHORD_GAIN[v] * chord_v[v].lp * bow_gain_v[v] * cp->sub_scale * gen_sub_mult;
-                else
-                    chord_sum_h += CHORD_GAIN[v] * chord_v[v].lp * bow_gain_v[v] * ((v >= 3) ? gen_g34 : 1.0f);
-            }
-        }
-        if ((i & 1u) == 0) {
-            sum = chord_prev_h; sub_sine = chord_sub_prev_h;   /* 2-sample delayed value; odd sample ramps to current (linear, no ZOH steps) */
-        } else {
-            sum = 0.5f * (chord_prev_h + chord_sum_h);
-            sub_sine = 0.5f * (chord_sub_prev_h + chord_sub_h);
-        }
-        sum *= chord_env * chord_pre * fade_ch;   /* strike-and-ring: no palm-mute duck (Sunn O))) records never choke the chord) */       /* SELECT knob: pre-clip part of the split volume (incl. reverb tap) */
-        sum_raw = sum;
-        sum *= 1.0f + 2.2f * strike_env;   /* picked-chord bloom: voices hit ~3x harder than sustain into amp breakup, decay back over ~0.3 s */
-        if (atk_ch[0].on && atk_ch[0].rt_fade > 0.0f) {   /* complementary crossfade: drone swells in as the strike sample fades out */
-            float xf_t = atk_ch[0].age / atk_ch[0].rt_fade;
-            if (xf_t < 1.0f)
-                sum *= 1.0f - 0.50f * (0.5f + 0.5f * fm_cosf(xf_t * 3.14159265f));
-        }
-        sub_sine *= chord_env * par.chord_vol * fade_ch;   /* sub joins post-sag: follows the post (level) half of the split volume */
-        atk_samp_ch = 0.0f;
-        for (v = 0; v < 4; v++)
-            atk_samp_ch += atkplay_next(&atk_ch[v]) * CHORD_ATKW[v];
-        atk_samp_ch *= chord_pre * fade_ch;   /* chord strike: per-voice transients, saturated with the drone (PRE) + reverb tap */
-        if (chf_active)
-            sum = chf_apply(sum);   /* per-timbre formant spectrum */
-        gran_tap(&gran_ch, sum + atk_samp_ch, par.rev_wet);
-
+    }
+    det_now = 12.0f * par.detune;
+    job_det_now = det_now; job_gen_det = gen_det_mult; job_gen_g34 = gen_g34; job_gen_sub = gen_sub_mult;
+    job_c_morph = c_morph; job_chord_pre = chord_pre; job_dt_sub = dt_sub;
+    for (v = 0; v < 5; v++) { job_c_voice[v] = c_voice_v[v]; job_bow_gain[v] = bow_gain_v[v]; job_bow_wobble[v] = bow_wobble_v[v]; job_step[v] = step_chord[v]; }
+    { int on2 = PLAT_FAR(plat_cpu2_on)() && PLAT_FAR(plat_cpu2_run)(chord_job, n);   /* chord section on core 2 (or inline fallback) */
+      for (i = 0; i < n; i++) {
+          float ssum = 0.0f, atk_samp_so = 0.0f;
         /* solo voice: detuned pair (no sub), vibrato bloom, AM growl, formants */
         {
             float vib_semi = vib_semi_blk, am_gain = 1.0f;
@@ -1759,7 +1765,16 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
         { float so_wet = par.solo_rev * (solo_inst == DRONE_MDB_CLEAN_INST ? 4.2f : 1.0f);   /* MDB CLEAN swims in reverb (Cry of Mankind): patch-level boost of the shared engine's solo tap */
           if (so_wet > 0.40f) so_wet = 0.40f;
           gran_tap(&gran_so, (ssum + atk_samp_so) * par.solo_vol, so_wet); }   /* same reverb engine, solo tap */
-
+          lr[2 * i] = ssum; lr[2 * i + 1] = atk_samp_so;   /* solo pass temps (joined in the amp pass) */
+      }
+      if (!on2 || PLAT_FAR(plat_cpu2_wait)() != 0)
+          chord_job(n);   /* job not taken or dropped: do it here */
+    }
+    for (i = 0; i < n; i++) {
+        float sum = job_sum[i], sum_raw = job_raw[i], sub_sine = job_sub[i], atk_samp_ch = job_atk[i];
+        float ssum = lr[2 * i], atk_samp_so = lr[2 * i + 1];
+        float yl = 0.0f, yr = 0.0f;
+        int32_t k;
         /* per-section amps (shared GAIN/DISTORTION recipe, own sag + clip),
          * each into its OWN cabinet IR, summed after the cabinets */
         {
@@ -1849,15 +1864,15 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
             idx_l = 2430.0f;   /* static delays: a fixed body resonance, no sweeping modulation */
             idx_r = 2690.0f;
             il = (uint32_t)idx_l; ir = (uint32_t)idx_r;
-            rd_l = air_buf[0][(air_w + AIR_N - il) & (AIR_N - 1u)];
-            rd_r = air_buf[1][(air_w + AIR_N - ir) & (AIR_N - 1u)];
+            rd_l = (float)air_buf[0][(air_w + AIR_N - il) & (AIR_N - 1u)] * (1.0f / 6000.0f);
+            rd_r = (float)air_buf[1][(air_w + AIR_N - ir) & (AIR_N - 1u)] * (1.0f / 6000.0f);
             air_lp_l += (rd_l - air_lp_l) * c_airlp;
             air_lp_r += (rd_r - air_lp_r) * c_airlp;
-            air_buf[0][air_w] = yl * g_l + air_fb * air_lp_l;
-            air_buf[1][air_w] = yr * g_r + air_fb * air_lp_r;
+            air_buf[0][air_w] = sat16(yl * g_l + air_fb * air_lp_l);
+            air_buf[1][air_w] = sat16(yr * g_r + air_fb * air_lp_r);
             air_w = (air_w + 1u) & (AIR_N - 1u);
             for (k = 0; k < 2; k++) {
-                float s = air_buf[k][air_w];
+                float s = (float)air_buf[k][air_w] * (1.0f / 6000.0f);
                 if (!(s > -4.0f && s < 4.0f)) {
                     uint32_t j;
                     for (j = 0; j < AIR_N; j++) air_buf[k][j] = 0.0f;
@@ -1883,3 +1898,4 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
         }
     }
 }
+

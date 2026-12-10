@@ -137,6 +137,7 @@ static void settings_load(void)
 
 void app_init(void)
 {
+    plat_cpu2_set(1);   /* second core for the chord-section job (drone.c); falls back to inline rendering if unavailable */
     drone_init();
     settings_load();
     apply_panel();
