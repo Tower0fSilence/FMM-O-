@@ -13,12 +13,11 @@
  * solo timbre (7 voices), ENV button = sub-bass f/2 <-> f/4, LFO button =
  * solo octave up, GLO button = growl vowel (a new solo key also advances
  * it while GROWL is active), EDIT = cabinet IR.
- * Knobs (home): K1 SOLO VOL, K2 FB TIME, K3 FB DENSITY, K4 SOLO INST;
- * on the FX page all knobs edit the current solo instrument,
- * SELECT = chord volume,
- * PRESET knob = chord timbre (like FX), ALGO knob = next structure
- * (staged, engages on the next left key), OCT± = structure now,
- * HOME = reset structure+fundamental. No transpose/solo-level knobs.
+ * Knobs (home): SELECT chord vol, ALGO structure (immediate), PRESET
+ * chord timbre, K1 SOLO VOL, K2 solo octave, K3 FB density, K4 solo inst.
+ * Pages (FX button): home -> FX (solo timbre panels) -> chord -> space
+ * (pans/delay/glide/duo/FB time) -> reverb (granular). HOME goes to the
+ * home page and unmutes; pressing HOME again resets structure+fundamental.
  * Sound lives in engine/drone.c. Part of the unity build (device/unity.c,
  * host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
@@ -487,6 +486,15 @@ static void space_knob(int32_t k, int32_t e)   /* SPACE page: per-section pan (m
         app_say("DUO", set.duo_on ? "ON" : "OFF");
         return;
     }
+    if (k == EN_K4) {   /* FB time lives here now (was home K2; home K2 is solo octave) */
+        char t2[12];
+        set.fb_knob = (uint8_t)clampi((int32_t)set.fb_knob + 2 * (e > 0 ? 1 : -1), 0, 127);
+        set_dirty = 1;
+        apply_panel();
+        int_text((int32_t)(fb_time_of(set.fb_knob) + 0.5f), t2);
+        app_say("FB TIME", t2);
+        return;
+    }
     pp = (k == EN_SELECT) ? &set.ch_pan : (k == EN_ALGO) ? &set.so_pan
                 : (k == EN_PRESET) ? &set.dly_time : (k == EN_K1) ? &set.dly_lvl : 0;
     if (!pp)
@@ -550,10 +558,10 @@ static void input(void)
         uint32_t bit = 1u << k;
         if (!(btn & bit) || (ui.btn & bit))
             continue;
-        if (k == B_FX) {   /* cycle pages: home -> FX -> chord -> reverb -> space -> home */
+        if (k == B_FX) {   /* cycle pages: home -> FX -> chord -> space -> reverb -> home */
             page_mode = (uint8_t)((page_mode + 1) % 5);
             ui.redraw = 1;
-            app_say(page_mode == 1 ? "FX PAGE" : page_mode == 2 ? "CHORD PAGE" : page_mode == 3 ? "REVERB PAGE" : page_mode == 4 ? "SPACE PAGE" : "HOME PAGE", "");
+            app_say(page_mode == 1 ? "FX PAGE" : page_mode == 2 ? "CHORD PAGE" : page_mode == 3 ? "SPACE PAGE" : page_mode == 4 ? "REVERB PAGE" : "HOME PAGE", "");
         }
         else if (k == B_SEL)
             cycle_solo_inst(1);
@@ -591,18 +599,28 @@ static void input(void)
                 app_say("SAVE", "FAILED");
             }
         } else if (k == B_HOME) {
-            set.struct_pend = 0;
-            set.struct_idx = 0;
-            set_dirty = 1;
-            drone_set_structure(0);
-            set.fund = 0;
-            chord_muted = 0;
-            solo_muted = 0;
-            drone_set_chord_mute(0);
-            drone_set_solo_mute(0);
-            drone_set_fundamental(0);
-            anim_l_t = plat_ms();
-            app_say("RESET", "");
+            if (page_mode != 0) {   /* HOME first goes home (and unmutes); press again to reset */
+                page_mode = 0;
+                ui.redraw = 1;
+                chord_muted = 0;
+                solo_muted = 0;
+                drone_set_chord_mute(0);
+                drone_set_solo_mute(0);
+                app_say("HOME PAGE", "");
+            } else {
+                set.struct_pend = 0;
+                set.struct_idx = 0;
+                set_dirty = 1;
+                drone_set_structure(0);
+                set.fund = 0;
+                chord_muted = 0;
+                solo_muted = 0;
+                drone_set_chord_mute(0);
+                drone_set_solo_mute(0);
+                drone_set_fundamental(0);
+                anim_l_t = plat_ms();
+                app_say("RESET", "");
+            }
         }
     }
     for (k = 0; k < NE; k++) {
@@ -618,12 +636,12 @@ static void input(void)
             chord_knob(k, e);
             continue;
         }
-        if (page_mode == 3) {   /* reverb page: granular parameters */
-            rev_knob_fn(k, e);
+        if (page_mode == 3) {   /* space page: pans + solo delay + glide/duo + fb time */
+            space_knob(k, e);
             continue;
         }
-        if (page_mode == 4) {   /* space page: pans + solo delay */
-            space_knob(k, e);
+        if (page_mode == 4) {   /* reverb page: granular parameters */
+            rev_knob_fn(k, e);
             continue;
         }
         if (k == EN_SELECT) {   /* chord volume (cabinet IR is the EDIT button now) */
@@ -638,12 +656,8 @@ static void input(void)
             cycle_chord_inst(e > 0 ? 1 : -1);
             continue;
         }
-        if (k == EN_ALGO) {   /* stage the next structure; engages on the next left key */
-            char n[24];
-            set.struct_pend = (int8_t)(((set.struct_pend + (e > 0 ? 1 : -1)) % DRONE_NSTRUCT + DRONE_NSTRUCT) % DRONE_NSTRUCT);
-            set_dirty = 1;
-            chord_text_pend(n);
-            app_say("NEXT", n);
+        if (k == EN_ALGO) {   /* structure, immediate (like OCT+-) - no hidden staging */
+            cycle_structure(e > 0 ? 1 : -1);
             continue;
         }
         if (k == EN_K1) {   /* solo volume */
@@ -652,12 +666,12 @@ static void input(void)
             apply_panel();
             int_text(set.solo_vol, t);
             app_say("SOLO VOL", t);
-        } else if (k == EN_K2) {   /* feedback fade-in time, 30..480 s log (panel 0..127); SEQ steps presets */
-            set.fb_knob = (uint8_t)clampi((int32_t)set.fb_knob + 2 * (e > 0 ? 1 : -1), 0, 127);
+        } else if (k == EN_K2) {   /* solo octave (knob; LFO button cycles forward as shortcut) */
+            set.solo_oct = (uint8_t)clampi((int32_t)set.solo_oct + (e > 0 ? 1 : -1), 0, 2);
             set_dirty = 1;
-            apply_panel();
-            int_text((int32_t)(fb_time_of(set.fb_knob) + 0.5f), t);
-            app_say("FB TIME", t);
+            drone_set_solo_oct(set.solo_oct);
+            int_text(set.solo_oct, t);
+            app_say("SOLO OCT", t);
         } else if (k == EN_K3) {   /* feedback density (room-air amount) */
             set.fb_den = (uint8_t)clampi((int32_t)set.fb_den + 2 * (e > 0 ? 1 : -1), 0, 127);
             set_dirty = 1;
@@ -1017,10 +1031,10 @@ static void draw(void)
         chord_text(t);
         cv_text(10, 8, &FONT_B, "CHORD", C_WHITE);
         cv_text(70, 8, &FONT_B, t, C_HI);
-    } else if (page_mode == 3) {
+    } else if (page_mode == 4) {
         cv_text(10, 8, &FONT_B, "REVERB", C_WHITE);
         cv_text(78, 8, &FONT_B, "GRANULAR", C_HI);
-    } else if (page_mode == 4) {
+    } else if (page_mode == 3) {
         cv_text(10, 8, &FONT_B, "SPACE", C_WHITE);
         cv_text(70, 8, &FONT_B, "PAN DELAY", C_HI);
     }
@@ -1073,7 +1087,7 @@ static void draw(void)
         return;
     }
 
-    if (page_mode == 3) {   /* reverb parameter list, same two-band layout */
+    if (page_mode == 4) {   /* reverb parameter list, same two-band layout */
         static const char *const REV_ROW2[7] = {"CH.WET", "SO.WET", "SIZE", "DENSITY", "PITCH", "SPREAD", "DAMP"};
         const uint8_t *rvals[7] = {&set.rev_knob, &set.srev_knob, &set.gr_size, &set.gr_density, &set.gr_pitch, &set.gr_spread, &set.gr_damp};
         int32_t r, b;
@@ -1093,13 +1107,13 @@ static void draw(void)
         return;
     }
 
-    if (page_mode == 4) {   /* space parameter list (pans + solo delay + glide/duo), same two-band layout */
-        static const char *const SP_ROW2[6] = {"CH PAN", "SO PAN", "DLY TIME", "DLY LVL", "GLIDE", "DUO"};
+    if (page_mode == 3) {   /* space parameter list (pans + solo delay + glide/duo + fb time), same two-band layout */
+        static const char *const SP_ROW2[7] = {"CH PAN", "SO PAN", "DLY TIME", "DLY LVL", "GLIDE", "DUO", "FB TIME"};
         const uint8_t *svals[4] = {&set.ch_pan, &set.so_pan, &set.dly_time, &set.dly_lvl};
         int32_t r, b;
         for (b = 0; b < 2; b++) {
             cv_begin(240, 96, C_BLACK);
-            for (r = b * 4; r < b * 4 + 4 && r < 6; r++) {
+            for (r = b * 4; r < b * 4 + 4 && r < 7; r++) {
                 char t2[24], v[12];
                 t2[0] = 0;
                 text_cat(t2, SP_ROW2[r]);
@@ -1109,7 +1123,8 @@ static void draw(void)
                 else if (r == 2) int_text((int32_t)(30.0f + (float)*svals[r] / 127.0f * 190.0f + 0.5f), v);
                 else if (r == 3) int_text(*svals[r], v);
                 else if (r == 4) text_cat(v, set.glide_mode ? "SLIDE" : "HIT");
-                else text_cat(v, set.duo_on ? "ON" : "OFF");
+                else if (r == 5) text_cat(v, set.duo_on ? "ON" : "OFF");
+                else int_text((int32_t)(fb_time_of(set.fb_knob) + 0.5f), v);
                 text_cat(t2, v);
                 cv_text(24, 8 + (r - b * 4) * 22, &FONT_B, t2, (r == fx_hi) ? C_HI : C_WHITE);
             }
@@ -1135,6 +1150,9 @@ static void draw(void)
         solo_text(n);
         cv_text(180 - text_w(&FONT_L, n) / 2, 44, &FONT_L, n, C_HI);
         cv_text(180 - text_w(&FONT_L, n) / 2 + 1, 44, &FONT_L, n, C_HI);
+        /* home knob legend (encoder order left-to-right as on the panel) */
+        cv_text(120 - text_w(&FONT_B, "CH VOL - STRUCT - TIMBRE") / 2, 88, &FONT_B, "CH VOL - STRUCT - TIMBRE", C_LINE);
+        cv_text(120 - text_w(&FONT_B, "SO VOL - OCT - FB - INST") / 2, 106, &FONT_B, "SO VOL - OCT - FB - INST", C_LINE);
     }
     cv_blit(0, 48);
 

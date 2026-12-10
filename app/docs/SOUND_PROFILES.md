@@ -804,6 +804,17 @@ for unique soundings):
   SUNN GTR dark low-mid, LIFE cleanest crest, PAD/SHO slow-bloom
   cousins separated by detune/attack behaviour.
 
+Controls revision (user request: tight, user-friendly, easy to access
+and remember): home page is now the performance surface — SELECT chord
+vol, ALGO structure (immediate, staging abolished), PRESET chord timbre,
+K1 solo vol, K2 solo octave, K3 FB density, K4 solo instrument — with a
+persistent legend line under the note names. Set-and-forget parameters
+moved off the home knobs: FB TIME to the SPACE page (K4). Page cycle
+reordered home → FX → chord → SPACE → reverb so pans/delay/glide are
+three taps away. HOME button now goes to the home page and unmutes
+(press again on home to reset structure+fundamental). Host suite
+updated (102 checks).
+
 ## Sources
 
 - Guitar World, Sunn O))) gear interview (drop A, Travis Bean, RAT/Life Pedal, Model T wall) — guitarworld.com/artists/guitarists/sunn-o-stephen-omalley-greg-anderson

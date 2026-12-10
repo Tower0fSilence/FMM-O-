@@ -36,32 +36,28 @@ The 27 keys are divided in two, with a bright rule on screen:
   (PRESET) or its octave (OCT±) moves only the chord fundamental and its
   voicing — the solo pitch never follows. The LFO button pushes the solo up
   by its own octaves (0–2). Also sustains until the next solo key. Its level
-  is the ALGO knob.
+  is the K1 knob (home page).
 
 ### Instruments
 
 Both sections are timbre-parameterised voices (waveform, lowpass, drive,
 attack, vibrato, noise, formants) sharing one amp:
 
-- **Chord timbres** (FX button cycles, 9 profiles in the guitar/bass/pad
+- **Chord timbres** (PRESET knob, 9 profiles in the guitar/bass/pad
   families): `E.GUITAR` (bright saws, pick transient), `E.BASS`
   (fundamental-heavy, dark, stronger sub), `PAD` (triangle swell), plus
   research profiles `SUNN GTR` (feedback-swelling stack), `FUZZ GTR`,
   `SHO PAD` (gagaku shō aitake bloom), `ORG PAD` (endless organ chords),
   `BLACK ONE` (2005: low droning riff) and `LIFE METAL` (2019: luminous
   analogue stack) — from the official album releases on YouTube.
-- **Solo timbres** (SEL button cycles, **20 presets**): the originals
-  `E.GUITAR`, `E.BASS`, `CELLO`, `BAR.SAX`, `GROWL` (see below), `BASSOON`,
-  `KB LEAD`, plus research presets `SUNN BOW` (bowed/Ebow guitar),
-  `PEDAL STK` (saturated pedal into a stack, rolled-off top), `TREM PICK`
-  (11 Hz picking chop), `SLEEP LD` (compressed endless sustain, mid-forward),
-  `FUZZ DOOM` (stacked vintage fuzz), `SLUDGE BS` (split clean/dirty bass),
-  `AMP CELLO` (cell through a guitar stack), `DARKJAZZ` (breathy Bohren sax),
-  `HICHIRIKI` (penetrating gagaku reed, enbai wobble), `RYUTEKI` (bamboo
-  flute), `ORGAN` (church-organ lead), `BLACK ONE` (tremolo-picked lead
-  over the drone, from the 2005 album) and `LIFE METAL` (bright modal
-  lead from the Albini tape sessions — see §6 of the profiles doc).
-  Research basis for every preset:
+- **Solo timbres** (SEL button cycles, **14 presets**, pitch-continuous
+  switching): `E.GUITAR`, `E.BASS`, `CELLO`, `BAR.SAX` (dark-jazz bari with
+  growl flutter), `GROWL` (see below), `BASSOON`, `SUNN BOW` (bowed/Ebow
+  guitar), `TREM PICK` (11 Hz picking chop), `FUZZ DOOM` (stacked vintage
+  fuzz), `ORGAN`, `SITAR`, `SCREAM` (black-metal shriek), `ANGEL CHOIR`
+  (formant vowel swell) and `ETHEREAL` (slow pad bloom). Each instrument
+  plays in its own register; switching instruments compensates
+  key/octave so the sounding pitch stays put. Research basis:
   [`app/docs/SOUND_PROFILES.md`](app/docs/SOUND_PROFILES.md).
 
 `GROWL` is built, as it should be, from **noise + a vowel shaper**: a
@@ -103,11 +99,11 @@ sounds as F#-In5. OCT+ steps up the list, OCT− steps down, wrapping around.
 A sub sine always tracks the chord fundamental (f/2 or f/4, ENV button).
 The **PRESET knob** selects the chord timbre (electric guitar / electric
 bass / pad profiles, like the FX button). **OCT−/OCT+** cycle the chord
-structure at the same fundamental right away, while the **ALGO knob**
-stages the next structure, which engages on the next left-key press. (The
-solo is untouched by all of this.) HOME resets structure and fundamental
-— back to E5. There is no semitone-transpose or solo-level knob any more:
-the left keys give every fundamental, and the solo level is fixed.
+structure at the same fundamental right away, and the **ALGO knob** cycles
+the structure immediately too (no staging). (The solo is untouched by all
+of this.) HOME goes to the home page and unmutes both sections; pressing
+HOME again resets structure and fundamental — back to E. There is no
+semitone-transpose knob: the left keys give every fundamental.
 
 ### Generative evolution (chords held for minutes)
 
@@ -118,7 +114,7 @@ a few cents; every ~18–50 s an extension voice steps ±1–2 semitones and
 glides there (the chord's colour evolves, its identity doesn't); and the
 room-air feedback **fades slowly in and out** over the hold (triangle
 cycle: in over the fade time, back out over the same time, repeating) —
-the fade-in time is adjustable with the **K2 knob** (30–480 s, log scale, default **30 s**) or stepped with the SEQ button (**30 s** / 60 / 120 /
+the fade-in time is adjustable on the **SPACE page (K4)** (30–480 s, log scale, default **30 s**) (**30 s** / 60 / 120 /
 240 / 480 s, default 30 s, shown as `FB 30S` on screen). On top of that, a **slow swelling layer** keeps
 the sound breathing like a bow/feedback actually does: per-voice bow
 pressure (11–37 s periods, coherently shared) swells amplitude *and*
@@ -175,27 +171,29 @@ through the companion services); swapping the embedded set is a
 | --- | --- |
 | Left keys 0–11 | pick the fundamental, chromatic from E1 (structure unchanged, sustains) |
 | Right keys 12–26 | pick a solo note from its fixed base B3 (sustains) |
-| FX button | cycle pages home → FX page → chord page → reverb page (FX knobs edit the current solo instrument: LP/DRIVE/DETUNE/VIBRATO/AM/NOISE/FORMANT, stored per instrument; chord-page knobs: CH.VOL/STRUCTURE/CH.INST/FUNDAMENTAL/SUB LVL/SUB DIV/SATURATION; reverb-page knobs: CH.WET/SO.WET/SIZE/DENSITY/PITCH/SPREAD/DAMP) |
-| SEL button | cycle solo instrument (7 timbres) |
+| FX button | cycle pages home → FX page → chord page → space page → reverb page (FX knobs edit the current solo instrument: LP/DRIVE/DETUNE/VIBRATO/AM/NOISE/FORMANT, stored per instrument; chord-page knobs: CH.VOL/STRUCTURE/CH.INST/FUNDAMENTAL/SUB LVL/SUB DIV/SATURATION; space-page knobs: CH PAN/SO PAN/DLY TIME/DLY LVL/GLIDE (hit↔slide)/DUO/FB TIME; reverb-page knobs: CH.WET/SO.WET/SIZE/DENSITY/PITCH/SPREAD/DAMP) |
+| SEL button | cycle solo instrument (14 timbres, pitch-continuous) |
 | ENV button | sub-bass oscillator f/2 ↔ f/4 |
 | LFO button | solo octave up (0→1→2→0) |
 | GLO button | growl vowel cycle (AH→EH→EE→OH→OO) |
 | EDIT button | cabinet IR |
 | ARP button | granular reverb level: OFF → SUBTLE (default) → MORE → BIG |
 | SEQ button | solo cabinet IR (chord cabinet is EDIT) |
-| K1 / K2 / K3 / K4 | SOLO VOL · FB TIME (feedback fade-in 30–480 s, log) · FB DENSITY (room-feedback amount) · solo instrument (like SEL); on the FX page they edit the solo instrument's timbre |
+| K1 / K2 / K3 / K4 | SOLO VOL · solo octave (0–2, like LFO button) · FB DENSITY (room-feedback amount) · solo instrument (like SEL); on the FX page they edit the solo instrument's timbre; FB TIME is on the SPACE page (K4) |
 | SELECT knob | chord volume |
-| ALGO knob | stage next chord structure (engages on next left key) |
+| ALGO knob | chord structure down/up, immediate (like OCT±) |
 | PRESET knob | chord timbre (guitar/bass/pad profiles) |
 | OCT− / OCT+ | cycle chord structure down/up (fundamental and solo unaffected) |
-| HOME | reset transposes, back to E5 |
+| HOME | go to home page + unmute both sections; press again (on home page) to reset structure+fundamental to E |
 | SAVE | store the panel (lit while unsaved) |
 | MASTER | volume |
 
 MIDI mirrors the split: notes below C3 (48) select fundamentals 0–11 (C2 = E1),
 notes at/above C3 set the solo by absolute pitch — converted to a key index
-from the solo's fixed base, independent of the current chord. Note-off is
-ignored by design.
+from the solo's fixed base, independent of the current chord. Note-offs
+release the solo voice (duophonic second voice releases; in slide mode the
+pitch glides back to a still-held key). Two solo keys held at once sound
+together (duophonic, hit mode); releasing one returns to the other.
 
 ## Layout
 

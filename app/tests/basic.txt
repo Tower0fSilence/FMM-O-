@@ -149,15 +149,15 @@ expect solo 71
 tap OCT+
 wait 30
 expect struct 0
-# PRESET knob = chord timbre (like FX); ALGO stages the next structure,
-# which engages only when a left key is pressed
+# PRESET knob = chord timbre (like FX); ALGO changes structure immediately,
+# no staging: effect applies at once like OCT+-
 turn PRESET 1
 wait 30
 expect chordinst 1
 turn ALGO 1
 wait 30
 expect pend 1
-expect struct 0
+expect struct 1
 key 3 down
 wait 50
 expect chord 3
@@ -170,10 +170,13 @@ expect chordvol 127
 turn SELECT -3
 wait 30
 expect chordvol 121
-# K2 = feedback timing knob (panel 0 = 30 s), K3 = feedback density
-turn K2 2
+# K2 = solo octave knob (FB time lives on SPACE page K4), K3 = feedback density
+turn K2 1
 wait 30
-expect fbknob 4
+expect soloct 2
+turn K2 -1
+wait 30
+expect soloct 1
 turn K3 -2
 wait 30
 expect fbden 123
@@ -201,6 +204,8 @@ turn K3 1
 wait 30
 expect subdiv 1
 tap FX
+tap FX
+wait 30
 wait 30
 # SCREAM is the last preset (index 11, +12 range): cycle SEL from GROWL(4) to it
 tap SEL
@@ -218,7 +223,7 @@ tap SEL
 wait 30
 expect soloinst 13
 expect solo 71
-# REVERB page (4th stop, currently active after the chord-page tap): separate granular wet/grain params
+# REVERB page (5th stop, active after chord->space->reverb taps): separate granular wet/grain params
 turn ALGO 1
 wait 30
 expect srev 40
@@ -227,7 +232,13 @@ wait 30
 expect revknob 36
 tap FX
 wait 30
-# SPACE page (5th stop): per-section pans (64 = center, max +-50%) + solo delay
+tap FX
+wait 30
+tap FX
+wait 30
+tap FX
+wait 30
+# SPACE page (4th stop): per-section pans (64 = center, max +-50%) + solo delay + FB time
 expect chpan 64
 turn SELECT 1
 wait 30
@@ -253,6 +264,9 @@ expect duo 0
 turn K3 1
 wait 30
 expect duo 1
+turn K4 1
+wait 30
+expect fbknob 2
 tap FX
 wait 30
 # same key again fades that section out; any key in the section fades it back in
