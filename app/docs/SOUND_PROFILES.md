@@ -612,6 +612,17 @@ Measured: boot hops bloom −20.9 dBFS vs −22.9 steady and continue
 flat across the crossfade end; a fundamental change merges from the
 pre-press level into the new drone over ~0.9 s with no step.
 
+Sixth round (user request: more pronounced chord attack peak):
+within the clip chain, gain alone cannot raise the peak — the drone
+already reaches the clip ceiling, so attack gain +4 dB bought ~0.3 dB.
+The chord strike now (a) gains up (5.0 pick family), (b) gets a
+real-time onset boost (×3.5 decaying over ~80 ms) on top of the
+crossfade, and (c) is injected after the final clip (yc post-clip,
+×1.2), so its peak stands above the drone's ceiling before the
+cabinet. Measured: 5 ms windows at a fundamental change jump to
+−15 dBFS vs −24 steady (+9 dB) and decay smoothly over ~0.5 s into
+the drone; peaks 0.19 FS. Solo path unchanged.
+
 ## Sources
 
 - Guitar World, Sunn O))) gear interview (drop A, Travis Bean, RAT/Life Pedal, Model T wall) — guitarworld.com/artists/guitarists/sunn-o-stephen-omalley-greg-anderson

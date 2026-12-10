@@ -326,7 +326,7 @@ static const int8_t CHORD_ATKFAM[DRONE_NCHORD_INST] = {
     -1, -1, ATK_FAM_PICK, ATK_FAM_PICK,
 };  /* E.GUITAR E.BASS PAD SUNN GTR FUZZ GTR / SHO PAD ORG PAD BLACK ONE LIFE METAL */
 static const float CHORD_ATKGAIN[DRONE_NCHORD_INST] = {
-    3.00f, 3.00f, 0.0f, 1.20f, 3.00f, 0.0f, 0.0f, 3.00f, 2.70f,
+    5.00f, 5.00f, 0.0f, 2.00f, 5.00f, 0.0f, 0.0f, 5.00f, 4.50f,
 };
 typedef struct { float pos, rate, gain, prev, age, rt_fade; int fam; uint8_t on; } atkplay_t;
 static atkplay_t atk_so, atk_ch;   /* solo + chord attack-sample players */
@@ -389,6 +389,7 @@ static float atkplay_next(atkplay_t *p)
             return 0.0f;
         }
         v *= 0.5f + 0.5f * fm_cosf(t * 3.14159265f);
+        v *= 1.0f + 2.5f * fm_exp2f(-p->age * 0.0005f);   /* pronounced strike peak in the first ~80 ms, then the crossfade takes over */
     }
     p->age += 1.0f;
     return v * (p->gain * (1.0f / 32768.0f));
@@ -1284,14 +1285,14 @@ void drone_render(float *lr, uint32_t n)
             sag_so += (a - sag_so) * ((a > sag_so) ? c_sag_a : c_sag_r);
             yc *= 1.0f / (1.0f + 0.85f * sag);
             ys *= 1.0f / (1.0f + 0.85f * sag_so);
-            /* sampled transients join AFTER the first clip + sag: through the
+            /* solo transient joins AFTER the first clip + sag: through the
              * saturating front end a level-matched transient is masked to
              * inaudibility (isolation-test measured) - the recording must
              * reach the cabinet with its own character intact */
-            yc += atk_samp_ch * cp->drive * gen_drv_mult * 2.0f;
             ys += atk_samp_so * par.solo_vol * sp->drive * 2.0f;
             yc += sub_sine * sub_post;
             yc = soft_clip(yc * 1.6f + 0.045f * yc * yc) * 0.92f;
+            yc += atk_samp_ch * cp->drive * gen_drv_mult * 1.2f;   /* chord strike rides after the final clip too: pronounced peak above the drone's own ceiling */
             ys = soft_clip(ys * 1.6f + 0.045f * ys * ys) * 0.92f;
             yc += rng_noise() * 0.006f * (0.25f + par.gain) * par.chord_vol * fade_ch;   /* idle hiss on the chord path: silent when the chord is muted/faded (and flushes its cabinet) */
             y = cab_process(&cab_ch, yc) + cab_process(&cab_so, ys);
