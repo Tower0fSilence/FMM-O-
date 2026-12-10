@@ -100,6 +100,7 @@ static uint32_t solo_held;
 static int slot1_idx = -1;
 static uint8_t tail_held, glide_mode, duo_on = 1;
 static float main_gain = 1.0f, main_gain_tgt = 1.0f;
+static float fuzz_sub_phase;   /* FUZZ DOOM clean sub layer (EW rule: fundamental protected under the fuzz) */
 /* solo delay: mono ring at half rate (22050 Hz), tapped post-cabinet */
 #define DLY_N 4851u   /* 0.22 s max */
 static int16_t dly_buf[DLY_N];
@@ -1536,6 +1537,11 @@ void drone_render(float *lr, uint32_t n)
                 ssum += SOLO_SYMP[solo_inst] * symp_env
                       * (fm_sinf(symp_ph2 * 6.2831853f) + 0.6f * fm_sinf(symp_ph3 * 6.2831853f) + 0.4f * fm_sinf(symp_ph4 * 6.2831853f)) * 0.5f;
             }
+            if (solo_inst == DRONE_FUZZDOOM_INST) {   /* clean sub octave under the fuzz wall */
+                fuzz_sub_phase += dt_solo[1] * 0.5f;
+                if (fuzz_sub_phase >= 1.0f) fuzz_sub_phase -= 1.0f;
+                ssum += fm_sinf(fuzz_sub_phase * 6.2831853f) * 0.55f;
+            }
             ssum += sa->burst * atk_hum_burst * atk_burst * atk_burst2 * rng_noise()
                   * (SOLO_ATKFAM[solo_inst] >= 0 ? 0.0f : 1.0f);   /* sampled instruments: no synth burst at all, the recording is the transient */
             if (solo_inst == DRONE_GROWL_INST) {
@@ -1556,6 +1562,10 @@ void drone_render(float *lr, uint32_t n)
                     ssum = fm_tanhf(ssum * 1.8f) * 0.9f;   /* shriek grit before the formant bank */
                 else if (solo_inst == 3)
                     ssum = fm_tanhf(ssum * 1.6f) * 0.9f;   /* sax growl grit into the formant bank */
+                else if (solo_inst == DRONE_FUZZDOOM_INST) {
+                    float a = ssum < 0.0f ? -ssum : ssum;
+                    ssum = fm_tanhf(ssum * 2.5f) * 0.75f + fm_tanhf(a * 3.0f) * 0.20f;   /* fuzz stage (Melvins ref: Blue-Box-style sub grind under squared body, hot rectified octave crackle removed) */
+                }
                 if (form_active)
                     ssum = form_apply(ssum);
                 ssum *= solo_env * am_gain * solo_swell * dec_mul * (1.0f + jit_a) * fade_so;

@@ -113,7 +113,7 @@ static void settings_defaults(void)
     { uint8_t *p3 = set.ipar[3]; p3[0] = 64; p3[1] = 38; p3[2] = 12; p3[3] = 25; p3[4] = 127; p3[5] = 70; p3[6] = 90; }   /* BAR.SAX: dark-jazz factory (LP ~1100, breath noise, formant, growl flutter AM max) */
     { uint8_t *p5 = set.ipar[5]; p5[0] = 70; p5[1] = 45; p5[2] = 8; p5[3] = 20; p5[4] = 25; p5[5] = 55; p5[6] = 80; }   /* BASSOON: nasal formant factory (LP ~1300, breath) */
     { uint8_t *p7 = set.ipar[7]; p7[4] = 127; }   /* TREM PICK: factory AM max (11 Hz tremolo picking, depth 0.6) */
-    { uint8_t *p8 = set.ipar[8]; p8[0] = 55; p8[1] = 110; p8[2] = 55; p8[4] = 30; p8[5] = 20; p8[6] = 30; }   /* FUZZ DOOM: thick+dark (LP ~900, wide detune chorus, gentle low formant) */
+    { uint8_t *p8 = set.ipar[8]; p8[0] = 65; p8[1] = 110; p8[2] = 55; p8[4] = 30; p8[5] = 20; p8[6] = 80; }   /* FUZZ DOOM (Melvins ref): LP ~1200 bite, mid formant up, wide detune */
     set.cab = 0; set.cab_solo = 0; set.fund = 0;
     set.solo_key = 0;
     set.chord_inst = 0; set.solo_inst = 0;

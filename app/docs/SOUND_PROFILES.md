@@ -896,6 +896,13 @@ steady −23.5 dBFS (was −35.5), crest 1.78 (fuzz-compressed, was
 (thin/high-pitched report): register dropped an octave to riff
 range (offset −12) and darkened (LP ~900, low formant 350 Hz,
 wide detune) — high-band share 0.136→0.014, low share 0.47.
+Reference corrected to Melvins (user clarification): Buzz Osborne's
+tone is solid-state Sunn/Hilbish heads with bass-overdrive and
+Blue-Box sub-octave grind into 15-inch cabs — tight lows, midrange
+growl, dry. FUZZ DOOM gained a clean sub-octave layer under a
+squared body (Blue Box character; measured sub 110 Hz at −24 dB
+under the 220 Hz riff fundamental) with the rectified octave-up
+crackle reduced to a low blend.
 
 ## Sources
 
