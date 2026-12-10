@@ -245,6 +245,7 @@ static gran_t gran_ch, gran_so;   /* chord tap, solo tap */
 typedef struct { float b0, b1, b2, a1, a2; } biquad_t;
 static biquad_t form_bq[2];
 static float form_st[2][4];
+static uint8_t form_active;   /* both formant gains 0 dB -> identity, skip the biquads (CPU) */
 
 #include "cab_ir_data.h"   /* int16 real IRs (CC0 Jester Dyne) */
 #include "chord_sample_data.h"   /* int16 EBow guitar loop (CC0), see docs/SAMPLE_SOURCES.md */
@@ -563,6 +564,7 @@ static float form_apply(float x)
 static void form_set(const prof_t *p)
 {
     int s;
+    form_active = (p->f1_db != 0.0f || p->f2_db != 0.0f);
     form_bq[0] = bq_peak(p->f1_hz, p->f1_db, p->f1_q);
     form_bq[1] = bq_peak(p->f2_hz, p->f2_db, p->f2_q);
     for (s = 0; s < 2; s++)
@@ -574,10 +576,12 @@ static void form_set(const prof_t *p)
  * centre of mass apart, which LP/drive alone cannot do to a shared source */
 static biquad_t chf_bq[2];
 static float chf_st[2][4];
+static uint8_t chf_active;   /* both chord formant gains 0 dB -> identity, skip (CPU) */
 static int chf_inst = -1;
 static void chf_set(const prof_t *p)
 {
     int s;
+    chf_active = (p->f1_db != 0.0f || p->f2_db != 0.0f);
     for (s = 0; s < 2; s++) {
         float hz = s ? p->f2_hz : p->f1_hz, db = s ? p->f2_db : p->f1_db, q = s ? p->f2_q : p->f1_q;
         float A = fm_exp2f(db * 0.0830952f), w = 6.2831853f * hz / DRONE_SR;
@@ -1440,7 +1444,8 @@ void drone_render(float *lr, uint32_t n)
         for (v = 0; v < 4; v++)
             atk_samp_ch += atkplay_next(&atk_ch[v]) * CHORD_ATKW[v];
         atk_samp_ch *= par.chord_vol * fade_ch;   /* chord strike: per-voice transients, saturated with the drone (PRE) + reverb tap */
-        sum = chf_apply(sum);   /* per-timbre formant spectrum */
+        if (chf_active)
+            sum = chf_apply(sum);   /* per-timbre formant spectrum */
         gran_tap(&gran_ch, sum + atk_samp_ch, par.rev_wet);
 
         /* solo voice: detuned pair (no sub), vibrato bloom, AM growl, formants */
@@ -1468,7 +1473,7 @@ void drone_render(float *lr, uint32_t n)
                 if (v > 0)
                     tgt += vib_semi + jit_c * 0.01f;
                 solo_v[v].semi += (tgt - solo_v[v].semi) * c_solo_glide;
-                if (v > 0)
+                if (v > 0 && atk_scoop > 0.001f)
                     dt *= fm_exp2f(sa->scoop_c * atk_scoop / 1200.0f);   /* pitch scoop at the source, not through the glide lag */
                 solo_v[v].phase += dt;
                 if (solo_v[v].phase >= 1.0f) solo_v[v].phase -= 1.0f;
@@ -1521,7 +1526,9 @@ void drone_render(float *lr, uint32_t n)
                     ssum = fm_tanhf(ssum * 1.8f) * 0.9f;   /* shriek grit before the formant bank */
                 else if (solo_inst == 3)
                     ssum = fm_tanhf(ssum * 1.6f) * 0.9f;   /* sax growl grit into the formant bank */
-                ssum = form_apply(ssum) * solo_env * am_gain * solo_swell * dec_mul * (1.0f + jit_a) * fade_so;
+                if (form_active)
+                    ssum = form_apply(ssum);
+                ssum *= solo_env * am_gain * solo_swell * dec_mul * (1.0f + jit_a) * fade_so;
             }
             ssum *= main_gain;   /* released main voice (ring-out goes through the tail below) */
             atk_samp_so = atkplay_next(&atk_so) * solo_swell * fade_so;   /* real recorded attack transient over the sustain */
