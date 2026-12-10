@@ -379,6 +379,7 @@ static float cab_ir[DRONE_NCAB][DRONE_CAB_TAPS];
 typedef struct {
     float hist[DRONE_CAB_TAPS];
     float acc, out_prev, out_cur, fade;
+    float o_hist[2];   /* cubic interpolation history (previous decimated outputs) */
     uint32_t pos, quiet;   /* decimated steps since last nonzero input (conv skip when flushed) */
     uint8_t phase;
     int idx, prev;
@@ -795,10 +796,11 @@ static PLAT_RAM_CODE float cab_conv(const cabst_t *s, const float *ir)
     return (s0 + s1) + (s2 + s3);
 }
 /* mono cabinet at eighth rate: decimate by 8 (averaging), convolve
- * 128 taps @5512 Hz (23 ms span), linearly interpolate back up;
- * crossfades IR changes over ~512 decimated steps. Eighth rate +
- * 128 taps puts two-section convolution in the pi32 budget
- * (hardware: quarter-rate 256-tap x2 overran audio blocks) */
+ * 128 taps @5512 Hz (23 ms span, >=98% of IR energy), cubic-interpolate
+ * back up; crossfades IR changes over ~512 decimated steps.
+ * (Quarter rate at 128 taps still overran blocks on hardware when both
+ * sections sound; eighth rate fits. Linear interpolation at eighth
+ * rate rang audibly at the 5.5 kHz images - cubic instead.) */
 static PLAT_RAM_CODE float cab_process(cabst_t *s, float y)
 {
     s->acc += y;
@@ -809,6 +811,7 @@ static PLAT_RAM_CODE float cab_process(cabst_t *s, float y)
         s->hist[s->pos] = yd;
         if (yd != 0.0f) s->quiet = 0;
         else if (s->quiet < 1000u) s->quiet++;
+        s->o_hist[1] = s->o_hist[0]; s->o_hist[0] = s->out_prev;   /* cubic interp history (P0) */
         s->out_prev = s->out_cur;
         if (s->quiet >= 600u) {   /* history flushed silent: output is 0, skip the convolution */
             s->out_cur = 0.0f;
@@ -823,7 +826,13 @@ static PLAT_RAM_CODE float cab_process(cabst_t *s, float y)
         }
         s->pos = (s->pos + 1u) & (DRONE_CAB_TAPS - 1u);
     }
-    return s->out_prev + (s->out_cur - s->out_prev) * (s->phase == 0u ? 1.0f : (float)s->phase * 0.125f);
+    if (s->phase == 0u)
+        return s->out_cur;
+    {   /* Catmull-Rom cubic between out_prev (P1) and out_cur (P2), P0 = o_hist[0], P3 = P2 (causal) */
+        float t = (float)s->phase * 0.125f, t2 = t * t, t3 = t2 * t;
+        float p0 = s->o_hist[0], p1 = s->out_prev, p2 = s->out_cur;
+        return 0.5f * ((2.0f * p1) + (-p0 + p2) * t + (2.0f * p0 - 5.0f * p1 + 3.0f * p2) * t2 + (-p0 + 3.0f * p1 - 2.0f * p2) * t3);
+    }
 }
 
 /* ---------------------------------------------------------------- pitches --- */

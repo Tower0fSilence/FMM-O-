@@ -449,8 +449,17 @@ static void chord_knob(int32_t k, int32_t e)   /* chord page: every encoder is a
         apply_panel();
         int_text(set.sub_vol, t);
         app_say("SUB LVL", t);
-    } else if (k == EN_K3) {   /* sub divider f/2 <-> f/4 */
-        toggle_sub_div();
+    } else if (k == EN_K3) {   /* sub divider: CW = f/4, CCW = f/2 (direction-sensitive) */
+        char n[12];
+        int32_t nd = (e > 0) ? 2 : 1;
+        if (nd != set.sub_down) {
+            set.sub_down = (uint8_t)nd;
+            set_dirty = 1;
+            drone_set_sub_div(set.sub_down);
+        }
+        n[0] = 0;
+        text_cat(n, set.sub_down == 1 ? "F/2" : "F/4");
+        app_say("SUB BASS", n);
     } else {   /* EN_K4: amp saturation (distortion drive) */
         set.sat = (uint8_t)clampi((int32_t)set.sat + 2 * d, 0, 127);
         set_dirty = 1;
@@ -466,17 +475,23 @@ static void space_knob(int32_t k, int32_t e)   /* SPACE page: per-section pan (m
     char t[12];
     uint8_t *pp;
     fx_hi = (uint8_t)k;
-    if (k == EN_K2) {   /* glide mode toggle: hit <-> slide */
-        set.glide_mode ^= 1;
-        set_dirty = 1;
-        apply_panel();
+    if (k == EN_K2) {   /* glide mode: CW = SLIDE, CCW = HIT (direction-sensitive: an any-turn toggle flipped accidentally while exploring, killing duophony unnoticed - hardware report) */
+        uint8_t nv = (e > 0) ? 1u : 0u;
+        if (nv != set.glide_mode) {
+            set.glide_mode = nv;
+            set_dirty = 1;
+            apply_panel();
+        }
         app_say("GLIDE", set.glide_mode ? "SLIDE" : "HIT");
         return;
     }
-    if (k == EN_K3) {   /* duophonic toggle */
-        set.duo_on ^= 1;
-        set_dirty = 1;
-        apply_panel();
+    if (k == EN_K3) {   /* duophonic: CW = ON, CCW = OFF (direction-sensitive, same reason) */
+        uint8_t nv = (e > 0) ? 1u : 0u;
+        if (nv != set.duo_on) {
+            set.duo_on = nv;
+            set_dirty = 1;
+            apply_panel();
+        }
         app_say("DUO", set.duo_on ? "ON" : "OFF");
         return;
     }

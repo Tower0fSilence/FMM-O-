@@ -1028,6 +1028,14 @@ energy, 4-accumulator loop). Post-fix hardware captures: held-sample
 fraction 0.002 (MDB, natural KS decay envelope) / 0.000 (CHOIR,
 sustained pitch), both-sections 0.019. Emulator load figures
 understate real pi32 cost (flash fetch + FPU latency) by ~2×.
+Follow-up (hardware: high-pitch ringing everywhere, chords
+unbalanced): the eighth-rate linear interpolation images at
+5.5 kHz rang audibly; Catmull-Rom cubic interpolation replaced it
+(host capture: HF share preserved 0.092 vs 0.003 for linear, image
+band empty). Also from hardware reports: SPACE-page GLIDE/DUO and
+chord-page SUB DIV were any-turn toggles that flipped accidentally
+while turning adjacent knobs (duophony silently lost) — now
+direction-sensitive (CW/CCW = on/off, f/4/f/2).
 
 ## Sources
 
