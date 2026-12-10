@@ -785,6 +785,25 @@ clarinet tongue sample gain halved, oscillator bloom slowed
 a growl flutter added (13 Hz AM, factory depth max; measured
 envelope AM 0.089 @ 13 Hz after the amp).
 
+Fifteenth round (user request: sax flutter is not roar; adjust
+octave to actual range on instrument change; audit chord selections
+for unique soundings):
+- BAR.SAX roar rebuilt like the growl voice: supraglottic-rate AM
+  (clamp(f0/2.5, 55–95 Hz) instead of the 13 Hz flutter) plus a tanh
+  grit stage into the formant bank. Measured envelope AM peak
+  0.106 @ 95 Hz (neighbors ≤0.013).
+- Actual-range offsets corrected: BAR.SAX −12→−6 (bari sounding
+  register), SITAR 0→−12 (main tuning register), ANGEL CHOIR 0→+12
+  (soprano register). Instrument switching is now pitch-continuous:
+  the engine compensates key/octave for the offset delta (clamped
+  to key 0–28 / octave 0–2), so changing timbre mid-note no longer
+  jumps pitch; the app syncs its key/octave state after a switch.
+- Chord timbre audit (all 9, steady-state bands/crest/RMS): every
+  timbre measurably distinct — E.BASS low-heavy (0.66 low), FUZZ
+  low 0.33, ORG/BLACK bright (hi 0.010), E.GUITAR mid-focused,
+  SUNN GTR dark low-mid, LIFE cleanest crest, PAD/SHO slow-bloom
+  cousins separated by detune/attack behaviour.
+
 ## Sources
 
 - Guitar World, Sunn O))) gear interview (drop A, Travis Bean, RAT/Life Pedal, Model T wall) — guitarworld.com/artists/guitarists/sunn-o-stephen-omalley-greg-anderson

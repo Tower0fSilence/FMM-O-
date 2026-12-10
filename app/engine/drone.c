@@ -48,9 +48,9 @@ static const float SOLO_GAIN[3] = {0.0f, 0.50f, 0.50f};   /* solo tones carry no
 /* Each solo instrument plays in its own register: semitone offset on the
  * fixed B3 key base (bass family down an octave, hichiriki/ryuteki up one). */
 static const int8_t SOLO_SEMI_OFF[DRONE_NSOLO_INST] = {
-    0, -12, -12, -12, -12, -12, 0,    /* E.GUITAR E.BASS CELLO BAR.SAX GROWL BASSOON SUNN BOW */
-    0, 0, 0, 0, 12,                  /* TREM PICK FUZZ DOOM ORGAN SITAR SCREAM */
-    0, 0,                            /* ANGEL CHOIR ETHEREAL */
+    0, -12, -12, -6, -12, -12, 0,    /* E.GUITAR E.BASS CELLO BAR.SAX GROWL BASSOON SUNN BOW (sax: actual bari register) */
+    0, 0, 0, -12, 12,               /* TREM PICK FUZZ DOOM ORGAN SITAR SCREAM (sitar: actual main register) */
+    12, 0,                           /* ANGEL CHOIR (soprano register) ETHEREAL */
 };
 /* Karplus-Strong plucked voices: excitation brightness (finger dark -> pick bright)
  * and loop damping (sustain length), per instrument */
@@ -138,7 +138,7 @@ static const prof_t SOLO_PROF[DRONE_NSOLO_INST] = {
     {5000, 1.00f, 0.00f, WV_SAW, 0.05f, 0.92f, 1.00f, 0, 5.5f, 0.00f, 0.00f, 0, 900, 0, 1, 3200, 0, 1},   /* E.GUITAR: clean factory base */
     {5000, 1.00f, 0.00f, WV_SINE_SAW, 0.10f, 0.85f, 1.20f, 0, 4.5f, 0.00f, 0.00f, 0, 250, 0, 1, 900, 0, 1},   /* E.BASS: clean factory base */
     {5000, 1.00f, 0.00f, WV_SAW, 0.35f, 0.08f, 0.90f, 0, 5.0f, 0.00f, 0.00f, 0, 450, 0, 1, 2400, 0, 1},   /* CELLO: clean factory base (atk_start low: bow sample carries the attack) */
-    {5000, 1.00f, 0.00f, WV_SINE_SAW, 0.28f, 0.08f, 0.80f, 0, 5.0f, 0.00f, 0.00f, 13.0f, 1000, 0, 1, 2100, 0, 1},   /* BAR.SAX: sine-saw reed, growl flutter AM 13 Hz (factory panel depth); tongue sample vs slow bloom */
+    {5000, 1.00f, 0.00f, WV_SINE_SAW, 0.28f, 0.08f, 0.80f, 0, 5.0f, 0.00f, 0.00f, 85.0f, 1000, 0, 1, 2100, 0, 1},   /* BAR.SAX: sine-saw reed; AM rate overridden by supraglottic roar in render */
     {5000, 1.00f, 0.00f, WV_SAW_SQUARE, 0.10f, 0.40f, 0.70f, 0, 6.0f, 0.00f, 0.00f, 27, 700, 0, 1, 1150, 0, 1},   /* GROWL: clean factory base */
     {5000, 1.00f, 0.00f, WV_SAW, 0.22f, 0.12f, 0.80f, 0, 4.8f, 0.00f, 0.00f, 5.0f, 600, 0, 1, 1400, 0, 1},   /* BASSOON: saw reed through nasal formants (factory panels), slow breath AM */
     {5000, 1.00f, 0.00f, WV_SAW, 0.80f, 0.08f, 0.90f, 0, 4.5f, 0.00f, 0.00f, 0, 1200, 0, 1, 1000, 0, 1},   /* SUNN BOW: clean factory base */
@@ -1081,8 +1081,16 @@ void drone_set_solo_params(const uint8_t ipar[7])   /* FX-page timbre panels for
 }
 void drone_set_solo_inst(int idx)
 {
+    int old_off = SOLO_SEMI_OFF[solo_inst];
     solo_tail_capture();   /* snapshot under the OLD instrument before switching */
     solo_inst = ((idx % DRONE_NSOLO_INST) + DRONE_NSOLO_INST) % DRONE_NSOLO_INST;
+    /* pitch continuity: compensate key/octave for the register offset change
+     * so switching instruments does not jump the sounding pitch */
+    solo_key_idx += old_off - SOLO_SEMI_OFF[solo_inst];
+    while (solo_key_idx > 28) { solo_key_idx -= 12; solo_oct++; }
+    while (solo_key_idx < 0) { solo_key_idx += 12; solo_oct--; }
+    if (solo_oct > 2) { solo_oct = 2; if (solo_key_idx > 28) solo_key_idx = 28; }
+    if (solo_oct < 0) { solo_oct = 0; if (solo_key_idx < 0) solo_key_idx = 0; }
     solo_live_rebuild();
     solo_env = SOLO_PROF[solo_inst].atk_start;
     solo_vib_env = 0.0f;
@@ -1428,8 +1436,8 @@ void drone_render(float *lr, uint32_t n)
             float vib_semi = vib_semi_blk, am_gain = 1.0f;
             float dec_mul = SOLO_KS[solo_inst] ? 1.0f : atk_decay;
             float base;
-            if (solo_inst == DRONE_GROWL_INST) {
-                float supra = dt_solo[1] * DRONE_SR * 0.4f;   /* supraglottic oscillator: ~f0/2.5 clamped 55-95 Hz (research: ~77 Hz near-constant while perceived pitch moves 2:1-4:1 above it) */
+            if (solo_inst == DRONE_GROWL_INST || solo_inst == 3) {
+                float supra = dt_solo[1] * DRONE_SR * 0.4f;   /* supraglottic oscillator: ~f0/2.5 clamped 55-95 Hz (research: ~77 Hz near-constant while perceived pitch moves 2:1-4:1 above it); sax = same roar mechanism on the reed */
                 if (supra < 55.0f) supra = 55.0f;
                 if (supra > 95.0f) supra = 95.0f;
                 am_phase_g += supra / DRONE_SR;
@@ -1501,6 +1509,8 @@ void drone_render(float *lr, uint32_t n)
                     ssum += sp->noise * 0.15f * solo_env * rng_noise();
                 if (solo_inst == DRONE_SCREAM_INST)
                     ssum = fm_tanhf(ssum * 1.8f) * 0.9f;   /* shriek grit before the formant bank */
+                else if (solo_inst == 3)
+                    ssum = fm_tanhf(ssum * 1.6f) * 0.9f;   /* sax growl grit into the formant bank */
                 ssum = form_apply(ssum) * solo_env * am_gain * solo_swell * dec_mul * (1.0f + jit_a) * fade_so;
             }
             ssum *= main_gain;   /* released main voice (ring-out goes through the tail below) */

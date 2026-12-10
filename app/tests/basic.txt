@@ -53,7 +53,7 @@ expect subdiv 2
 tap LFO
 wait 30
 expect soloct 1
-expect solo 67
+expect solo 79
 # EDIT cycles the cabinet IR (COOKIE MONSTER -> OCTOBER 32TH); SELECT is chord volume now
 tap EDIT
 wait 30
@@ -63,7 +63,7 @@ tap OCT+
 wait 30
 expect struct 1
 expect chord 9
-expect solo 67
+expect solo 79
 # K1 is solo volume: default 96, two detents = +4
 turn K1 2
 wait 30
@@ -124,17 +124,17 @@ expect solovol 100
 # MIDI: below C3 picks a chord (36..47 -> chords 0..11), above moves the solo by absolute pitch
 midi 90 30 64
 wait 30
-expect solo 59
+expect solo 71
 midi 90 25 64
 wait 30
 expect chord 1
-expect solo 59
+expect solo 71
 # generative hold: the chord clock runs and air feedback has started building
 expect hold <10
 expect aireff <30
 listen
 wait 100
-said FMM-O))). CHORD F-Clus1 GAGAKU. CABINET OCTOBER 32TH. REVERB SUBTLE. FEEDBACK FADE 30S. SOLO GROWL EH B3
+said FMM-O))). CHORD F-Clus1 GAGAKU. CABINET OCTOBER 32TH. REVERB SUBTLE. FEEDBACK FADE 30S. SOLO GROWL EH B4
 # OCT+ walks the whole gagaku structure list (8) and wraps; fundamental/solo stay put
 tap OCT+
 tap OCT+
@@ -145,7 +145,7 @@ tap OCT+
 wait 30
 expect struct 7
 expect chord 1
-expect solo 59
+expect solo 71
 tap OCT+
 wait 30
 expect struct 0
@@ -212,7 +212,7 @@ tap SEL
 tap SEL
 wait 30
 expect soloinst 11
-expect solo 83
+expect solo 71
 tap SEL
 tap SEL
 wait 30
@@ -273,12 +273,12 @@ expect chord 5
 expect chordmute 0
 key 5 up
 wait 30
-key 12 down
+key 24 down
 wait 50
 expect solomute 1
-key 12 up
+key 24 up
 wait 30
-key 13 down
+key 25 down
 wait 50
 expect solomute 0
-key 13 up
+key 25 up

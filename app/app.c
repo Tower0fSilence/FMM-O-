@@ -362,6 +362,8 @@ static void cycle_solo_inst(int32_t d)
     set.solo_inst = (uint8_t)(((set.solo_inst + d) % DRONE_NSOLO_INST + DRONE_NSOLO_INST) % DRONE_NSOLO_INST);
     set_dirty = 1;
     drone_set_solo_inst(set.solo_inst);
+    set.solo_key = (uint8_t)drone_solo_key();   /* engine compensated key/octave for pitch continuity */
+    set.solo_oct = (uint8_t)drone_solo_oct();
     drone_set_solo_params(set.ipar[set.solo_inst]);   /* recall this instrument's own panels */
     app_say("SOLO INST", drone_solo_inst_name[set.solo_inst]);
 }
