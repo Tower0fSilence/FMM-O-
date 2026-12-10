@@ -42,7 +42,7 @@ const char *const drone_chord_inst_name[DRONE_NCHORD_INST] = {
 const char *const drone_solo_inst_name[DRONE_NSOLO_INST] = {
     "E.GUITAR", "E.BASS", "CELLO", "BAR.SAX", "GROWL", "BASSOON", "SUNN BOW",
     "TREM PICK", "FUZZ DOOM", "ORGAN", "SITAR", "SCREAM",
-    "ANGEL CHOIR", "ETHEREAL",
+    "ANGEL CHOIR", "ETHEREAL", "MDB CLEAN",
 };
 const char *const drone_vowel_name[DRONE_NVOWEL] = {"AH", "EH", "EE", "OH", "OO"};
 
@@ -66,13 +66,13 @@ static const float CHORD_GAIN[5] = {0.75f, 0.55f, 0.55f, 0.42f, 0.34f};
 static const int8_t SOLO_SEMI_OFF[DRONE_NSOLO_INST] = {
     0, -12, -12, -6, -12, -12, 0,    /* E.GUITAR E.BASS CELLO BAR.SAX GROWL BASSOON SUNN BOW (sax: actual bari register) */
     0, -12, 0, -12, 12,             /* TREM PICK FUZZ DOOM ORGAN SITAR SCREAM (fuzz doom: riff register, not lead) */
-    12, 0,                           /* ANGEL CHOIR (soprano register) ETHEREAL */
+    12, 0, 0,                        /* ANGEL CHOIR (soprano register) ETHEREAL MDB CLEAN (guitar register) */
 };
 /* Karplus-Strong plucked voices: excitation brightness (finger dark -> pick bright)
  * and loop damping (sustain length), per instrument */
-static const uint8_t SOLO_KS[DRONE_NSOLO_INST] = {1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0, 0};
+static const uint8_t SOLO_KS[DRONE_NSOLO_INST] = {1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0, 0, 1};
 static const float SOLO_KS_DAMP[DRONE_NSOLO_INST] = {
-    0.996f, 0.9975f, 0, 0, 0, 0, 0, 0.995f, 0.9985f, 0, 0.994f, 0, 0, 0,   /* FUZZ DOOM (idx8): near-infinite sustain - fuzz compression wall, not a decaying pluck */
+    0.996f, 0.9975f, 0, 0, 0, 0, 0, 0.995f, 0.9985f, 0, 0.994f, 0, 0, 0, 0.9970f,   /* FUZZ DOOM (idx8): near-infinite sustain - fuzz compression wall, not a decaying pluck; MDB CLEAN (idx14): longer natural ring than E.GUITAR */
 };
 /* KS delay lines stored int16 (scale 6000): frees ~8 KB RAM for the solo
  * delay line; quantization at 1/6000 sits ~75 dB below the signal. */
@@ -110,19 +110,19 @@ static uint8_t dly_phase;
 static const float SOLO_TAIL_TAU[DRONE_NSOLO_INST] = {
     1.4f, 1.8f, 2.5f, 1.2f, 0.8f, 1.8f,
     2.5f, 1.2f, 1.2f, 2.0f, 2.2f, 0.8f,
-    2.2f, 2.8f,
-};  /* EGTR EBASS CELLO SAX GROWL BASSOON / SUNN BOW TREM FUZZ ORGAN SITAR SCREAM / ANGEL CHOIR ETHEREAL */
+    2.2f, 2.8f, 3.2f,
+};  /* EGTR EBASS CELLO SAX GROWL BASSOON / SUNN BOW TREM FUZZ ORGAN SITAR SCREAM / ANGEL CHOIR ETHEREAL MDB CLEAN (longest ring: arpeggio notes overlap) */
 /* per-instrument pitch glide rates (Hz) and sympathetic-resonance amounts */
 static const float SOLO_GLIDE[DRONE_NSOLO_INST] = {
     9.0f, 7.0f, 2.5f, 5.0f, 3.0f, 5.0f, 1.2f,   /* E.GUITAR E.BASS CELLO BAR.SAX GROWL BASSOON SUNN BOW */
     9.0f, 6.0f, 3.0f, 7.0f, 4.0f,               /* TREM PICK FUZZ DOOM ORGAN SITAR SCREAM */
-    2.5f, 1.5f,                                 /* ANGEL CHOIR ETHEREAL */
+    2.5f, 1.5f, 9.0f,                           /* ANGEL CHOIR ETHEREAL MDB CLEAN (string retarget like E.GUITAR) */
 };
 static const float SOLO_SYMP[DRONE_NSOLO_INST] = {
     0.12f, 0.05f, 0.18f, 0.05f, 0.0f, 0.06f, 0.10f,
     0.10f, 0.08f, 0.04f, 0.35f, 0.0f,
-    0.12f, 0.06f,
-};
+    0.12f, 0.06f, 0.16f,
+};   /* MDB CLEAN last: clean-guitar body resonance bloom */
 
 /* waveform codes */
 enum { WV_SAW = 0, WV_SQUARE = 1, WV_TRI = 2, WV_SINE_SAW = 3, WV_SAW_SQUARE = 4 };
@@ -163,6 +163,7 @@ static const prof_t SOLO_PROF[DRONE_NSOLO_INST] = {
     {5000, 1.00f, 0.00f, WV_SAW_SQUARE, 0.30f, 0.25f, 0.70f, 0, 6.5f, 0.00f, 0.00f, 53, 2600, 0, 1, 3400, 0, 1},   /* SCREAM: clean factory base (formant/noise voiced) */
     {3400, 0.70f, 0.80f, WV_SINE_SAW, 0.85f, 0.06f, 0.80f, 20, 5.0f, 0.02f, 0.30f, 0.2f, 730, 0, 1, 1090, 0, 1},   /* ANGEL CHOIR: slow vowel swell, detuned pair blooms under formants */
     {1600, 0.65f, 1.20f, WV_TRI,      1.40f, 0.05f, 0.90f, 8, 4.5f, 0.03f, 0.25f, 0.13f, 500, 0, 1, 1400, 0, 1},   /* ETHEREAL: slow-blooming airy pad */
+    {5000, 1.00f, 0.00f, WV_SAW, 0.05f, 0.85f, 1.00f, 0, 4.8f, 0.00f, 0.00f, 0, 750, 0, 1, 2400, 0, 1},   /* MDB CLEAN: clean factory base (neck-pickup formants 750/2400; factory panels: low drive, chorus detune) */
 };
 
 /* Per-instrument attacks (docs/SOUND_PROFILES.md section 9): transient noise
@@ -187,6 +188,7 @@ static const atk_t SOLO_ATK[DRONE_NSOLO_INST] = {
     {0.60f, 0.050f, 0.5f, 40.0f, 0.18f, 1.00f, 0.20f, 0.015f},   /* SCREAM: harsh onset, pitch drops in from above */
     {0.06f, 0.300f, 0.2f, 0.0f, 0.10f, 1.00f, 0.20f, 0.250f},   /* ANGEL CHOIR: breathy swell, no transient */
     {0.04f, 0.400f, 0.1f, 0.0f, 0.10f, 1.00f, 0.20f, 0.400f},   /* ETHEREAL: slow bloom */
+    {0.35f, 0.018f, 0.7f, -8.0f, 0.08f, 0.80f, 1.40f, 0.006f},   /* MDB CLEAN: soft fingerpick (low burst/bright), gentle string settle, slow bloom down to 0.80 */
 };
 static const atk_t CHORD_ATK[DRONE_NCHORD_INST] = {
     {1.00f, 0.015f, 1.2f, 0.0f, 0.05f, 1.00f, 0.20f, 0.004f},   /* E.GUITAR */
@@ -363,12 +365,12 @@ static const atkfam_t ATK_FAM[ATK_NFAM] = {
 static const int8_t SOLO_ATKFAM[DRONE_NSOLO_INST] = {
     ATK_FAM_PICK, ATK_FAM_BASS, ATK_FAM_BOW, ATK_FAM_REED_MID, -1, ATK_FAM_REED_LO,
     ATK_FAM_BOW, ATK_FAM_PICK, ATK_FAM_PICK, -1, ATK_FAM_HARP, -1,
-    -1, -1,
-};  /* E.GUITAR E.BASS CELLO BAR.SAX GROWL BASSOON / SUNN BOW TREM PICK FUZZ DOOM ORGAN SITAR SCREAM / ANGEL CHOIR ETHEREAL */
+    -1, -1, ATK_FAM_PICK,
+};  /* E.GUITAR E.BASS CELLO BAR.SAX GROWL BASSOON / SUNN BOW TREM PICK FUZZ DOOM ORGAN SITAR SCREAM / ANGEL CHOIR ETHEREAL MDB CLEAN */
 static const float SOLO_ATKGAIN[DRONE_NSOLO_INST] = {
     0.90f, 0.80f, 2.20f, 0.90f, 0.0f, 1.80f,
     1.40f, 0.90f, 0.90f, 0.0f, 1.80f, 0.0f,
-    0.0f, 0.0f,
+    0.0f, 0.0f, 0.75f,
 };  /* KS voices: the recording is now the excitation, this layer only adds
       click emphasis. Oscillator voices (cello/reeds/bow): sample carries
       the attack while the synth voice blooms from a low atk_start. */

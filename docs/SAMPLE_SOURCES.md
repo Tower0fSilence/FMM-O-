@@ -37,7 +37,7 @@ CC0 1.0 or public domain; embedding processed derivatives is clean.
 
 | family | recording | root | used by |
 | --- | --- | --- | --- |
-| pick | cluesurf/wavebase (public domain) electric guitar, Stratocaster, single picked E3 — `base/guitar/stratocaster/string-4-E-as-E3.wav` (branch `make`, Git-LFS) | E3 (52) | solo E.GUITAR, TREM PICK, FUZZ DOOM; chord E.GUITAR/FUZZ GTR/BLACK ONE/LIFE METAL |
+| pick | cluesurf/wavebase (public domain) electric guitar, Stratocaster, single picked E3 — `base/guitar/stratocaster/string-4-E-as-E3.wav` (branch `make`, Git-LFS) | E3 (52) | solo E.GUITAR, TREM PICK, FUZZ DOOM, MDB CLEAN; chord E.GUITAR/FUZZ GTR/BLACK ONE/LIFE METAL |
 | bass | cluesurf/wavebase electric bass, single plucked E2 — `base/bass/string-2-E-as-E2.wav` | E2 (40) | solo E.BASS; chord E.BASS |
 | bow | VSCO 2 CE (CC0) cello section spiccato C3 — `Strings/Cello Section/spic/spic_C3_v1_RR1.wav` | C3 (48) | solo CELLO, SUNN BOW; chord SUNN GTR |
 | reed_mid | VSCO 2 CE clarinet staccato D3 — `Woodwinds/Clarinet/stac/DCClar_stac_D3_v1_rr1_sum.wav` | D3 (50) | solo BAR.SAX (tongue-attack proxy; VSCO 2 CE has no saxophone) |

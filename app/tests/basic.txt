@@ -219,6 +219,15 @@ tap SEL
 wait 30
 expect soloinst 13
 expect solo 71
+# MDB CLEAN (14, appended) is next; one more SEL wraps to E.GUITAR (0)
+tap SEL
+wait 30
+expect soloinst 14
+expect solo 71
+tap SEL
+wait 30
+expect soloinst 0
+expect solo 71
 # REVERB page (5th stop, active after chord->space->reverb taps): separate granular wet/grain params
 turn ALGO 1
 wait 30

@@ -88,6 +88,41 @@ presets from 7/3 on are appended and append-only.
   structures, `SLUDGE BS` split clean/dirty bass (Windstein/Bower's
   low-end discipline), slow sag and long feedback fades (SEQ).
 
+## 2c. Death-doom / gothic doom — My Dying Bride (clean guitar)
+
+- **Reference (user-added).** Bradford death-doom founders (1990–): the
+  heavy side is English doom at glacial pace, but the signature contrast
+  is the *clean* guitar passages Craighan describes as the arpeggio
+  foundation under the heavy line ("The Cry of Mankind" opening is
+  exactly that: a clean arpeggio carrying the song before the distorted
+  line enters). Clean passages on *Turn Loose the Swans* (1993: "The
+  Songless Bird", "The Snow in My Hand"), *The Angel and the Dark River*
+  (1995: "Two Winters Only"), *Like Gods of the Sun* (1996: "For You")
+  and *The Light at the End of the World* (1999: "Sear Me III") are
+  slow minor-key arpeggios, notes ringing into each other.
+- **Chain.** Studio records were tracked direct/DI through Line 6 POD
+  Pro for later albums (Craighan, Equipboard) and Marshall JCM900 4100
+  Dual Reverb heads live; guitars are Gibson SG / Les Paul-style and
+  later EMG-equipped superstrats (81TW/85). The clean sound that
+  matters here is not the high-gain side: neck pickup, volume/tone
+  rolled back, clean amp channel, chorus shimmer and long reverb —
+  a warm, round, unhurried voice sitting under Aaron Stainthorpe's
+  baritone.
+- **Encoded: solo `MDB CLEAN` (index 14).** Karplus–Strong clean
+  pluck (PICK-sample excitation, softer gain 0.75 than E.GUITAR) with
+  loop damping 0.9970 (longer natural ring than E.GUITAR's 0.996,
+  far from FUZZ DOOM's sustaining wall), the longest release-tail
+  tau of the solo palette (3.2 s — arpeggio notes overlap instead of
+  cutting), sympathetic body resonance 0.16, and soft fingerpick
+  attack (burst 0.35, bright 0.7, −8¢ settle, slow decay to 0.80).
+  Factory FX panels: LP ~2100 Hz (warm neck pickup, pick edge
+  rolled off), drive 20/127 (clean headroom into the shared amp),
+  detune 72/127 (chorus pair beating ±~6¢), vibrato 18/127 (slight
+  finger vibrato), AM 0, noise 5/127, formant 38/127 over
+  750/2400 Hz body resonances. The shared granular reverb and the
+  solo delay (SPACE page) supply the wet space MDB cleans swim in;
+  raise DLY/reverb for the full "For You" wash.
+
 ## 3. Doom / dark jazz — Bohren & der Club of Gore
 
 - The reference band: former grindcore/hardcore players who became
@@ -231,7 +266,7 @@ of specific songs.
 
 ## Preset tables
 
-### Solo (SEL button cycles, 0–17)
+### Solo (SEL button cycles, 0–14)
 
 | # | Preset | Basis | Character |
 |---|--------|-------|-----------|
@@ -247,10 +282,14 @@ of specific songs.
 | 9 | ORGAN | organ/keyboard | drawbar sine-blend |
 | 10 | SITAR | sitar | jawari pluck, sympathetic shimmer |
 | 11 | SCREAM | scream vocal (`sloth scream.wav` ref) | 2.6 kHz scream formant, 53 Hz roughness, +12 range |
+| 12 | ANGEL CHOIR | voices | formant vowel swell, +12 range |
+| 13 | ETHEREAL | pad/keys | slow pad bloom |
+| 14 | MDB CLEAN | electric guitar (§2c) | My Dying Bride clean: neck pickup, chorus detune, long ring |
 
 Factory bases are clean (waveform, register and attack only — no formant
 boost, AM, vibrato, noise or drive colouring); shape each instrument on
-the FX page, edits are stored per instrument (see §11).
+the FX page, edits are stored per instrument (see §11). Voiced factory
+panel exceptions: SCREAM, GROWL, BAR.SAX, BASSOON, FUZZ DOOM, MDB CLEAN.
 
 **Ranges:** each solo preset plays in its own register via a per-instrument
 semitone offset on the fixed B3 key base (`SOLO_SEMI_OFF` in `drone.c`):
@@ -904,11 +943,22 @@ squared body (Blue Box character; measured sub 110 Hz at −24 dB
 under the 220 Hz riff fundamental) with the rectified octave-up
 crackle reduced to a low blend.
 
+MDB CLEAN solo instrument added (user request: My Dying Bride
+reference, clean guitar patch for solo keys; FUZZ DOOM confirmed
+better after the Melvins retune). New preset index 14 (append-only),
+§2c. Measured host capture (key 22, chord muted): attack −24.0 dBFS
+(≈ E.GUITAR's −24.1), slower natural decay (−28.7 steady vs
+E.GUITAR −29.6; still ~2 dB higher 1 s out), crest 2.57 (clean
+pluck, not compressed), high-band share 0.000 vs E.GUITAR 0.035
+(warm neck-pickup LP ~2100 + low drive). Settings magic bumped
+FMOO→FMOP (ipar grows 14×7→15×7; saved panel resets once).
+
 ## Sources
 
 - Guitar World, Sunn O))) gear interview (drop A, Travis Bean, RAT/Life Pedal, Model T wall) — guitarworld.com/artists/guitarists/sunn-o-stephen-omalley-greg-anderson
 - EarthQuaker Devices, Sunn O))) Life Pedal V3 — earthquakerdevices.com/blog-posts/sunn-o-life-pedal
 - Premier Guitar, Rig Rundown: Sunn O))) and Rig Rundown: Sleep; Matt Pike "Chug, Punch, and Sustain" — premierguitar.com
+- My Dying Bride: Equipboard/Riffrig rig pages (Craighan guitars, Marshall JCM900 4100, Peavey 5150, Line 6 POD Pro direct recording) — equipboard.com/pros/andrew-craighan, riffrig.com/rigs/andrew-craighan; Chronicles of Chaos interview 1999 (clean arpeggio foundation, "The Cry of Mankind") — chroniclesofchaos.com
 - Siesta Audio, "Electric Wizard guitar tone" (FZ-2 stacking, 400 Hz–1 kHz mids, clean low layer) — siestaaudio.com/journal/electric-wizard
 - AllMusic Bohren & der Club of Gore biography; The Quietus Bohren interview; Free Jazz Collective Bohren reviews — allmusic.com, thequietus.com, freejazzblog.org
 - Stanford University, Gagaku orchestration & woodwinds (hichiriki/shō/ryūteki, aitake, te-utsuri) — gagaku.stanford.edu

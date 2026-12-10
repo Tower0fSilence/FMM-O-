@@ -50,12 +50,14 @@ attack, vibrato, noise, formants) sharing one amp:
   `SHO PAD` (gagaku shō aitake bloom), `ORG PAD` (endless organ chords),
   `BLACK ONE` (2005: low droning riff) and `LIFE METAL` (2019: luminous
   analogue stack) — from the official album releases on YouTube.
-- **Solo timbres** (SEL button cycles, **14 presets**, pitch-continuous
+- **Solo timbres** (SEL button cycles, **15 presets**, pitch-continuous
   switching): `E.GUITAR`, `E.BASS`, `CELLO`, `BAR.SAX` (dark-jazz bari with
   growl flutter), `GROWL` (see below), `BASSOON`, `SUNN BOW` (bowed/Ebow
   guitar), `TREM PICK` (11 Hz picking chop), `FUZZ DOOM` (stacked vintage
   fuzz), `ORGAN`, `SITAR`, `SCREAM` (black-metal shriek), `ANGEL CHOIR`
-  (formant vowel swell) and `ETHEREAL` (slow pad bloom). Each instrument
+  (formant vowel swell), `ETHEREAL` (slow pad bloom) and `MDB CLEAN`
+  (My Dying Bride-reference clean guitar: warm neck pickup, chorus
+  detune, long arpeggio ring). Each instrument
   plays in its own register; switching instruments compensates
   key/octave so the sounding pitch stays put. Research basis:
   [`app/docs/SOUND_PROFILES.md`](app/docs/SOUND_PROFILES.md).

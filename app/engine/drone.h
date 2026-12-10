@@ -40,11 +40,12 @@
 #define DRONE_NCAB 6
 #define DRONE_CAB_TAPS 256u
 #define DRONE_NCHORD_INST 9
-#define DRONE_NSOLO_INST 14
+#define DRONE_NSOLO_INST 15
 #define DRONE_NVOWEL 5
 #define DRONE_GROWL_INST 4         /* index of GROWL in drone_solo_inst_name */
 #define DRONE_SCREAM_INST 11       /* index of SCREAM in drone_solo_inst_name */
 #define DRONE_FUZZDOOM_INST 8      /* index of FUZZ DOOM in drone_solo_inst_name */
+#define DRONE_MDB_CLEAN_INST 14    /* index of MDB CLEAN in drone_solo_inst_name */
 
 extern const char *const drone_fund_name[DRONE_NFUND];     /* E F F# ... */
 extern const char *const drone_struct_name[DRONE_NSTRUCT];   /* 5 m 5 sus4 m9 ... */

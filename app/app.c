@@ -22,7 +22,7 @@
  * host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 
-#define SET_MAGIC 0x464D4F4Fu            /* "FMOO" (bumped: full 36-structure palette restored) */
+#define SET_MAGIC 0x464D4F50u            /* "FMOP" (bumped: MDB CLEAN solo instrument appended, ipar grows to 15x7) */
 typedef struct {
     uint32_t magic;
     uint8_t solo_vol, chord_vol, fb_knob, fb_den;   /* panel values 0..127 (home knobs) */
@@ -114,6 +114,7 @@ static void settings_defaults(void)
     { uint8_t *p5 = set.ipar[5]; p5[0] = 70; p5[1] = 45; p5[2] = 8; p5[3] = 20; p5[4] = 25; p5[5] = 55; p5[6] = 80; }   /* BASSOON: nasal formant factory (LP ~1300, breath) */
     { uint8_t *p7 = set.ipar[7]; p7[4] = 127; }   /* TREM PICK: factory AM max (11 Hz tremolo picking, depth 0.6) */
     { uint8_t *p8 = set.ipar[8]; p8[0] = 65; p8[1] = 110; p8[2] = 55; p8[4] = 30; p8[5] = 20; p8[6] = 80; }   /* FUZZ DOOM (Melvins ref): LP ~1200 bite, mid formant up, wide detune */
+    { uint8_t *p14 = set.ipar[DRONE_MDB_CLEAN_INST]; p14[0] = 88; p14[1] = 20; p14[2] = 72; p14[3] = 18; p14[4] = 0; p14[5] = 5; p14[6] = 38; }   /* MDB CLEAN (My Dying Bride ref): warm LP ~2100, drive low (clean), chorus detune up, slight finger vibrato, neck formant gentle */
     set.cab = 0; set.cab_solo = 0; set.fund = 0;
     set.solo_key = 0;
     set.chord_inst = 0; set.solo_inst = 0;
