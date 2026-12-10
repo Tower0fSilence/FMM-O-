@@ -17,7 +17,7 @@ const char *const drone_fund_name[DRONE_NFUND] = {
     "E", "F", "F#", "G", "G#", "A", "A#", "B", "C", "C#", "D", "D#",
 };
 const char *const drone_struct_name[DRONE_NSTRUCT] = {
-    "-Yo", "-Clus1", "-Clus2", "-In", "-Yo5", "-Yo9", "-In5", "-Clus3",
+    "-Yo5", "-Yo", "-In", "-Yo9", "-Clus1", "-In5", "-Clus2", "-Clus3",   /* ordered by doom-metal usage: power stack first, pure clusters last */
 };
 const char *const drone_struct_cat[DRONE_NSTRUCT] = {
     "GAGAKU", "GAGAKU", "GAGAKU", "GAGAKU", "GAGAKU", "GAGAKU", "GAGAKU", "GAGAKU",
@@ -38,13 +38,12 @@ const char *const drone_vowel_name[DRONE_NVOWEL] = {"AH", "EH", "EE", "OH", "OO"
 
 /* structure (voicing) intervals above the fundamental, per structure */
 static const int8_t STRUCT_OFF[DRONE_NSTRUCT][4] = {
-    {0, 2, 9, 12}, {0, 1, 7, 12}, {0, 2, 6, 12}, {0, 2, 3, 10},
-    {0, 2, 7, 12}, {0, 2, 4, 9}, {0, 1, 7, 10}, {0, 1, 2, 5},
-};
+    {0, 2, 7, 12}, {0, 2, 9, 12}, {0, 2, 3, 10}, {0, 2, 4, 9},
+    {0, 1, 7, 12}, {0, 1, 7, 10}, {0, 2, 6, 12}, {0, 1, 2, 5},
+};   /* Yo5 Yo In Yo9 Clus1 In5 Clus2 Clus3 - doom usage order */
 /* per-chord-timbre playback offset on the shared sample (E.BASS plays it an octave down) */
 static const int8_t CHORD_INST_OFF[DRONE_NCHORD_INST] = {0, -12, 12, -12, 0, 0, 12, 0, 12};   /* per-timbre register: shifts the whole spectrum between timbres (EGTR/FUZZ/SHO/BLACK at pitch, EBASS/SUNN down, PAD/ORG/LIFE up) */
 static const float CHORD_GAIN[5] = {0.75f, 0.55f, 0.55f, 0.42f, 0.34f};
-static const float SOLO_GAIN[3] = {0.0f, 0.50f, 0.50f};   /* solo tones carry no sub octave (v0 silenced) */
 /* Each solo instrument plays in its own register: semitone offset on the
  * fixed B3 key base (bass family down an octave, hichiriki/ryuteki up one). */
 static const int8_t SOLO_SEMI_OFF[DRONE_NSOLO_INST] = {
@@ -57,9 +56,6 @@ static const int8_t SOLO_SEMI_OFF[DRONE_NSOLO_INST] = {
 static const uint8_t SOLO_KS[DRONE_NSOLO_INST] = {1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0, 0};
 static const float SOLO_KS_DAMP[DRONE_NSOLO_INST] = {
     0.996f, 0.9975f, 0, 0, 0, 0, 0, 0.995f, 0.993f, 0, 0.994f, 0, 0, 0,
-};
-static const float SOLO_KS_BRIGHT[DRONE_NSOLO_INST] = {
-    0.55f, 0.10f, 0, 0, 0, 0, 0, 0.45f, 0.30f, 0, 0.38f, 0, 0, 0,
 };
 /* KS delay lines stored int16 (scale 6000): frees ~8 KB RAM for the solo
  * delay line; quantization at 1/6000 sits ~75 dB below the signal. */
@@ -194,7 +190,7 @@ typedef struct {
 } voice_t;
 
 static voice_t chord_v[5], solo_v[3];
-static int fund_idx, struct_idx, transpose_semi;
+static int fund_idx, struct_idx;
 static int chord_inst, solo_inst, sub_down = 1;    /* sub oscillator: 1 = f/2, 2 = f/4 */
 static int solo_key_idx, solo_oct;
 static float solo_vib_env, solo_env, chord_env, pick_env;
@@ -375,17 +371,10 @@ static const float CHORD_ATK_POST[DRONE_NCHORD_INST] = {
     0.0f, 1.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
 };
 /* guitar strike peak path: the transient gets its OWN saturation stage
- * (tanh at per-timbre drive) then rides post-clip at POST2 gain - effected
+ * through the amp, then post-LP + cabinet
  * like the drone (fuzz character, then post-LP + cabinet + reverb tap)
  * yet peaked above the drone ceiling, unlike the PRE-only path which the
  * tanh ceiling flattens to inaudibility. E.BASS uses linear POST above. */
-static const float CHORD_ATK_SAT[DRONE_NCHORD_INST] = {
-    6.0f, 0.0f, 0.0f, 10.0f, 14.0f, 0.0f, 0.0f, 10.0f, 4.0f,
-};
-static const float CHORD_ATK_POST2[DRONE_NCHORD_INST] = {
-    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
-};   /* disabled: with amp headroom restored the strike saturates the amp itself via PRE;
-        a separate tanh stage on the transient only squared its body into buzz */
 /* per-timbre post-clip loudness compensation (clean timbres sit lower on the
  * tanh curve by design; this keeps perceived levels comparable) */
 static const float CHORD_POSTGAIN[DRONE_NCHORD_INST] = {
@@ -706,9 +695,9 @@ static float cab_process(cabst_t *s, float y)
 
 /* ---------------------------------------------------------------- pitches --- */
 #define FUND_BASE_MIDI 28.0f   /* E1: left key 0 */
-static float root_eff(void)   /* the fundamental: left key + transpose; structure-independent */
+static float root_eff(void)   /* the fundamental: left key; structure-independent */
 {
-    return FUND_BASE_MIDI + (float)fund_idx + (float)transpose_semi;
+    return FUND_BASE_MIDI + (float)fund_idx;
 }
 /* The solo instrument's fixed base (B3). It never derives from the chord,
  * so chord changes cannot retune the solo (separate instruments). */
@@ -736,7 +725,7 @@ void drone_init(void)
 {
     uint32_t i;
     int v;
-    fund_idx = 0; struct_idx = 0; transpose_semi = 0;
+    fund_idx = 0; struct_idx = 0;
     chord_inst = 0; solo_inst = 0; sub_down = 1;
     solo_key_idx = 0; solo_oct = 0;
     cab_ch.idx = cab_ch.prev = 0; cab_so.idx = cab_so.prev = 0; cab_ch.fade = cab_so.fade = 0.0f; cab_ch.pos = cab_so.pos = 0;
@@ -792,7 +781,7 @@ void drone_init(void)
     main_gain = 1.0f; main_gain_tgt = 1.0f;
     glide_mode = 0; duo_on = 1;
     par.gain = 0.65f; par.detune = 0.35f; par.trem_rate = 0.30f;
-    par.trem_depth = 0.10f; par.sub_vol = 0.5f; par.rev_wet = 0.12f; par.solo_rev = 0.12f; par.gran_size = 1.0f; par.gran_density = 160.0f; par.gran_pitch = 1.0f; par.gran_spread = 1.0f; par.gran_damp = 0.18f; par.fb_time = 30.0f; par.swell = 0.35f; par.solo_vol = 0.75f; par.chord_vol = 1.0f; par.fb_density = 1.0f; par.dist = 0.69f;
+    par.trem_depth = 0.10f; par.sub_vol = 0.5f; par.rev_wet = 0.12f; par.solo_rev = 0.12f; par.gran_size = 1.0f; par.gran_density = 160.0f; par.gran_pitch = 1.0f; par.gran_spread = 1.0f; par.gran_damp = 0.18f; par.fb_time = 30.0f; par.solo_vol = 0.75f; par.chord_vol = 1.0f; par.fb_density = 1.0f; par.dist = 0.69f;
     par.ch_pan = 0.0f; par.so_pan = 0.0f; par.dly_time = 0.135f; par.dly_lvl = 0.0f;
     par_tgt = par;
     env_well = 1.0f; sag = 0.0f; sag_so = 0.0f; spk_hp = 0.0f;   /* amp already "in": post-clip sample and drone start together */
@@ -859,10 +848,6 @@ void drone_set_structure(int idx)     /* OCT-/OCT+: voicing only, fundamental un
         struct_idx = s;
         chord_retarget();
     }
-}
-void drone_set_transpose(int semi)
-{
-    transpose_semi = semi < -12 ? -12 : semi > 12 ? 12 : semi;
 }
 static void solo_tail_capture(void)   /* snapshot the ringing note before a retarget replaces it */
 {
@@ -932,17 +917,7 @@ static void solo_retarget_atk(void)   /* a new solo note/instrument re-fires its
                 }
                 ks_wr[v] = 0.0f;
             }
-        } else {   /* fallback: shaped noise burst (bright pick -> dark finger) */
-            float br = SOLO_KS_BRIGHT[solo_inst];
-            for (v = 0; v < 2; v++) {
-                float lp = 0.0f;
-                for (i = 0; i < 1024; i++) {
-                    lp += (rng_noise() - lp) * br;
-                    ks_buf[v][i] = sat16(lp * 1.7f * atk_hum_burst);
-                }
-                ks_wr[v] = 0.0f;
-            }
-        }
+        }   /* all KS instruments are sampled: no noise fallback (was dead code) */
     }
     atk_trigger(&atk_so, SOLO_ATKFAM[solo_inst], solo_target(), SOLO_ATKGAIN[solo_inst]);
     solo_started = 1;
@@ -1155,7 +1130,6 @@ void drone_set_growl_vowel(int idx)
 }
 void drone_cycle_growl_vowel(void) { drone_set_growl_vowel(vowel_cur + 1); }
 int drone_growl_vowel(void) { return vowel_cur; }
-float drone_solo_floor(void) { return SOLO_BASE_MIDI; }
 float drone_solo_midi(void) { return solo_target(); }
 float drone_chord_root(void) { return root_eff(); }
 float drone_hold_sec(void) { return hold_sec; }
@@ -1394,7 +1368,6 @@ void drone_render(float *lr, uint32_t n)
         par.gran_spread += (par_tgt.gran_spread - par.gran_spread) * 0.002f;
         par.gran_damp += (par_tgt.gran_damp - par.gran_damp) * 0.002f;
         par.fb_time += (par_tgt.fb_time - par.fb_time) * 0.002f;
-        par.swell += (par_tgt.swell - par.swell) * 0.002f;
         par.solo_vol += (par_tgt.solo_vol - par.solo_vol) * 0.002f;
         par.chord_vol += (par_tgt.chord_vol - par.chord_vol) * 0.002f;
         par.fb_density += (par_tgt.fb_density - par.fb_density) * 0.002f;
@@ -1487,8 +1460,8 @@ void drone_render(float *lr, uint32_t n)
             if (sp->am_depth > 0.0f)
                 am_gain = 1.0f - sp->am_depth * (0.5f - 0.5f * fm_cosf(am_phase_g * 6.2831853f));
             base = solo_target();
-            for (v = 0; v < 3; v++) {
-                float tgt = base + (v == 0 ? -12.0f : 0.0f)
+            for (v = 1; v < 3; v++) {
+                float tgt = base
                     + (v == 1 ? -(det_now * sp->det_scale + atk_det_jit) / 100.0f : 0.0f)
                     + (v == 2 ? (det_now * sp->det_scale + atk_det_jit) / 100.0f : 0.0f);
                 float dt = dt_solo[v], s;
@@ -1499,9 +1472,7 @@ void drone_render(float *lr, uint32_t n)
                     dt *= fm_exp2f(sa->scoop_c * atk_scoop / 1200.0f);   /* pitch scoop at the source, not through the glide lag */
                 solo_v[v].phase += dt;
                 if (solo_v[v].phase >= 1.0f) solo_v[v].phase -= 1.0f;
-                if (v == 0)
-                    s = fm_sinf(solo_v[v].phase * 6.2831853f);
-                else if (SOLO_KS[solo_inst]) {
+                if (SOLO_KS[solo_inst]) {
                     float per = dt > 0.0001f ? 1.0f / dt : 200.0f;
                     float rp = ks_wr[v - 1] - per;
                     int i0;
@@ -1520,7 +1491,7 @@ void drone_render(float *lr, uint32_t n)
                 else
                     s = wave_at(sp->wave, solo_v[v].phase, dt);
                 solo_v[v].lp += (s - solo_v[v].lp) * c_solo_lp;
-                ssum += SOLO_GAIN[v] * solo_v[v].lp * (v == 0 ? sp->sub_scale : 1.0f);
+                ssum += 0.50f * solo_v[v].lp;
             }
             if (SOLO_SYMP[solo_inst] > 0.001f) {   /* sympathetic resonance: body/string partials build up after the attack */
                 float dt1 = dt_solo[1];
@@ -1587,8 +1558,6 @@ void drone_render(float *lr, uint32_t n)
             yc = soft_clip(yc * 1.6f + 0.045f * yc * yc) * 0.92f * CHORD_POSTGAIN[chord_inst];
             if (chord_inst == 1)
                 yc += atk_samp_ch * cp->drive * gen_drv_mult * 1.2f;   /* E.BASS: liked linear post path, untouched */
-            else if (CHORD_ATK_POST2[chord_inst] > 0.0f && atk_samp_ch != 0.0f)
-                yc += fm_tanhf(atk_samp_ch * CHORD_ATK_SAT[chord_inst]) * CHORD_ATK_POST2[chord_inst];   /* effected strike peak (guarded: tanh only while a strike rings) */
             ys = soft_clip(ys * 1.6f + 0.045f * ys * ys) * 0.92f;
             yc += rng_noise() * 0.006f * (0.25f + par.gain) * par.chord_vol * fade_ch;   /* idle hiss on the chord path: silent when the chord is muted/faded (and flushes its cabinet) */
             if (cp->am_hz > 0.0f) {   /* tremolo AM post-clip (pre-clip AM is compressed away by the tanh ceiling) */

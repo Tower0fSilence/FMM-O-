@@ -134,7 +134,7 @@ expect hold <10
 expect aireff <30
 listen
 wait 100
-said FMM-O))). CHORD F-Clus1 GAGAKU. CABINET OCTOBER 32TH. REVERB SUBTLE. FEEDBACK FADE 30S. SOLO GROWL EH B4
+said FMM-O))). CHORD F-Yo GAGAKU. CABINET OCTOBER 32TH. REVERB SUBTLE. FEEDBACK FADE 30S. SOLO GROWL EH B4
 # OCT+ walks the whole gagaku structure list (8) and wraps; fundamental/solo stay put
 tap OCT+
 tap OCT+
@@ -156,7 +156,6 @@ wait 30
 expect chordinst 1
 turn ALGO 1
 wait 30
-expect pend 1
 expect struct 1
 key 3 down
 wait 50
@@ -199,7 +198,6 @@ expect chord 4
 turn ALGO 1
 wait 30
 expect struct 2
-expect pend 2
 turn K3 1
 wait 30
 expect subdiv 1

@@ -7,7 +7,7 @@
  *    same; OCT-/OCT+ cycle it through the 8 gagaku structures only
  *    (yo/in scale voicings and aitake clusters). Every chord note
  *    follows the fundamental, so a
- *    left-key press transposes the whole stack and nothing else changes.
+ *    left-key press moves the whole stack and nothing else changes.
  *    9 profile timbres from 3 families (electric guitar, electric bass
  *    guitar, pad), plus a permanent sine sub-bass oscillator tracking the
  *    fundamental at f/2 or f/4 (switchable). Sustains until changed;
@@ -16,7 +16,7 @@
  *    (see docs/SOUND_PROFILES.md for the research behind each). It is a
  *    separate instrument with its own fixed pitch base (B3, MIDI 59):
  *        solo = 59 + key_index + 12*solo_oct        (solo_oct 0..2)
- *    Chord changes, chord transpose and chord structure never move it.
+ *    Chord changes and chord structure never move it.
  * Both feed one shared amp (physical coupling only): drive -> soft clip -> sag -> clip -> cabinet IR
  * (mono FIR, switchable) -> 20 Hz highpass -> stereo tremolo -> room air.
  *
@@ -67,7 +67,6 @@ typedef struct {
     float gran_spread;   /* grain pan width 0..1 */
     float gran_damp;     /* wet lowpass coefficient 0.02..0.5 */
     float fb_time;     /* seconds for room feedback to fade fully in (and out), >= 30 */
-    float swell;       /* legacy swell-in (env tau now fixed fast for chug attacks) */
     float solo_vol;    /* 0..1 solo voice level into the amp */
     float chord_vol;   /* 0..1 chord stack level (SELECT knob) */
     float fb_density;  /* 0..1 room feedback amount (K3 knob) */
@@ -81,7 +80,6 @@ typedef struct {
 void drone_init(void);
 void drone_params(const drone_params_t *p);
 void drone_set_fundamental(int idx);      /* 0..DRONE_NFUND-1, wraps; structure unchanged */
-void drone_set_transpose(int semi);       /* fundamental transpose, -12..+12 */
 void drone_set_structure(int idx);        /* 0..DRONE_NSTRUCT-1, wraps; fundamental unchanged */
 void drone_set_solo_key(int idx);         /* right-key index 0..28 from the fixed base (note-on) */
 void drone_solo_restore_key(int idx);     /* panel restore: retarget without touching held/duo state */
@@ -111,9 +109,8 @@ int drone_solo_key(void);
 void drone_set_growl_vowel(int idx);      /* 0..DRONE_NVOWEL-1, morphs */
 void drone_cycle_growl_vowel(void);       /* next vowel, morphs */
 int drone_growl_vowel(void);
-float drone_solo_floor(void);             /* fixed solo base pitch (B3 = 59) */
 float drone_solo_midi(void);              /* current solo target */
-float drone_chord_root(void);             /* current fundamental incl. transpose */
+float drone_chord_root(void);             /* current fundamental (MIDI) */
 float drone_hold_sec(void);               /* seconds the current chord has been held */
 float drone_air_eff(void);                /* current effective air feedback gain 0..0.82 */
 int drone_gen_delta(int voice);           /* generative semitone offset of chord voice 3/4 */

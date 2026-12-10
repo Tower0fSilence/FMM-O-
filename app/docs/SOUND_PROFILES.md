@@ -843,6 +843,22 @@ separated perceptually by attack (40 ms click vs bloom), BLACK's
 envelopes. The shared EBow source spectrum bounds how far
 steady-state spectra can be pushed apart with EQ alone.
 
+Cleanup + structure reorder + health check (user request): unused
+and leftover code deleted — staged-structure remnants (struct_pend,
+engage_pending, chord_text_pend; ALGO is immediate since the controls
+revision), drone_set_transpose/transpose_semi, legacy par.swell
+field, POST2/SAT transient stage tables (all-zero), KS noise-excitation
+fallback + SOLO_KS_BRIGHT (all KS instruments are sampled), the
+silenced solo sub-voice rendering (v0 at gain 0; solo levels verified
+bit-identical after removal), drone_solo_floor, fig_line, and two
+unused variables in app.c. Chord structures reordered by doom-metal
+usage: -Yo5 (power stack) → -Yo → -In → -Yo9 → -Clus1 → -In5 →
+-Clus2 → -Clus3 (pure cluster last); settings magic FMON for the
+layout + ordering change. Health check: host suite green (100
+checks), no new compiler warnings in our files, duo/slide/sustain
+regression captures unchanged, muted capture exact digital silence,
+fm1-emu boots clean at 240 MHz under chord/solo/duo play.
+
 ## Sources
 
 - Guitar World, Sunn O))) gear interview (drop A, Travis Bean, RAT/Life Pedal, Model T wall) — guitarworld.com/artists/guitarists/sunn-o-stephen-omalley-greg-anderson

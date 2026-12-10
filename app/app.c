@@ -22,7 +22,7 @@
  * host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 
-#define SET_MAGIC 0x464D4F4Du            /* "FMOM" (bumped: glide/duo settings) */
+#define SET_MAGIC 0x464D4F4Eu            /* "FMON" (bumped: pend field removed, structure order changed) */
 typedef struct {
     uint32_t magic;
     uint8_t solo_vol, chord_vol, fb_knob, fb_den;   /* panel values 0..127 (home knobs) */
@@ -38,7 +38,6 @@ typedef struct {
     uint8_t rev;                         /* granular reverb level: 0 off, 1 subtle (default), 2 more, 3 big */
     uint8_t ch_pan, so_pan, dly_time, dly_lvl;   /* space page: pans (64 = center) + solo delay */
     uint8_t glide_mode, duo_on;   /* space page: 0=hit/1=slide legato; duophonic second voice */
-    int8_t struct_pend;                  /* staged structure (ALGO knob), engages on next left key */
     int8_t struct_idx;                   /* engaged chord structure (voicing) 0..27 */
 } settings_t;
 static settings_t set;
@@ -76,7 +75,6 @@ static void apply_panel(void)
     p.gran_spread = (float)set.gr_spread / 127.0f;
     p.gran_damp = 0.02f + (float)set.gr_damp / 127.0f * 0.48f;
     p.fb_time = fb_time_of(set.fb_knob);
-    p.swell = 0.55f;                     /* fixed slow bow-like attack (feedback bloom) */
     p.solo_vol = (float)set.solo_vol / 127.0f;   /* K1 knob */
     p.chord_vol = (float)set.chord_vol / 127.0f;
     p.fb_density = (float)set.fb_den / 127.0f;
@@ -121,7 +119,7 @@ static void settings_defaults(void)
     set.rev = 1;   /* subtle granular reverb by default */
     set.ch_pan = 64; set.so_pan = 64; set.dly_time = 64; set.dly_lvl = 40;   /* pans centered; delay subtle */
     set.glide_mode = 0; set.duo_on = 1;   /* hit mode, duophonic on */
-    set.struct_idx = 0; set.struct_pend = 0;
+    set.struct_idx = 0;
 }
 static void settings_load(void)
 {
@@ -130,7 +128,7 @@ static void settings_load(void)
         || set.cab >= DRONE_NCAB || set.cab_solo >= DRONE_NCAB || set.fund >= DRONE_NFUND
         || set.solo_key > 28u || set.chord_inst >= DRONE_NCHORD_INST || set.solo_inst >= DRONE_NSOLO_INST
         || set.sub_down < 1u || set.sub_down > 2u || set.solo_oct > 2u || set.growl_vowel >= DRONE_NVOWEL || set.rev > 3u
-        || set.struct_idx < 0 || set.struct_idx >= DRONE_NSTRUCT || set.struct_pend < 0 || set.struct_pend >= DRONE_NSTRUCT)
+        || set.struct_idx < 0 || set.struct_idx >= DRONE_NSTRUCT)
         settings_defaults();
     { int j, bad = 0; for (j = 0; j < DRONE_NSOLO_INST * 7; j++) if (((uint8_t *)set.ipar)[j] > 127u) bad = 1; if (bad) settings_defaults(); }
 }
@@ -147,13 +145,6 @@ void app_init(void)
 static volatile uint32_t midi_last, midi_last_port, midi_count;
 static void pick_fundamental(int32_t idx);   /* fwd: used by MIDI below */
 
-static void engage_pending(void)   /* ALGO-staged structure engages on a left-key press */
-{
-    if (set.struct_pend != set.struct_idx) {
-        set.struct_idx = set.struct_pend;
-        drone_set_structure(set.struct_idx);
-    }
-}
 
 static void midi_in(void)
 {
@@ -273,7 +264,6 @@ static void chord_text_ex(char *t, int32_t st)   /* fundamental name + structure
     text_cat(t, drone_struct_name[st]);
 }
 static void chord_text(char *t) { chord_text_ex(t, set.struct_idx); }       /* engaged */
-static void chord_text_pend(char *t) { chord_text_ex(t, set.struct_pend); } /* ALGO-staged */
 
 static void speak(void)
 {
@@ -320,7 +310,6 @@ static void pick_fundamental(int32_t idx)   /* left keys: fundamental only, stru
     chord_muted = 0;
     drone_set_chord_mute(0);
     set_dirty = 1;
-    engage_pending();
     drone_set_fundamental(set.fund);
     chord_text(n);
     app_say(n, drone_struct_cat[set.struct_idx]);
@@ -411,7 +400,6 @@ static void cycle_structure(int32_t d)   /* OCT±: voicing only; fundamental and
 {
     char n[24];
     set.struct_idx = (int8_t)(((set.struct_idx + d) % DRONE_NSTRUCT + DRONE_NSTRUCT) % DRONE_NSTRUCT);
-    set.struct_pend = set.struct_idx;
     set_dirty = 1;
     drone_set_structure(set.struct_idx);
     anim_l_t = plat_ms();
@@ -608,7 +596,6 @@ static void input(void)
                 drone_set_solo_mute(0);
                 app_say("HOME PAGE", "");
             } else {
-                set.struct_pend = 0;
                 set.struct_idx = 0;
                 set_dirty = 1;
                 drone_set_structure(0);
@@ -931,10 +918,6 @@ static uint16_t fig_fade_color(uint16_t c, float f)
     b = (int)(((c >> 0) & 31u) * 8u * f);
     return RGB(r, g, b);
 }
-static void fig_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c, int32_t ox, int32_t flip)
-{
-    cv_line(flip ? ox + FIG_W - x0 : ox + x0, y0, flip ? ox + FIG_W - x1 : ox + x1, y1, c);
-}
 static void draw_figure(int32_t ox, int32_t flip, int frame, float fade)
 {
     uint16_t cols[8];
@@ -979,7 +962,7 @@ static void draw_opening(void)
      * Fades in over the first 500 ms and out over the last 600 ms of the
      * 1800 ms opening (the platform's own splash calls this with f = 1). */
     float f = 1.0f;
-    uint16_t logo, ink;
+    uint16_t logo;
     int32_t remain = (int32_t)ui.boot_until - (int32_t)plat_ms();
     if (ui.boot_until) {
         int32_t elapsed = 1800 - remain;
@@ -991,7 +974,6 @@ static void draw_opening(void)
         if (f > 1.0f) f = 1.0f;
     }
     logo = RGB((int)(238.0f * f), (int)(231.0f * f), (int)(214.0f * f));
-    ink = RGB((int)(255.0f * f), (int)(255.0f * f), (int)(255.0f * f));
     cv_begin(240, 48, C_BLACK);
     cv_blit(0, 0);
     cv_begin(240, 120, C_BLACK);
@@ -1010,7 +992,7 @@ void app_splash(void) { draw_opening(); }
 static void draw(void)
 {
     char t[24], n[12];
-    uint32_t now = plat_ms(), i;
+    uint32_t now = plat_ms();
     static const uint8_t WK[16] = PLAT_WHITE_KEYS, BK[11] = PLAT_BLACK_KEYS;
     (void)WK; (void)BK;
 
@@ -1243,8 +1225,6 @@ int app_expect(const char *what, int *got)
         *got = set.solo_key;
     else if (!strcmp(what, "vowel"))
         *got = set.growl_vowel;
-    else if (!strcmp(what, "pend"))
-        *got = set.struct_pend;
     else if (!strcmp(what, "chordvol"))
         *got = set.chord_vol;
     else if (!strcmp(what, "solovol"))
