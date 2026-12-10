@@ -242,14 +242,14 @@ typedef struct {
 
 static const prof_t CHORD_PROF[DRONE_NCHORD_INST] = {
     /* lp, drive, det, wave, atk_tau, atk_start, sub, vib_c, vib_hz, noise(pick), am_d, am_hz, formants... */
-    {3800, 1.90f, 1.00f, WV_SAW,      0.08f, 0.90f, 1.00f, 0, 5, 0.30f, 0, 0, 600, 12, 1.0f, 2500, 12, 1.2f},   /* E.GUITAR: RAT crunch, 600 Hz presence body (vs LIFE clean/slow); drive rebalanced for headroom */
+    {3800, 1.40f, 1.00f, WV_SAW,      0.08f, 0.90f, 1.00f, 0, 5, 0.30f, 0, 0, 600, 12, 1.0f, 2500, 12, 1.2f},   /* E.GUITAR: RAT crunch, 600 Hz presence body (vs LIFE clean/slow); drive rebalanced for headroom */
     {550,  1.50f, 0.45f, WV_SINE_SAW, 0.12f, 0.80f, 1.45f, 0, 5, 0.15f, 0, 0, 1000, 0, 1, 1000, 0, 1},   /* E.BASS: drive up (was clean even at full SAT after headroom cut) */
     {200,  0.85f, 2.20f, WV_TRI,      2.20f, 0.12f, 1.60f, 0, 5, 0.00f, 0, 0, 350, 10, 1.0f, 140, -6, 1.0f},   /* PAD: mid-low pad (formant 350 up / 140 down), sub-heavy; drive up */
     {120,  1.05f, 1.40f, WV_SAW,      1.30f, 0.30f, 1.00f, 0, 5, 0.18f, 0, 0, 70, 12, 0.7f, 220, -14, 1.0f},  /* SUNN GTR: sub-band wall (formant boost 70 / cut 220), wide beating, slow bloom; drive up */
-    {180,  2.20f, 0.50f, WV_SQUARE,   0.15f, 0.85f, 1.50f, 0, 5, 0.25f, 0, 0, 140, 8, 1.0f, 350, -14, 1.0f},  /* FUZZ GTR: FZ-2 grind pushed low (voice LP 180 + formant 140 up / 350 cut); drive rebalanced */
+    {180,  1.80f, 0.50f, WV_SQUARE,   0.15f, 0.85f, 1.50f, 0, 5, 0.25f, 0, 0, 140, 8, 1.0f, 350, -14, 1.0f},  /* FUZZ GTR: FZ-2 grind pushed low (voice LP 180 + formant 140 up / 350 cut); drive rebalanced */
     {750,  1.00f, 2.00f, WV_TRI,      2.20f, 0.05f, 0.90f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* SHO PAD: aitake breath, te-utsuri slow; drive up slightly */
     {1600, 0.85f, 1.30f, WV_TRI,      1.60f, 0.20f, 0.95f, 0, 5, 0.00f, 0, 0, 800, 5, 1.0f, 1600, 5, 1.0f},  /* ORG PAD: organ harmonic formants 800/1600; drive up slightly */
-    {5000, 1.90f, 1.00f, WV_SAW,      0.04f, 0.85f, 1.05f, 0, 5, 0.35f, 0.32f, 11.0f, 300, -8, 1.0f, 4500, 12, 1.2f},  /* BLACK ONE: peak cut at 300 lifts relative highs (presence formant+drive), instant strike, 11 Hz tremolo AM; drive rebalanced */
+    {5000, 1.60f, 1.00f, WV_SAW,      0.04f, 0.85f, 1.05f, 0, 5, 0.35f, 0.32f, 11.0f, 300, -8, 1.0f, 4500, 12, 1.2f},  /* BLACK ONE: peak cut at 300 lifts relative highs (presence formant+drive), instant strike, 11 Hz tremolo AM; drive rebalanced */
     {2800, 1.35f, 1.50f, WV_SAW,      0.55f, 0.35f, 1.00f, 0, 5, 0.15f, 0, 0, 500, 8, 1.0f, 2500, 0, 1.0f},  /* LIFE METAL (2019): clean bright headroom, swell bloom; drive up (was washed out after headroom cut + 5.5k cab) */
 };
 static const prof_t SOLO_PROF[DRONE_NSOLO_INST] = {
@@ -1501,6 +1501,7 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
     float chord_sum_h = 0.0f, chord_sub_h = 0.0f;   /* half-rate chord render: current + previous values for linear interpolation (hardware CPU; ZOH stepped audibly on attacks) */
     float chord_prev_h = 0.0f, chord_sub_prev_h = 0.0f;
     float dly_wet_blk;
+    float chord_pre = 1.0f, solo_pre = 1.0f;   /* volume split: pre (0.3+0.7*vol, gain interaction) x post = vol (level) - hardware: linear/sqrt pre-only volumes railed the tanh by panel ~10 and then did nothing */
     float dt_solo[3], step_chord[5], dt_sub;
     {
         float ph_l = trem_phase + 0.25f;
@@ -1519,6 +1520,8 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
         if (dly_tap_blk >= DLY_N) dly_tap_blk = DLY_N - 1u;
         dly_wet_blk = par.dly_lvl * (solo_inst == DRONE_MDB_CLEAN_INST ? 2.2f : 1.0f);   /* MDB patch delay wet boost (Your River intro echoes) */
         if (dly_wet_blk > 0.85f) dly_wet_blk = 0.85f;
+        chord_pre = 0.30f + 0.70f * par.chord_vol;
+        solo_pre = 0.30f + 0.70f * par.solo_vol;   /* pre/post volume split (see declaration): post halves below use par.chord_vol / par.solo_vol linearly as level */
         trem_phase += (float)n * trem_hz / DRONE_SR;
         if (trem_phase >= 1.0f) trem_phase -= 1.0f;
         vib_phase_g += (float)n * sp->vib_hz / DRONE_SR;
@@ -1641,7 +1644,7 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
             sum = 0.5f * (chord_prev_h + chord_sum_h);
             sub_sine = 0.5f * (chord_sub_prev_h + chord_sub_h);
         }
-        sum *= chord_env * par.chord_vol * fade_ch;   /* strike-and-ring: no palm-mute duck (Sunn O))) records never choke the chord) */       /* SELECT knob: chord section level (incl. reverb tap) */
+        sum *= chord_env * chord_pre * fade_ch;   /* strike-and-ring: no palm-mute duck (Sunn O))) records never choke the chord) */       /* SELECT knob: pre-clip part of the split volume (incl. reverb tap) */
         sum_raw = sum;
         sum *= 1.0f + 2.2f * strike_env;   /* picked-chord bloom: voices hit ~3x harder than sustain into amp breakup, decay back over ~0.3 s */
         if (atk_ch[0].on && atk_ch[0].rt_fade > 0.0f) {   /* complementary crossfade: drone swells in as the strike sample fades out */
@@ -1649,11 +1652,11 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
             if (xf_t < 1.0f)
                 sum *= 1.0f - 0.50f * (0.5f + 0.5f * fm_cosf(xf_t * 3.14159265f));
         }
-        sub_sine *= chord_env * par.chord_vol * fade_ch;
+        sub_sine *= chord_env * par.chord_vol * fade_ch;   /* sub joins post-sag: follows the post (level) half of the split volume */
         atk_samp_ch = 0.0f;
         for (v = 0; v < 4; v++)
             atk_samp_ch += atkplay_next(&atk_ch[v]) * CHORD_ATKW[v];
-        atk_samp_ch *= par.chord_vol * fade_ch;   /* chord strike: per-voice transients, saturated with the drone (PRE) + reverb tap */
+        atk_samp_ch *= chord_pre * fade_ch;   /* chord strike: per-voice transients, saturated with the drone (PRE) + reverb tap */
         if (chf_active)
             sum = chf_apply(sum);   /* per-timbre formant spectrum */
         gran_tap(&gran_ch, sum + atk_samp_ch, par.rev_wet);
@@ -1761,12 +1764,12 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
         /* per-section amps (shared GAIN/DISTORTION recipe, own sag + clip),
          * each into its OWN cabinet IR, summed after the cabinets */
         {
-            float pre = (0.25f + 1.6f * par.gain) * (0.35f + 2.6f * par.dist) * env_well;   /* gentler saturation so instrument spectra survive (hardware: old staging railed the tanh at chord vol ~10/127 - no headroom; fixed gain lowered, timbre drives rebalanced below) */
+            float pre = (0.15f + 0.9f * par.gain) * (0.35f + 2.6f * par.dist) * env_well;   /* gentler saturation so instrument spectra survive (hardware: chord sum peaks ~1.7 railed the tanh even at low volume - fixed gain lowered so SAT/volume have usable range) */
             float xc = (sum * cp->drive * gen_drv_mult
                       + atk_samp_ch * CHORD_ATK_PRE[chord_inst] * cp->drive * gen_drv_mult
                       + par.chord_vol * fade_ch * cp->noise * 0.20f * pick_env * rng_noise()
                       + par.chord_vol * fade_ch * bow_noise_gain * chord_env * rng_noise()) * pre;
-            float xs = (par.solo_vol * ssum * sp->drive) * pre;
+            float xs = (solo_pre * ssum * sp->drive) * pre;   /* solo volume: pre-clip part of the split */
             float yc = soft_clip(xc * 0.85f), ys = soft_clip(xs * 0.85f);
             float a;
             { float ad = sum_raw * (cp->drive * gen_drv_mult * pre * 0.85f);
@@ -1781,12 +1784,12 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
              * saturating front end a level-matched transient is masked to
              * inaudibility (isolation-test measured) - the recording must
              * reach the cabinet with its own character intact */
-            ys += atk_samp_so * par.solo_vol * sp->drive * 2.0f;
+            ys += atk_samp_so * solo_pre * sp->drive * 2.0f;
             yc += sub_sine * sub_post;
-            yc = soft_clip(yc * 1.6f + 0.045f * yc * yc) * 0.92f * CHORD_POSTGAIN[chord_inst];
+            yc = soft_clip(yc * 1.6f + 0.045f * yc * yc) * 0.92f * CHORD_POSTGAIN[chord_inst] * par.chord_vol;   /* post-clip volume = level (the working half of the knob) */
             if (chord_inst == 1)
                 yc += atk_samp_ch * cp->drive * gen_drv_mult * 1.2f;   /* E.BASS: liked linear post path, untouched */
-            ys = soft_clip(ys * 1.6f + 0.045f * ys * ys) * 0.92f;
+            ys = soft_clip(ys * 1.6f + 0.045f * ys * ys) * 0.92f * par.solo_vol;   /* post-clip volume = level */
             yc += rng_noise() * 0.006f * (0.25f + par.gain) * par.chord_vol * fade_ch;   /* idle hiss on the chord path: silent when the chord is muted/faded (and flushes its cabinet) */
             if (cp->am_hz > 0.0f) {   /* tremolo AM post-clip (pre-clip AM is compressed away by the tanh ceiling) */
                 ch_am_phase += cp->am_hz / DRONE_SR;

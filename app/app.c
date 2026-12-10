@@ -200,7 +200,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     }
     midi_in();
     PLAT_FAR(drone_render)(buf, n);   /* RAM-resident render path: far call from XIP */
-    gain = (float)master_q12 / 4096.0f * 4200000.0f;   /* headroom on hardware: the old 7.0e6 drove the DAC/speaker into clipping at normal MASTER positions (extremely saturated on device, fine in emu monitoring) */
+    gain = (float)master_q12 / 4096.0f * 1050000.0f;   /* headroom on hardware: device output chain runs ~30 dB hotter than host/emu monitoring and pins at a fixed ceiling (peaks stuck at 0.449 FS across all volumes) - the old 7.0e6 (then 4.2e6) drove straight into it; 1.05e6 keeps the whole volume range below the ceiling (MASTER pot compensates) */
     for (i = 0; i < n; i++) {
         lr[2 * i] = (int32_t)(buf[2 * i] * gain);
         lr[2 * i + 1] = (int32_t)(buf[2 * i + 1] * gain);
