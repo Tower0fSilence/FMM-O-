@@ -1035,7 +1035,13 @@ unbalanced): the eighth-rate linear interpolation images at
 band empty). Also from hardware reports: SPACE-page GLIDE/DUO and
 chord-page SUB DIV were any-turn toggles that flipped accidentally
 while turning adjacent knobs (duophony silently lost) — now
-direction-sensitive (CW/CCW = on/off, f/4/f/2).
+direction-sensitive (CW/CCW = on/off, f/4/f/2). Second-core split
+(verified on hardware): chord section renders on core 2 at full
+rate, quarter-rate cabinets restored on core 1 — held-sample
+fraction 0.000 with both sections sounding (was 0.31 single-core),
+MDB/CHOIR/duo captures clean; output gain re-raised to 2.6e6
+(peaks ~0.16 FS, ceiling at 0.449). The half-rate chord and
+eighth-rate cabinet compromises are retired.
 
 ## Sources
 
