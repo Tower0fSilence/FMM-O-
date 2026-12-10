@@ -109,19 +109,27 @@ presets from 7/3 on are appended and append-only.
   a warm, round, unhurried voice sitting under Aaron Stainthorpe's
   baritone.
 - **Encoded: solo `MDB CLEAN` (index 14).** Karplus–Strong clean
-  pluck (PICK-sample excitation, softer gain 0.75 than E.GUITAR) with
-  loop damping 0.9970 (longer natural ring than E.GUITAR's 0.996,
-  far from FUZZ DOOM's sustaining wall), the longest release-tail
-  tau of the solo palette (3.2 s — arpeggio notes overlap instead of
-  cutting), sympathetic body resonance 0.16, and soft fingerpick
-  attack (burst 0.35, bright 0.7, −8¢ settle, slow decay to 0.80).
-  Factory FX panels: LP ~2100 Hz (warm neck pickup, pick edge
-  rolled off), drive 20/127 (clean headroom into the shared amp),
-  detune 72/127 (chorus pair beating ±~6¢), vibrato 18/127 (slight
-  finger vibrato), AM 0, noise 5/127, formant 38/127 over
-  750/2400 Hz body resonances. The shared granular reverb and the
-  solo delay (SPACE page) supply the wet space MDB cleans swim in;
-  raise DLY/reverb for the full "For You" wash.
+  pluck, fingerpicked per the "Cry of Mankind" reference (user
+  follow-up: first voicing too bright-attacked, too little
+  reverb/chorus): PICK-sample excitation lowpassed in the loop
+  itself (3 one-pole passes ~900 Hz over the filled KS lines),
+  transient sample layer gain 0.08 (it bypasses the solo LP),
+  burst 0.16 / bright 0.15 (the LP-confirming brightness term is
+  nearly off), −10¢ settle, slow bloom onset (atk_start 0.35,
+  tau 0.18 s). Loop damping 0.9970 (longer natural ring than
+  E.GUITAR's 0.996, far from FUZZ DOOM's sustaining wall), the
+  longest release-tail tau of the solo palette (3.2 s — arpeggio
+  notes overlap instead of cutting), sympathetic body resonance
+  0.16. Factory FX panels: LP ~1050 Hz (tone rolled right off,
+  neck pickup), drive 16/127 (clean headroom), detune 118/127
+  with a real modulated chorus (pair separation swept ±8¢ at
+  0.85 Hz, scaled by the DETUNE panel), vibrato 20/127 (slight
+  finger vibrato), AM 0, noise 3/127, formant 30/127 over
+  750/2400 Hz body resonances. Reverb is patch-level: the solo
+  granular tap/render wet for this instrument is boosted ×4.2,
+  clamped at the engine maximum 0.40 (global solo-reverb knob
+  still scales it; knob at 0 = dry). The solo delay (SPACE page)
+  adds the echo repeats under the wash.
 
 ## 3. Doom / dark jazz — Bohren & der Club of Gore
 
@@ -952,6 +960,15 @@ E.GUITAR −29.6; still ~2 dB higher 1 s out), crest 2.57 (clean
 pluck, not compressed), high-band share 0.000 vs E.GUITAR 0.035
 (warm neck-pickup LP ~2100 + low drive). Settings magic bumped
 FMOO→FMOP (ipar grows 14×7→15×7; saved panel resets once).
+Follow-up (user: bright attack, not enough reverb+chorus;
+reference = "The Cry of Mankind"): fingerpicked attack rebuild
+(excitation lowpassed in-loop, transient layer 0.75→0.08, bright
+term 0.7→0.15, bloom onset 0.35/0.18 s), LP panel 88→64 (~1050 Hz),
+drive 20→16, detune 72→118 plus a modulated chorus sweep (±8¢,
+0.85 Hz), patch-level reverb boost ×4.2 clamped 0.40 at tap and
+render. Measured vs first voicing: attack-60ms RMS −27.4 vs
+−24.3 dBFS, HF (≥3 kHz) share 0.0001 vs 0.0015, attack centroid
+491 vs 605 Hz.
 
 ## Sources
 

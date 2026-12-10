@@ -101,6 +101,7 @@ static int slot1_idx = -1;
 static uint8_t tail_held, glide_mode, duo_on = 1;
 static float main_gain = 1.0f, main_gain_tgt = 1.0f;
 static float fuzz_sub_phase;   /* FUZZ DOOM clean sub layer (EW rule: fundamental protected under the fuzz) */
+static float chorus_phase;     /* MDB CLEAN chorus LFO (0.85 Hz detune sweep) */
 /* solo delay: mono ring at half rate (22050 Hz), tapped post-cabinet */
 #define DLY_N 4851u   /* 0.22 s max */
 static int16_t dly_buf[DLY_N];
@@ -163,7 +164,7 @@ static const prof_t SOLO_PROF[DRONE_NSOLO_INST] = {
     {5000, 1.00f, 0.00f, WV_SAW_SQUARE, 0.30f, 0.25f, 0.70f, 0, 6.5f, 0.00f, 0.00f, 53, 2600, 0, 1, 3400, 0, 1},   /* SCREAM: clean factory base (formant/noise voiced) */
     {3400, 0.70f, 0.80f, WV_SINE_SAW, 0.85f, 0.06f, 0.80f, 20, 5.0f, 0.02f, 0.30f, 0.2f, 730, 0, 1, 1090, 0, 1},   /* ANGEL CHOIR: slow vowel swell, detuned pair blooms under formants */
     {1600, 0.65f, 1.20f, WV_TRI,      1.40f, 0.05f, 0.90f, 8, 4.5f, 0.03f, 0.25f, 0.13f, 500, 0, 1, 1400, 0, 1},   /* ETHEREAL: slow-blooming airy pad */
-    {5000, 1.00f, 0.00f, WV_SAW, 0.05f, 0.85f, 1.00f, 0, 4.8f, 0.00f, 0.00f, 0, 750, 0, 1, 2400, 0, 1},   /* MDB CLEAN: clean factory base (neck-pickup formants 750/2400; factory panels: low drive, chorus detune) */
+    {5000, 1.00f, 0.00f, WV_SAW, 0.18f, 0.35f, 1.00f, 0, 4.8f, 0.00f, 0.00f, 0, 750, 0, 1, 2400, 0, 1},   /* MDB CLEAN: clean factory base (neck formants 750/2400; slow bloom onset, fingerpicked Cry of Mankind ref) */
 };
 
 /* Per-instrument attacks (docs/SOUND_PROFILES.md section 9): transient noise
@@ -188,7 +189,7 @@ static const atk_t SOLO_ATK[DRONE_NSOLO_INST] = {
     {0.60f, 0.050f, 0.5f, 40.0f, 0.18f, 1.00f, 0.20f, 0.015f},   /* SCREAM: harsh onset, pitch drops in from above */
     {0.06f, 0.300f, 0.2f, 0.0f, 0.10f, 1.00f, 0.20f, 0.250f},   /* ANGEL CHOIR: breathy swell, no transient */
     {0.04f, 0.400f, 0.1f, 0.0f, 0.10f, 1.00f, 0.20f, 0.400f},   /* ETHEREAL: slow bloom */
-    {0.35f, 0.018f, 0.7f, -8.0f, 0.08f, 0.80f, 1.40f, 0.006f},   /* MDB CLEAN: soft fingerpick (low burst/bright), gentle string settle, slow bloom down to 0.80 */
+    {0.16f, 0.035f, 0.15f, -10.0f, 0.10f, 0.80f, 1.40f, 0.012f},   /* MDB CLEAN: finger-soft attack (Cry of Mankind ref: low burst, bright ~off so LP stays rolled, slow onset) */
 };
 static const atk_t CHORD_ATK[DRONE_NCHORD_INST] = {
     {1.00f, 0.015f, 1.2f, 0.0f, 0.05f, 1.00f, 0.20f, 0.004f},   /* E.GUITAR */
@@ -370,7 +371,7 @@ static const int8_t SOLO_ATKFAM[DRONE_NSOLO_INST] = {
 static const float SOLO_ATKGAIN[DRONE_NSOLO_INST] = {
     0.90f, 0.80f, 2.20f, 0.90f, 0.0f, 1.80f,
     1.40f, 0.90f, 0.90f, 0.0f, 1.80f, 0.0f,
-    0.0f, 0.0f, 0.75f,
+    0.0f, 0.0f, 0.08f,
 };  /* KS voices: the recording is now the excitation, this layer only adds
       click emphasis. Oscillator voices (cello/reeds/bow): sample carries
       the attack while the synth voice blooms from a low atk_start. */
@@ -943,6 +944,17 @@ static void solo_retarget_atk(void)   /* a new solo note/instrument re-fires its
                     ks_buf[v][i] = sat16((s0 * (1.0f - fr) + s1 * fr) * (1.4f * atk_hum_burst * (1.0f / 32768.0f)));
                 }
                 ks_wr[v] = 0.0f;
+                if (solo_inst == DRONE_MDB_CLEAN_INST) {   /* fingerpicked excitation: lowpass the pick recording in the loop itself (2 passes ~900 Hz; buffer index = host sample time) */
+                    int ps, i2;
+                    for (ps = 0; ps < 3; ps++) {   /* 3 passes: pick recording -> finger excitation */
+                        float st = (float)ks_buf[v][0] * (1.0f / 6000.0f);
+                        for (i2 = 0; i2 < 1024; i2++) {
+                            float s = (float)ks_buf[v][i2] * (1.0f / 6000.0f);
+                            st += (s - st) * 0.12f;
+                            ks_buf[v][i2] = sat16(st);
+                        }
+                    }
+                }
             }
         }   /* all KS instruments are sampled: no noise fallback (was dead code) */
     }
@@ -1255,6 +1267,7 @@ void drone_render(float *lr, uint32_t n)
     float gen_lp_mult, gen_det_mult, gen_drv_mult, gen_sub_mult, gen_g34, air_wet;
     float c_voice_v[5], bow_gain_v[5], bow_wobble_v[5], bow_noise_gain, solo_swell, room_swell, sub_post;
     float c_solo_lp, c_hp, c_sag_a, c_sag_r, c_env, c_morph, c_solo_glide, c_airlp, c_tail, c_chpost;
+    float chorus_blk = 0.0f;
     float c_chord_atk, c_solo_atk, c_pick, c_vib, c_atk_burst, c_atk_scoop, c_atk_decay, c_symp, c_fade, c_atk_rise, c_strike, c_mainoff;
 
     trem_hz = 0.02f * fm_exp2f(par_tgt.trem_rate * 5.3219f);   /* 0.02..0.8 Hz: very slow swell only */
@@ -1315,6 +1328,9 @@ void drone_render(float *lr, uint32_t n)
             solo_swell = 0.78f + 0.30f * fm_sinf(gen_ph_slow[1] * 6.2831853f) + 0.18f * fm_sinf(gen_ph_slow[2] * 6.2831853f + 0.7f);   /* solo volume breathing over 23 s + 37 s cycles */
             room_swell = 0.76f + 0.48f * (0.5f + 0.5f * fm_sinf(gen_ph_slow[1] * 6.2831853f));
         }
+        chorus_phase += dt * 0.85f;   /* chorus rate ~0.85 Hz (90s clean-guitar chorus unit character) */
+        if (chorus_phase >= 1.0f) chorus_phase -= 1.0f;
+        chorus_blk = (solo_inst == DRONE_MDB_CLEAN_INST) ? fm_sinf(chorus_phase * 6.2831853f) * 3.5f * sp->det_scale : 0.0f;   /* cents swing, scales with the DETUNE panel (panel 0 = no chorus) */
         gen_sub_mult = 0.92f + 0.16f * (0.5f + 0.5f * s2);
         gen_g34 = 0.85f + 0.30f * (0.5f + 0.5f * s1);
         air_wet = 0.55f * AIR_FIXED * par.fb_density * holdf;
@@ -1500,8 +1516,8 @@ void drone_render(float *lr, uint32_t n)
             base = solo_target();
             for (v = 1; v < 3; v++) {
                 float tgt = base
-                    + (v == 1 ? -(det_now * sp->det_scale + atk_det_jit) / 100.0f : 0.0f)
-                    + (v == 2 ? (det_now * sp->det_scale + atk_det_jit) / 100.0f : 0.0f);
+                    + (v == 1 ? -(det_now * sp->det_scale + atk_det_jit) / 100.0f - chorus_blk * 0.01f : 0.0f)
+                    + (v == 2 ? (det_now * sp->det_scale + atk_det_jit) / 100.0f + chorus_blk * 0.01f : 0.0f);
                 float dt = dt_solo[v], s;
                 if (v > 0)
                     tgt += vib_semi + jit_c * 0.01f;
@@ -1577,7 +1593,9 @@ void drone_render(float *lr, uint32_t n)
             ssum += tail_next(c_solo_lp, c_tail) * solo_swell * fade_so;   /* previous note ringing under the new one */
         }
 
-        gran_tap(&gran_so, (ssum + atk_samp_so) * par.solo_vol, par.solo_rev);   /* same reverb engine, solo tap */
+        { float so_wet = par.solo_rev * (solo_inst == DRONE_MDB_CLEAN_INST ? 4.2f : 1.0f);   /* MDB CLEAN swims in reverb (Cry of Mankind): patch-level boost of the shared engine's solo tap */
+          if (so_wet > 0.40f) so_wet = 0.40f;
+          gran_tap(&gran_so, (ssum + atk_samp_so) * par.solo_vol, so_wet); }   /* same reverb engine, solo tap */
 
         /* per-section amps (shared GAIN/DISTORTION recipe, own sag + clip),
          * each into its OWN cabinet IR, summed after the cabinets */
@@ -1651,7 +1669,9 @@ void drone_render(float *lr, uint32_t n)
 
         float wet_l = 0.0f, wet_r = 0.0f;
         gran_render(&gran_ch, par.rev_wet, &wet_l, &wet_r);
-        gran_render(&gran_so, par.solo_rev, &wet_l, &wet_r);
+        { float so_wet_r = par.solo_rev * (solo_inst == DRONE_MDB_CLEAN_INST ? 4.2f : 1.0f);
+          if (so_wet_r > 0.40f) so_wet_r = 0.40f;
+          gran_render(&gran_so, so_wet_r, &wet_l, &wet_r); }
 
         /* tremolo (stereo offset) + air */
         {
