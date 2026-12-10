@@ -977,12 +977,10 @@ void drone_solo_note_off(int idx)
         }
         return;
     }
-    /* last key released: note ends decisively (no lingering tail drone);
-     * ring-under happens only on note CHANGE (capture at press) */
-    tail_on = 0;
-    tail_held = 0;
-    slot1_idx = -1;
-    main_gain_tgt = 0.0f;
+    /* last key released: the note DRONES ON (sustain-until-changed, the
+     * instrument's core behavior); ring-under decay tails are only for
+     * note CHANGES and for a released second voice */
+    return;
 }
 void drone_solo_note_off_abs(float midi)
 {

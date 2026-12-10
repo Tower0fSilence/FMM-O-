@@ -774,11 +774,11 @@ resonance clustering; scream/distortion = ventricular folds near
   component) from earlier rounds.
 
 Fourteenth round (user report: bug — drone after the note is gone;
-sax attack wrong, missing its roar): last-key release no longer
-captures a decaying tail (note ends decisively, main gain to zero;
-ring-under happens only on note change, as requested earlier) —
-measured −64 dBFS shortly after final key-up vs −26.5 dBFS lingering
-before. Panel restore no longer captures over the held second voice
+sax attack wrong, missing its roar): release semantics corrected
+after a follow-up report that notes must drone: last-key release
+keeps the note sustaining at full level (sustain-until-changed is
+the core behavior; decaying tails are only for note changes and
+for a released second voice). Panel restore no longer captures over the held second voice
 (knob turns during duophonic play previously overwrote it). BAR.SAX:
 clarinet tongue sample gain halved, oscillator bloom slowed
 (atk_start 0.08 / tau 0.28) so the reed body carries the attack, and
