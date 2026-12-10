@@ -721,7 +721,17 @@ Eleventh round (user request: ~40 ms attack envelope for chord
 guitars): guitar-timbre strikes now complete their crossfade in
 40 ms real time (E.BASS keeps its longer liked strike). Measured:
 strike confined to the first ~50 ms (crest 2.35–2.40, effected),
-steady drone immediately after, no sustained buzz plateau.
+steady drone immediately after, no sustained buzz plateau. Follow-up
+after re-listening (guitars still not right): reference check
+(Model T = clean high-headroom amp, pedals do the grit, dynamics
+diverse) → guitar drives lowered to the tanh knee with post-clip
+loudness compensation, POST2 transient stage removed (PRE strike
+saturates the amp itself), and a picked-chord voice bloom
+(strike_env ×3.2 decaying τ=0.3 s, sag tapped pre-bloom) so the
+strike is the chord tones breaking up, not a layered sample.
+TREM PICK factory AM maxed (depth 0.6 @ 11 Hz, measured envelope
+AM 0.33). CPU: strike shaping factors computed per render block
+(atkplay_block) — chord presses no longer spike out of time.
 
 ## Sources
 

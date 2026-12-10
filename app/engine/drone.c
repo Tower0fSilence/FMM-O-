@@ -119,15 +119,15 @@ typedef struct {
 
 static const prof_t CHORD_PROF[DRONE_NCHORD_INST] = {
     /* lp, drive, det, wave, atk_tau, atk_start, sub, vib_c, vib_hz, noise(pick), am_d, am_hz, formants... */
-    {2200, 1.20f, 1.00f, WV_SAW,      0.12f, 0.85f, 1.00f, 0, 5, 0.30f, 0, 0, 1000, 0, 1, 1000, 0, 1},   /* E.GUITAR: amp crunch edge (below the tanh ceiling) */
+    {2200, 0.45f, 1.00f, WV_SAW,      0.12f, 0.85f, 1.00f, 0, 5, 0.30f, 0, 0, 1000, 0, 1, 1000, 0, 1},   /* E.GUITAR: RAT-into-clean-amp edge breakup (headroom for the strike) */
     {550,  0.90f, 0.45f, WV_SINE_SAW, 0.12f, 0.80f, 1.45f, 0, 5, 0.15f, 0, 0, 1000, 0, 1, 1000, 0, 1},
     {650,  0.75f, 1.60f, WV_TRI,      2.20f, 0.12f, 0.70f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},
-    {1050, 3.20f, 1.10f, WV_SAW,      0.90f, 0.45f, 1.00f, 0, 5, 0.18f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* SUNN GTR: dark feedback wall, slow bloom */
-    {850,  4.60f, 0.80f, WV_SQUARE,   0.15f, 0.85f, 1.25f, 0, 5, 0.25f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* FUZZ GTR: Superfuzz grind, sub-heavy */
+    {1050, 0.65f, 1.10f, WV_SAW,      0.90f, 0.45f, 1.00f, 0, 5, 0.18f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* SUNN GTR: pushed Model T wall (dark, tone rolled off), slow bloom */
+    {850,  1.60f, 0.80f, WV_SQUARE,   0.15f, 0.85f, 1.25f, 0, 5, 0.25f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* FUZZ GTR: FZ-2-style pedal fuzz into amp (the one squared timbre), sub-heavy */
     {750,  0.70f, 2.00f, WV_TRI,      2.20f, 0.05f, 0.90f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* SHO PAD: aitake breath, te-utsuri slow */
     {850,  0.80f, 1.30f, WV_TRI,      1.60f, 0.20f, 0.95f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* ORG PAD: endless organ/mellotron chords */
-    {4200, 3.60f, 1.00f, WV_SAW,      0.04f, 0.85f, 1.05f, 0, 5, 0.35f, 0.32f, 11.0f, 1000, 0, 1, 1000, 0, 1},  /* BLACK ONE: black-metal - bright harsh drive, instant strike, 11 Hz tremolo-pick AM */
-    {2800, 0.60f, 1.10f, WV_SAW,      0.55f, 0.55f, 1.00f, 0, 5, 0.15f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* LIFE METAL (2019): clean headroom stack (below ceiling), feedback bloom */
+    {4200, 0.80f, 1.00f, WV_SAW,      0.04f, 0.85f, 1.05f, 0, 5, 0.35f, 0.32f, 11.0f, 1000, 0, 1, 1000, 0, 1},  /* BLACK ONE: bright driven amp (not squared), instant strike, 11 Hz tremolo AM */
+    {2800, 0.35f, 1.10f, WV_SAW,      0.55f, 0.55f, 1.00f, 0, 5, 0.15f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* LIFE METAL (2019): clean Model T headroom (Albini dynamics), feedback bloom */
 };
 static const prof_t SOLO_PROF[DRONE_NSOLO_INST] = {
     {5000, 1.00f, 0.00f, WV_SAW, 0.05f, 0.92f, 1.00f, 0, 5.5f, 0.00f, 0.00f, 0, 900, 0, 1, 3200, 0, 1},   /* E.GUITAR: clean factory base */
@@ -193,6 +193,7 @@ static int fund_idx, struct_idx, transpose_semi;
 static int chord_inst, solo_inst, sub_down = 1;    /* sub oscillator: 1 = f/2, 2 = f/4 */
 static int solo_key_idx, solo_oct;
 static float solo_vib_env, solo_env, chord_env, pick_env;
+static float strike_env;   /* picked-chord bloom on the voices themselves (guitar timbres) */
 static float atk_burst, atk_burst2, atk_scoop, atk_decay;   /* per-note attack envelopes (solo): burst = rise x decay */
 static float fade_ch = 1.0f, fade_so = 1.0f;   /* same-key fade-out gains (1 = sounding) */
 static uint8_t chord_muted, solo_muted;
@@ -363,8 +364,8 @@ static const float CHORD_ATKGAIN[DRONE_NCHORD_INST] = {
  * the driven drone, out of place (user-verified). E.BASS keeps its liked
  * all-POST routing (its timbre is clean), pads have no attack sample. */
 static const float CHORD_ATK_PRE[DRONE_NCHORD_INST] = {
-    4.0f, 0.0f, 0.0f, 3.0f, 5.0f, 0.0f, 0.0f, 4.5f, 3.0f,
-};
+    6.0f, 0.0f, 0.0f, 4.5f, 7.0f, 0.0f, 0.0f, 6.5f, 4.5f,
+};   /* strike drives the amp into momentary breakup (the crack), drone sits below the ceiling */
 static const float CHORD_ATK_POST[DRONE_NCHORD_INST] = {
     0.0f, 1.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
 };
@@ -377,14 +378,19 @@ static const float CHORD_ATK_SAT[DRONE_NCHORD_INST] = {
     6.0f, 0.0f, 0.0f, 10.0f, 14.0f, 0.0f, 0.0f, 10.0f, 4.0f,
 };
 static const float CHORD_ATK_POST2[DRONE_NCHORD_INST] = {
-    0.90f, 0.0f, 0.0f, 0.85f, 0.85f, 0.0f, 0.0f, 0.90f, 0.85f,
-};   /* effected peak stage, but the strike is truncated to the click segment
-        (rt_fade ends at ~38 ms of source) so no sustained body buzzes */
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+};   /* disabled: with amp headroom restored the strike saturates the amp itself via PRE;
+        a separate tanh stage on the transient only squared its body into buzz */
+/* per-timbre post-clip loudness compensation (clean timbres sit lower on the
+ * tanh curve by design; this keeps perceived levels comparable) */
+static const float CHORD_POSTGAIN[DRONE_NCHORD_INST] = {
+    1.50f, 1.0f, 1.0f, 1.30f, 1.0f, 1.0f, 1.0f, 1.35f, 1.60f,
+};
 /* per-timbre post-clip lowpass (Hz, 0 = bypass): pre-clip shaping is erased
  * by the tanh ceiling at default gain, so guitar timbres are differentiated
  * after the final clip. E.BASS/PAD/SHO/ORG bypass (liked as-is). */
 static const float CHORD_POSTLP[DRONE_NCHORD_INST] = {
-    2400.0f, 0.0f, 0.0f, 750.0f, 900.0f, 0.0f, 0.0f, 5200.0f, 3000.0f,
+    2400.0f, 0.0f, 0.0f, 1400.0f, 1600.0f, 0.0f, 0.0f, 5200.0f, 3000.0f,
 };
 typedef struct { float pos, rate, gain, prev, age, rt_fade, delay, tb, f_tb, f_peak, f_fade; int fam; uint8_t on; } atkplay_t;
 static atkplay_t atk_so, atk_ch[4];   /* solo player + one chord-strike player per chord voice */
@@ -741,6 +747,7 @@ void drone_init(void)
     solo_env = SOLO_PROF[0].atk_start;
     chord_env = 1.0f;   /* drone present from t=0 with its strike, no build-up gap */
     pick_env = 0.0f;
+    strike_env = 1.0f;   /* boot chord blooms like a strike */
     par.gain = 0.65f; par.detune = 0.35f; par.trem_rate = 0.30f;
     par.trem_depth = 0.10f; par.sub_vol = 0.5f; par.rev_wet = 0.12f; par.solo_rev = 0.12f; par.gran_size = 1.0f; par.gran_density = 160.0f; par.gran_pitch = 1.0f; par.gran_spread = 1.0f; par.gran_damp = 0.18f; par.fb_time = 30.0f; par.swell = 0.35f; par.solo_vol = 0.75f; par.chord_vol = 1.0f; par.fb_density = 1.0f; par.dist = 0.69f;
     par.ch_pan = 0.0f; par.so_pan = 0.0f; par.dly_time = 0.135f; par.dly_lvl = 0.0f;
@@ -789,6 +796,8 @@ static void chord_retarget(void)   /* fundamental or structure changed: fresh at
     if (chord_is_pad())
         chord_env = CHORD_PROF[chord_inst].atk_start;
     pick_env = CHORD_ATK[chord_inst].burst * (0.85f + 0.3f * rand01());
+    if (!chord_is_pad() && chord_inst != 1)
+        strike_env = 1.0f;   /* picked-chord bloom (guitars; E.BASS/pads unchanged) */
     chord_atk_trigger();
     gen_reset();
 }
@@ -949,6 +958,8 @@ void drone_set_chord_inst(int idx)
     if (chord_is_pad())
         chord_env = CHORD_PROF[chord_inst].atk_start;
     pick_env = CHORD_ATK[chord_inst].burst * (0.85f + 0.3f * rand01());
+    if (!chord_is_pad() && chord_inst != 1)
+        strike_env = 1.0f;
     chord_atk_trigger();
 }
 static void solo_live_rebuild(void)
@@ -1098,7 +1109,7 @@ void drone_render(float *lr, uint32_t n)
     float gen_lp_mult, gen_det_mult, gen_drv_mult, gen_sub_mult, gen_g34, air_wet;
     float c_voice_v[5], bow_gain_v[5], bow_wobble_v[5], bow_noise_gain, solo_swell, room_swell, sub_post;
     float c_solo_lp, c_hp, c_sag_a, c_sag_r, c_env, c_morph, c_solo_glide, c_airlp, c_tail, c_chpost;
-    float c_chord_atk, c_solo_atk, c_pick, c_vib, c_atk_burst, c_atk_scoop, c_atk_decay, c_symp, c_fade, c_atk_rise;
+    float c_chord_atk, c_solo_atk, c_pick, c_vib, c_atk_burst, c_atk_scoop, c_atk_decay, c_symp, c_fade, c_atk_rise, c_strike;
 
     trem_hz = 0.02f * fm_exp2f(par_tgt.trem_rate * 5.3219f);   /* 0.02..0.8 Hz: very slow swell only */
     /* generative evolution, once per block (timescales are seconds-to-minutes):
@@ -1178,6 +1189,7 @@ void drone_render(float *lr, uint32_t n)
     c_chord_atk = tau_coeff(cp->atk_tau);
     c_solo_atk = tau_coeff(sp->atk_tau);
     c_pick = tau_coeff(CHORD_ATK[chord_inst].burst_tau);
+    c_strike = tau_coeff(0.30f);
     c_vib = lp_coeff(0.25f);
     c_atk_burst = tau_coeff(sa->burst_tau);
     c_atk_scoop = tau_coeff(sa->scoop_tau);
@@ -1224,7 +1236,7 @@ void drone_render(float *lr, uint32_t n)
                            * fm_exp2f((chord_v[vv].semi - CHORD_SAMPLE_ROOT) / 12.0f);
     }
     for (i = 0; i < n; i++) {
-        float sum = 0.0f, ssum = 0.0f, x, y, yl = 0.0f, yr = 0.0f;
+        float sum = 0.0f, ssum = 0.0f, x, y, yl = 0.0f, yr = 0.0f, sum_raw = 0.0f;
         float atk_samp_so = 0.0f, atk_samp_ch = 0.0f;   /* sampled transients: injected after the first amp clip (see amp block) */
         int32_t k;
         float det_now = 12.0f * par.detune;   /* ±12 cents max per side (was 28: too drastic) */
@@ -1258,6 +1270,7 @@ void drone_render(float *lr, uint32_t n)
         if (solo_vib_env < 1.0f)
             solo_vib_env += (1.0f - solo_vib_env) * c_vib;
         pick_env += (0.0f - pick_env) * c_pick;
+        strike_env += (0.0f - strike_env) * c_strike;
         atk_burst += (0.0f - atk_burst) * c_atk_burst;
         atk_burst2 += (1.0f - atk_burst2) * c_atk_rise;
         atk_scoop += (0.0f - atk_scoop) * c_atk_scoop;
@@ -1301,6 +1314,8 @@ void drone_render(float *lr, uint32_t n)
                 sum += CHORD_GAIN[v] * chord_v[v].lp * bow_gain_v[v] * ((v >= 3) ? gen_g34 : 1.0f);
         }
         sum *= chord_env * par.chord_vol * fade_ch;   /* strike-and-ring: no palm-mute duck (Sunn O))) records never choke the chord) */       /* SELECT knob: chord section level (incl. reverb tap) */
+        sum_raw = sum;
+        sum *= 1.0f + 2.2f * strike_env;   /* picked-chord bloom: voices hit ~3x harder than sustain into amp breakup, decay back over ~0.3 s */
         if (atk_ch[0].on && atk_ch[0].rt_fade > 0.0f) {   /* complementary crossfade: drone swells in as the strike sample fades out */
             float xf_t = atk_ch[0].age / atk_ch[0].rt_fade;
             if (xf_t < 1.0f)
@@ -1404,7 +1419,7 @@ void drone_render(float *lr, uint32_t n)
             float xs = (par.solo_vol * ssum * sp->drive) * pre;
             float yc = soft_clip(xc * 0.85f), ys = soft_clip(xs * 0.85f);
             float a;
-            { float ad = sum * (cp->drive * gen_drv_mult * pre * 0.85f);
+            { float ad = sum_raw * (cp->drive * gen_drv_mult * pre * 0.85f);
               a = ad < 0.0f ? -ad : ad;
               if (a > 1.2f) a = 1.2f; }   /* sag follows the drone only (cheap magnitude, no extra tanh: CPU headroom) */
             sag += (a - sag) * ((a > sag) ? c_sag_a : c_sag_r);
@@ -1418,7 +1433,7 @@ void drone_render(float *lr, uint32_t n)
              * reach the cabinet with its own character intact */
             ys += atk_samp_so * par.solo_vol * sp->drive * 2.0f;
             yc += sub_sine * sub_post;
-            yc = soft_clip(yc * 1.6f + 0.045f * yc * yc) * 0.92f;
+            yc = soft_clip(yc * 1.6f + 0.045f * yc * yc) * 0.92f * CHORD_POSTGAIN[chord_inst];
             if (chord_inst == 1)
                 yc += atk_samp_ch * cp->drive * gen_drv_mult * 1.2f;   /* E.BASS: liked linear post path, untouched */
             else if (CHORD_ATK_POST2[chord_inst] > 0.0f && atk_samp_ch != 0.0f)
