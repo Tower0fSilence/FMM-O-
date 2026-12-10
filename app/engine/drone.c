@@ -205,6 +205,7 @@ static float form_st[2][4];
 
 #include "cab_ir_data.h"   /* int16 real IRs (CC0 Jester Dyne) */
 #include "chord_sample_data.h"   /* int16 EBow guitar loop (CC0), see docs/SAMPLE_SOURCES.md */
+#include "attack_sample_data.h"   /* int16 real attack transients (CC0/public domain), docs/SAMPLE_SOURCES.md */
 static float cab_ir[DRONE_NCAB][DRONE_CAB_TAPS];
 typedef struct {
     float hist[DRONE_CAB_TAPS];
@@ -280,6 +281,76 @@ static float ou_step(float x, float theta, float sigma, float dt)
     return x < -1.5f ? -1.5f : x > 1.5f ? 1.5f : x;
 }
 static float rand01(void) { return rng_noise() * 0.5f + 0.5f; }
+
+/* Sampled attacks: real recorded transients (tools/convert_attacks.py),
+ * pitch-tracked to the target note at each retarget and layered over the
+ * sustaining voice (KS plucks keep their shaped-noise excitation; the
+ * sample supplies the audible pick/bow/tongue transient). Instruments
+ * with no suitable CC0 recording (GROWL, ORGAN, SCREAM) use fam -1 and
+ * keep their synthesized bursts. */
+typedef struct { const int16_t *data; uint32_t len; float root; } atkfam_t;
+static const atkfam_t ATK_FAM[ATK_NFAM] = {
+    {atk_pick_data, ATK_PICK_LEN, ATK_PICK_ROOT},
+    {atk_bass_data, ATK_BASS_LEN, ATK_BASS_ROOT},
+    {atk_bow_data, ATK_BOW_LEN, ATK_BOW_ROOT},
+    {atk_reed_mid_data, ATK_REED_MID_LEN, ATK_REED_MID_ROOT},
+    {atk_reed_lo_data, ATK_REED_LO_LEN, ATK_REED_LO_ROOT},
+    {atk_harp_data, ATK_HARP_LEN, ATK_HARP_ROOT},
+};
+static const int8_t SOLO_ATKFAM[DRONE_NSOLO_INST] = {
+    ATK_FAM_PICK, ATK_FAM_BASS, ATK_FAM_BOW, ATK_FAM_REED_MID, -1, ATK_FAM_REED_LO,
+    ATK_FAM_BOW, ATK_FAM_PICK, ATK_FAM_PICK, -1, ATK_FAM_HARP, -1,
+};  /* E.GUITAR E.BASS CELLO BAR.SAX GROWL BASSOON / SUNN BOW TREM PICK FUZZ DOOM ORGAN SITAR SCREAM */
+static const float SOLO_ATKGAIN[DRONE_NSOLO_INST] = {
+    0.50f, 0.45f, 0.65f, 0.40f, 0.0f, 0.40f,
+    0.25f, 0.45f, 0.45f, 0.0f, 0.55f, 0.0f,
+};
+static const int8_t CHORD_ATKFAM[DRONE_NCHORD_INST] = {
+    ATK_FAM_PICK, ATK_FAM_BASS, -1, ATK_FAM_BOW, ATK_FAM_PICK,
+    -1, -1, ATK_FAM_PICK, ATK_FAM_PICK,
+};  /* E.GUITAR E.BASS PAD SUNN GTR FUZZ GTR / SHO PAD ORG PAD BLACK ONE LIFE METAL */
+static const float CHORD_ATKGAIN[DRONE_NCHORD_INST] = {
+    0.35f, 0.35f, 0.0f, 0.12f, 0.35f, 0.0f, 0.0f, 0.35f, 0.30f,
+};
+typedef struct { float pos, rate, gain; int fam; uint8_t on; } atkplay_t;
+static atkplay_t atk_so, atk_ch;   /* solo + chord attack-sample players */
+static void atk_trigger(atkplay_t *p, int fam, float target_midi, float gain)
+{
+    float rate;
+    if (fam < 0 || gain <= 0.0f) {
+        p->on = 0;
+        return;
+    }
+    rate = (ATK_SAMPLE_SR / DRONE_SR) * fm_exp2f((target_midi - ATK_FAM[fam].root) / 12.0f);
+    if (rate < 0.02f) rate = 0.02f;
+    if (rate > 1.5f) rate = 1.5f;
+    p->fam = fam;
+    p->pos = 0.0f;
+    p->rate = rate * (0.995f + 0.01f * rand01());   /* small round-robin humanisation */
+    p->gain = gain * (0.85f + 0.3f * rand01());
+    p->on = 1;
+}
+static float atkplay_next(atkplay_t *p)
+{
+    const atkfam_t *f;
+    uint32_t i0;
+    float frac, v, rem;
+    if (!p->on)
+        return 0.0f;
+    f = &ATK_FAM[p->fam];
+    i0 = (uint32_t)p->pos;
+    if (i0 + 1u >= f->len) {
+        p->on = 0;
+        return 0.0f;
+    }
+    frac = p->pos - (float)i0;
+    v = (float)f->data[i0] * (1.0f - frac) + (float)f->data[i0 + 1u] * frac;
+    p->pos += p->rate;
+    rem = (float)f->len - p->pos;
+    if (rem < 220.0f)   /* ~20 ms raised tail fade: no click at slice end */
+        v *= rem / 220.0f;
+    return v * (p->gain * (1.0f / 32768.0f));
+}
 static void gen_timer_reset(void)
 {
     gen_timer = (uint32_t)((18.0f + 32.0f * rand01()) * DRONE_SR);
@@ -491,6 +562,7 @@ void drone_init(void)
     }
     solo_vib_env = 0.0f;
     atk_burst = 0.0f; atk_scoop = 0.0f; atk_decay = 1.0f; symp_env = 0.0f; jit_c = jit_a = 0.0f;
+    atk_so.on = 0; atk_ch.on = 0; atk_so.fam = atk_ch.fam = -1;
     gen_ph[0] = gen_ph[1] = gen_ph[2] = 0.0f;
     gen_ph_slow[0] = gen_ph_slow[1] = gen_ph_slow[2] = 0.0f;
     for (v = 0; v < 5; v++) { bow_ph[v] = (float)v * 0.17f; drift_amp[v] = 0.0f; }
@@ -517,10 +589,16 @@ void drone_init(void)
 }
 
 void drone_params(const drone_params_t *p) { par_tgt = *p; }
+static void chord_atk_trigger(void)   /* real recorded attack transient at the fundamental */
+{
+    atk_trigger(&atk_ch, CHORD_ATKFAM[chord_inst],
+                root_eff() + (float)CHORD_INST_OFF[chord_inst], CHORD_ATKGAIN[chord_inst]);
+}
 static void chord_retarget(void)   /* fundamental or structure changed: fresh attack + evolution */
 {
     chord_env = CHORD_PROF[chord_inst].atk_start;
     pick_env = CHORD_ATK[chord_inst].burst * (0.85f + 0.3f * rand01());
+    chord_atk_trigger();
     gen_reset();
 }
 void drone_set_fundamental(int idx)   /* left keys: fundamental only, structure unchanged */
@@ -566,6 +644,7 @@ static void solo_retarget_atk(void)   /* a new solo note/instrument re-fires its
             ks_wr[v] = 0.0f;
         }
     }
+    atk_trigger(&atk_so, SOLO_ATKFAM[solo_inst], solo_target(), SOLO_ATKGAIN[solo_inst]);
 }
 void drone_set_solo_key(int idx)
 {
@@ -615,6 +694,7 @@ void drone_set_chord_inst(int idx)
     chord_inst = ((idx % DRONE_NCHORD_INST) + DRONE_NCHORD_INST) % DRONE_NCHORD_INST;
     chord_env = CHORD_PROF[chord_inst].atk_start;
     pick_env = CHORD_ATK[chord_inst].burst * (0.85f + 0.3f * rand01());
+    chord_atk_trigger();
 }
 static void solo_live_rebuild(void)
 {
@@ -947,6 +1027,7 @@ void drone_render(float *lr, uint32_t n)
         }
         sum *= chord_env * par.chord_vol * fade_ch * (1.0f - 0.35f * pick_env);   /* palm-mute duck after the chug transient */       /* SELECT knob: chord section level (incl. reverb tap) */
         sub_sine *= chord_env * par.chord_vol * fade_ch;
+        sum += atkplay_next(&atk_ch) * par.chord_vol * fade_ch;   /* real recorded attack transient (pick/bass/bow) at the fundamental */
         gran_tap(&gran_ch, sum, par.rev_wet);
 
         /* solo voice: detuned pair (no sub), vibrato bloom, AM growl, formants */
@@ -1005,7 +1086,8 @@ void drone_render(float *lr, uint32_t n)
                 ssum += SOLO_SYMP[solo_inst] * symp_env
                       * (fm_sinf(symp_ph2 * 6.2831853f) + 0.6f * fm_sinf(symp_ph3 * 6.2831853f) + 0.4f * fm_sinf(symp_ph4 * 6.2831853f)) * 0.5f;
             }
-            ssum += sa->burst * atk_hum_burst * atk_burst * atk_burst2 * rng_noise();   /* instrument attack transient: shaped rise x decay (humanised) */
+            ssum += sa->burst * atk_hum_burst * atk_burst * atk_burst2 * rng_noise()
+                  * (SOLO_ATKFAM[solo_inst] >= 0 ? 0.25f : 1.0f);   /* synth burst residual only: the sampled attack carries the transient */
             if (solo_inst == DRONE_GROWL_INST) {
                 /* growl = buzz + gated noise exciter through the vowel shaper.
                  * The noise bursts sync with the AM roughness pulse, and the
@@ -1022,6 +1104,7 @@ void drone_render(float *lr, uint32_t n)
                     ssum += sp->noise * 0.15f * solo_env * rng_noise();
                 ssum = form_apply(ssum) * solo_env * am_gain * solo_swell * dec_mul * (1.0f + jit_a) * fade_so;
             }
+            ssum += atkplay_next(&atk_so) * solo_swell * fade_so;   /* real recorded attack transient over the sustain */
         }
 
         gran_tap(&gran_so, ssum * par.solo_vol, par.solo_rev);   /* same reverb engine, solo tap */

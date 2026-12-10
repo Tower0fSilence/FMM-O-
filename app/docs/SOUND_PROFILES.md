@@ -502,6 +502,37 @@ instrumental presets; all dialable to zero on the FX page).
   falls and locks over ~0.6 s; factory panels start voiced
   (AM/noise/formant up) since they are the voice's identity.
 
+## 16. Sampled attacks (real transients replace synth bursts)
+
+Per the standing direction that attacks should be real recordings, the
+audible attack transient is now a pitch-tracked sampled slice
+(`app/engine/attack_sample_data.h`, `tools/convert_attacks.py`, CC0 /
+public-domain sources in `docs/SAMPLE_SOURCES.md`), layered over the
+sustaining voice at each retarget. Karplus-Strong voices keep their
+shaped-noise excitation (inaudible directly; the sample supplies the
+pick/pluck transient the ear hears). The old synth burst noise drops to
+25% under sampled instruments. Mapping:
+
+- E.GUITAR / TREM PICK / FUZZ DOOM + guitar-family chord timbres:
+  picked Stratocaster single note (E3 root).
+- E.BASS + bass chord timbre: electric bass pluck (E2 root).
+- CELLO / SUNN BOW: cello spiccato bow catch (C3 root); the bow accent
+  lands at sustain level ~50–100 ms in, then the oscillator swell blooms.
+- BAR.SAX: clarinet staccato tongue attack (D3 root) — no CC0 saxophone
+  in VSCO 2 CE; the tongue articulation is the transferable feature.
+- BASSOON: bassoon staccato (C3 root).
+- SITAR: harp pluck (E3 root) over the jawari-bright KS voice with its
+  sympathetic taraf partials; no CC0 sitar single-note set was found.
+- GROWL, ORGAN, SCREAM keep synthesized bursts: no suitable CC0 roar,
+  organ-chiff or vocal sample was located (SCREAM stays modelled from
+  the user-supplied sloth-scream reference, §11/§14). Pads keep blooms.
+
+Measured on host captures (attack 0–60 ms vs sustain 1.5–1.8 s, chord
+muted): E.GUITAR +4.6 dB, E.BASS +6.8 dB, BAR.SAX +10.9 dB, BASSOON
++7.8 dB, SITAR +3.1 dB; CELLO accent reaches sustain level at 50–100 ms
+(bow catch precedes the swell, as on the real instrument). Muted
+capture remains exact digital silence.
+
 ## Sources
 
 - Guitar World, Sunn O))) gear interview (drop A, Travis Bean, RAT/Life Pedal, Model T wall) — guitarworld.com/artists/guitarists/sunn-o-stephen-omalley-greg-anderson
