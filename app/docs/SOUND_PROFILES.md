@@ -581,6 +581,25 @@ sounds; solo notes cut off dead):
   vs new −38 dB at +100–400 ms after the change, −43 vs −41 dB at
   +500–850 ms, gone (−59 dB) by +1.3 s.
 
+Fourth round (user report: on a chord press, first the sample alone
+decays, then the sustain builds with its own attack — two sounds):
+three stacked causes, all removed. (1) The pick layer's rate floor
+played the slice an octave above the fundamental for ~0.6 s while the
+drone was still settling/fading in. The chord layer now has a
+real-time decay (~0.35 s to −20 dB) so it is a transient only — the
+drone underneath is already at full level (no envelope reset, fast
+morph, instant fade-in on unmute). (2) At boot, chord_env started at
+atk_start and env_well at 0 while the post-clip sample bypassed both —
+sample first, drone swelling in behind it. Both now start at 1.0.
+(3) At true fundamental pitch (1–2 octaves below the slice root) the
+stretched click is inaudible, so the floor stays for the chord layer
+(landing on the voicing's top octave, transient-only via rt_decay);
+solo rates never reach the floor. Measured: boot capture is at full
+level in the first 50 ms hop with the strike blooming ~3 dB over the
+steady drone and settling by ~0.35 s; a fundamental change blooms
+−19.4 dBFS over a −23.5 dBFS pre-press drone and decays smoothly into
+it — one struck sound, no sequential swell.
+
 ## Sources
 
 - Guitar World, Sunn O))) gear interview (drop A, Travis Bean, RAT/Life Pedal, Model T wall) — guitarworld.com/artists/guitarists/sunn-o-stephen-omalley-greg-anderson

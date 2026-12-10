@@ -326,9 +326,9 @@ static const int8_t CHORD_ATKFAM[DRONE_NCHORD_INST] = {
     -1, -1, ATK_FAM_PICK, ATK_FAM_PICK,
 };  /* E.GUITAR E.BASS PAD SUNN GTR FUZZ GTR / SHO PAD ORG PAD BLACK ONE LIFE METAL */
 static const float CHORD_ATKGAIN[DRONE_NCHORD_INST] = {
-    2.00f, 2.00f, 0.0f, 0.80f, 2.00f, 0.0f, 0.0f, 2.00f, 1.80f,
+    3.00f, 3.00f, 0.0f, 1.20f, 3.00f, 0.0f, 0.0f, 3.00f, 2.70f,
 };
-typedef struct { float pos, rate, gain, prev; int fam; uint8_t on; } atkplay_t;
+typedef struct { float pos, rate, gain, prev, age, rt_decay; int fam; uint8_t on; } atkplay_t;
 static atkplay_t atk_so, atk_ch;   /* solo + chord attack-sample players */
 static void atk_trigger(atkplay_t *p, int fam, float target_midi, float gain)
 {
@@ -340,12 +340,15 @@ static void atk_trigger(atkplay_t *p, int fam, float target_midi, float gain)
     rate = (ATK_SAMPLE_SR / DRONE_SR) * fm_exp2f((target_midi - ATK_FAM[fam].root) / 12.0f);
     if ((fam == ATK_FAM_PICK || fam == ATK_FAM_BASS || fam == ATK_FAM_HARP)
         && rate < 0.125f)
-        rate = 0.125f;   /* pluck transients: cap the stretch at 2x so the pick click stays a click, not a smear */
+        rate = 0.125f;   /* chord fundamentals sit far below solo roots: at true pitch the click stretches inaudible.
+                            The floor lands on the voicing's top octave; the chord player's real-time
+                            decay (rt_decay) keeps it a transient, never a second sustained sound */
     if (rate < 0.02f) rate = 0.02f;
     if (rate > 1.5f) rate = 1.5f;
     p->fam = fam;
     p->pos = 0.0f;
     p->prev = 0.0f;
+    p->age = 0.0f;
     p->rate = rate * (0.995f + 0.01f * rand01());   /* small round-robin humanisation */
     p->gain = gain * (0.85f + 0.3f * rand01());
     p->on = 1;
@@ -379,6 +382,9 @@ static float atkplay_next(atkplay_t *p)
     rem = (float)f->len - p->pos;
     if (rem < 220.0f)   /* ~20 ms raised tail fade: no click at slice end */
         v *= rem / 220.0f;
+    if (p->rt_decay > 0.0f)   /* real-time decay (chord layer): transient only, drone carries the sustain */
+        v *= fm_exp2f(-p->age * p->rt_decay);
+    p->age += 1.0f;
     return v * (p->gain * (1.0f / 32768.0f));
 }
 static float tail_next(float lp_c, float gain_c)   /* previous solo note ringing under the new one */
@@ -633,6 +639,7 @@ void drone_init(void)
     atk_so.on = 0; atk_ch.on = 0; atk_so.fam = atk_ch.fam = -1;
     atk_trigger(&atk_ch, CHORD_ATKFAM[chord_inst],
                 root_eff() + (float)CHORD_INST_OFF[chord_inst], CHORD_ATKGAIN[chord_inst]);   /* boot chord gets its attack too */
+    atk_ch.rt_decay = 0.000215f;   /* ~0.35 s to -20 dB: strike transient only */
     gen_ph[0] = gen_ph[1] = gen_ph[2] = 0.0f;
     gen_ph_slow[0] = gen_ph_slow[1] = gen_ph_slow[2] = 0.0f;
     for (v = 0; v < 5; v++) { bow_ph[v] = (float)v * 0.17f; drift_amp[v] = 0.0f; }
@@ -640,12 +647,12 @@ void drone_init(void)
     air_eff_cur = 0.0f;
     gen_reset();
     solo_env = SOLO_PROF[0].atk_start;
-    chord_env = CHORD_PROF[0].atk_start;
+    chord_env = 1.0f;   /* drone present from t=0 with its strike, no build-up gap */
     pick_env = 0.0f;
     par.gain = 0.65f; par.detune = 0.35f; par.trem_rate = 0.30f;
     par.trem_depth = 0.10f; par.sub_vol = 0.5f; par.rev_wet = 0.12f; par.solo_rev = 0.12f; par.gran_size = 1.0f; par.gran_density = 160.0f; par.gran_pitch = 1.0f; par.gran_spread = 1.0f; par.gran_damp = 0.18f; par.fb_time = 30.0f; par.swell = 0.35f; par.solo_vol = 0.75f; par.chord_vol = 1.0f; par.fb_density = 1.0f; par.dist = 0.69f;
     par_tgt = par;
-    env_well = 0.0f; sag = 0.0f; sag_so = 0.0f; spk_hp = 0.0f;
+    env_well = 1.0f; sag = 0.0f; sag_so = 0.0f; spk_hp = 0.0f;   /* amp already "in": post-clip sample and drone start together */
     trem_phase = 0.0f; air_lp_l = air_lp_r = 0.0f; air_w = 0;
     level_env = 0.0f;
     for (i = 0; i < AIR_N; i++)
@@ -663,6 +670,7 @@ static void chord_atk_trigger(void)   /* real recorded attack transient at the f
 {
     atk_trigger(&atk_ch, CHORD_ATKFAM[chord_inst],
                 root_eff() + (float)CHORD_INST_OFF[chord_inst], CHORD_ATKGAIN[chord_inst]);
+    atk_ch.rt_decay = 0.000215f;   /* transient-only layer: the drone is already sounding, no second swell */
 }
 static int chord_is_pad(void) { return chord_inst == 2 || chord_inst == 5 || chord_inst == 6; }
 static void chord_retarget(void)   /* fundamental or structure changed: fresh attack + evolution */
@@ -749,7 +757,7 @@ static void solo_retarget_atk(void)   /* a new solo note/instrument re-fires its
              * was the remaining dominant synth attack on plucked voices. */
             const atkfam_t *f = &ATK_FAM[fam];
             float rate = (ATK_SAMPLE_SR / DRONE_SR) * fm_exp2f((solo_target() - f->root) / 12.0f);
-            if (rate < 0.125f) rate = 0.125f;
+            if (rate < 0.02f) rate = 0.02f;
             if (rate > 1.5f) rate = 1.5f;
             for (v = 0; v < 2; v++) {
                 for (i = 0; i < 1024; i++) {
@@ -791,8 +799,10 @@ void drone_set_solo_key(int idx)
 void drone_set_chord_mute(int on)   /* same fundamental key again: fade the chord out/in */
 {
     chord_muted = on ? 1 : 0;
-    if (!chord_muted)
+    if (!chord_muted) {
+        fade_ch = 1.0f;   /* strike from silence: drone at full level with the pick, no fade-in swell after it */
         chord_retarget();
+    }
 }
 void drone_set_solo_mute(int on)   /* same solo key again: fade the solo out/in */
 {
