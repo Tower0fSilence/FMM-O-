@@ -773,6 +773,18 @@ resonance clustering; scream/distortion = ventricular folds near
   HF cluster peak ~2.0–2.7 kHz). Both keep pitch jitter (chaotic
   component) from earlier rounds.
 
+Fourteenth round (user report: bug — drone after the note is gone;
+sax attack wrong, missing its roar): last-key release no longer
+captures a decaying tail (note ends decisively, main gain to zero;
+ring-under happens only on note change, as requested earlier) —
+measured −64 dBFS shortly after final key-up vs −26.5 dBFS lingering
+before. Panel restore no longer captures over the held second voice
+(knob turns during duophonic play previously overwrote it). BAR.SAX:
+clarinet tongue sample gain halved, oscillator bloom slowed
+(atk_start 0.08 / tau 0.28) so the reed body carries the attack, and
+a growl flutter added (13 Hz AM, factory depth max; measured
+envelope AM 0.089 @ 13 Hz after the amp).
+
 ## Sources
 
 - Guitar World, Sunn O))) gear interview (drop A, Travis Bean, RAT/Life Pedal, Model T wall) — guitarworld.com/artists/guitarists/sunn-o-stephen-omalley-greg-anderson

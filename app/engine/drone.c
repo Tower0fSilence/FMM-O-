@@ -138,7 +138,7 @@ static const prof_t SOLO_PROF[DRONE_NSOLO_INST] = {
     {5000, 1.00f, 0.00f, WV_SAW, 0.05f, 0.92f, 1.00f, 0, 5.5f, 0.00f, 0.00f, 0, 900, 0, 1, 3200, 0, 1},   /* E.GUITAR: clean factory base */
     {5000, 1.00f, 0.00f, WV_SINE_SAW, 0.10f, 0.85f, 1.20f, 0, 4.5f, 0.00f, 0.00f, 0, 250, 0, 1, 900, 0, 1},   /* E.BASS: clean factory base */
     {5000, 1.00f, 0.00f, WV_SAW, 0.35f, 0.08f, 0.90f, 0, 5.0f, 0.00f, 0.00f, 0, 450, 0, 1, 2400, 0, 1},   /* CELLO: clean factory base (atk_start low: bow sample carries the attack) */
-    {5000, 1.00f, 0.00f, WV_SINE_SAW, 0.18f, 0.12f, 0.80f, 0, 5.0f, 0.00f, 0.00f, 6.0f, 1000, 0, 1, 2100, 0, 1},   /* BAR.SAX: sine-saw reed (not square), slow breath AM; factory panels add LP/formant/noise */
+    {5000, 1.00f, 0.00f, WV_SINE_SAW, 0.28f, 0.08f, 0.80f, 0, 5.0f, 0.00f, 0.00f, 13.0f, 1000, 0, 1, 2100, 0, 1},   /* BAR.SAX: sine-saw reed, growl flutter AM 13 Hz (factory panel depth); tongue sample vs slow bloom */
     {5000, 1.00f, 0.00f, WV_SAW_SQUARE, 0.10f, 0.40f, 0.70f, 0, 6.0f, 0.00f, 0.00f, 27, 700, 0, 1, 1150, 0, 1},   /* GROWL: clean factory base */
     {5000, 1.00f, 0.00f, WV_SAW, 0.22f, 0.12f, 0.80f, 0, 4.8f, 0.00f, 0.00f, 5.0f, 600, 0, 1, 1400, 0, 1},   /* BASSOON: saw reed through nasal formants (factory panels), slow breath AM */
     {5000, 1.00f, 0.00f, WV_SAW, 0.80f, 0.08f, 0.90f, 0, 4.5f, 0.00f, 0.00f, 0, 1200, 0, 1, 1000, 0, 1},   /* SUNN BOW: clean factory base */
@@ -350,7 +350,7 @@ static const int8_t SOLO_ATKFAM[DRONE_NSOLO_INST] = {
     -1, -1,
 };  /* E.GUITAR E.BASS CELLO BAR.SAX GROWL BASSOON / SUNN BOW TREM PICK FUZZ DOOM ORGAN SITAR SCREAM / ANGEL CHOIR ETHEREAL */
 static const float SOLO_ATKGAIN[DRONE_NSOLO_INST] = {
-    0.90f, 0.80f, 2.20f, 1.60f, 0.0f, 1.80f,
+    0.90f, 0.80f, 2.20f, 0.90f, 0.0f, 1.80f,
     1.40f, 0.90f, 0.90f, 0.0f, 1.80f, 0.0f,
     0.0f, 0.0f,
 };  /* KS voices: the recording is now the excitation, this layer only adds
@@ -977,8 +977,9 @@ void drone_solo_note_off(int idx)
         }
         return;
     }
-    /* last key released: main rings out through the tail, main voice silences */
-    solo_tail_capture();
+    /* last key released: note ends decisively (no lingering tail drone);
+     * ring-under happens only on note CHANGE (capture at press) */
+    tail_on = 0;
     tail_held = 0;
     slot1_idx = -1;
     main_gain_tgt = 0.0f;
@@ -991,9 +992,6 @@ void drone_solo_note_off_abs(float midi)
 void drone_set_solo_key(int idx) { drone_solo_note_on(idx); }
 void drone_solo_restore_key(int idx)   /* panel restore: retarget like a press, but held/duo state untouched */
 {
-    solo_tail_capture();
-    tail_held = 0;
-    slot1_idx = -1;
     solo_key_idx = idx < 0 ? 0 : idx > 28 ? 28 : idx;
     solo_vib_env = 0.0f;
     solo_env = SOLO_PROF[solo_inst].atk_start;

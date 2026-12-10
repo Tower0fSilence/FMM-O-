@@ -112,7 +112,7 @@ static void settings_defaults(void)
     { uint8_t *p4 = set.ipar[DRONE_GROWL_INST]; p4[0] = 120; p4[1] = 70; p4[2] = 20; p4[3] = 20; p4[4] = 115; p4[5] = 75; p4[6] = 60; }   /* GROWL: roar-voiced factory panels (roughness AM + noise up) */
     { uint8_t *p12 = set.ipar[12]; p12[0] = 100; p12[1] = 45; p12[2] = 90; p12[3] = 70; p12[4] = 60; p12[5] = 25; p12[6] = 90; }   /* ANGEL CHOIR: detuned, vibrato, formant-voiced */
     { uint8_t *p13 = set.ipar[13]; p13[0] = 85; p13[1] = 40; p13[2] = 110; p13[3] = 35; p13[4] = 55; p13[5] = 40; p13[6] = 45; }   /* ETHEREAL: wide detune, breathy */
-    { uint8_t *p3 = set.ipar[3]; p3[0] = 64; p3[1] = 38; p3[2] = 12; p3[3] = 25; p3[4] = 30; p3[5] = 70; p3[6] = 90; }   /* BAR.SAX: dark-jazz factory (LP ~1100, breath noise, formant, slow AM) */
+    { uint8_t *p3 = set.ipar[3]; p3[0] = 64; p3[1] = 38; p3[2] = 12; p3[3] = 25; p3[4] = 127; p3[5] = 70; p3[6] = 90; }   /* BAR.SAX: dark-jazz factory (LP ~1100, breath noise, formant, growl flutter AM max) */
     { uint8_t *p5 = set.ipar[5]; p5[0] = 70; p5[1] = 45; p5[2] = 8; p5[3] = 20; p5[4] = 25; p5[5] = 55; p5[6] = 80; }   /* BASSOON: nasal formant factory (LP ~1300, breath) */
     { uint8_t *p7 = set.ipar[7]; p7[4] = 127; }   /* TREM PICK: factory AM max (11 Hz tremolo picking, depth 0.6) */
     set.cab = 0; set.cab_solo = 0; set.fund = 0;
