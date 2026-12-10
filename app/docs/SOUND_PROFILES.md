@@ -565,6 +565,22 @@ BASSOON +6.1, SITAR +4.7, CELLO +2.7 (slow bow bloom by design),
 E.GUITAR +2.5 with the sustain now carried by the recording-extended
 KS body (sustain −27.1 dBFS, peaks ≤0.17 FS throughout).
 
+Third round (user report: chord change heard as two sequential
+sounds; solo notes cut off dead):
+- Chord pitch morph sped from 0.35 Hz to 3.5 Hz (~150 ms settle): the
+  old slow glissando read as chord A sliding into chord B while the
+  pick layer already played the new fundamental. Now the whole stack
+  strikes together. Fundamental-change capture stays within ~1 dB of
+  the struck level through the settle (no sequential dip).
+- Solo release tail: at each retarget the ringing note is snapshotted
+  (KS delay-line copy for plucks, frozen oscillator pair for winds)
+  and decays under the new note (per-instrument tau 0.8–2.5 s), as a
+  string/amp note rings through the next. A 50 ms capture guard stops
+  the app's multiple retarget calls per press overwriting the snapshot
+  with the new note. Measured (E.GUITAR A4→Bb4): old pitch at −39 dB
+  vs new −38 dB at +100–400 ms after the change, −43 vs −41 dB at
+  +500–850 ms, gone (−59 dB) by +1.3 s.
+
 ## Sources
 
 - Guitar World, Sunn O))) gear interview (drop A, Travis Bean, RAT/Life Pedal, Model T wall) — guitarworld.com/artists/guitarists/sunn-o-stephen-omalley-greg-anderson

@@ -61,6 +61,20 @@ static const float SOLO_KS_BRIGHT[DRONE_NSOLO_INST] = {
 };
 static float ks_buf[2][1024];
 static float ks_wr[2];
+/* solo release tail: the previous note, snapshot at retarget, rings under
+ * the new note and decays (legato overlap, as on strings/amps) */
+static float tks_buf[2][1024];
+static float tks_wr[2];
+static float tail_phase[2], tail_lp[2], tail_dt[2], tail_per[2];
+static float tail_gain;
+static int tail_inst;
+static uint8_t tail_on, solo_started;
+static uint32_t render_samp_total, tail_last_samp;
+static uint8_t tail_last_valid;
+static const float SOLO_TAIL_TAU[DRONE_NSOLO_INST] = {
+    1.4f, 1.8f, 2.5f, 1.2f, 0.8f, 1.8f,
+    2.5f, 1.2f, 1.2f, 2.0f, 2.2f, 0.8f,
+};  /* EGTR EBASS CELLO SAX GROWL BASSOON / SUNN BOW TREM FUZZ ORGAN SITAR SCREAM */
 /* per-instrument pitch glide rates (Hz) and sympathetic-resonance amounts */
 static const float SOLO_GLIDE[DRONE_NSOLO_INST] = {
     9.0f, 7.0f, 2.5f, 5.0f, 3.0f, 5.0f, 1.2f,   /* E.GUITAR E.BASS CELLO BAR.SAX GROWL BASSOON SUNN BOW */
@@ -367,6 +381,44 @@ static float atkplay_next(atkplay_t *p)
         v *= rem / 220.0f;
     return v * (p->gain * (1.0f / 32768.0f));
 }
+static float tail_next(float lp_c, float gain_c)   /* previous solo note ringing under the new one */
+{
+    float out = 0.0f;
+    int v;
+    if (!tail_on)
+        return 0.0f;
+    tail_gain *= (1.0f - gain_c);
+    if (tail_gain < 0.002f) {
+        tail_on = 0;
+        return 0.0f;
+    }
+    for (v = 0; v < 2; v++) {
+        float s;
+        if (SOLO_KS[tail_inst]) {
+            float per = tail_per[v];
+            float rp = tks_wr[v] - per;
+            int i0;
+            float fr, s0, s1;
+            while (rp < 0.0f) rp += 1024.0f;
+            while (rp >= 1024.0f) rp -= 1024.0f;
+            i0 = (int)rp;
+            fr = rp - (float)i0;
+            s0 = tks_buf[v][i0];
+            s1 = tks_buf[v][(i0 + 1) & 1023];
+            s = (s0 + (s1 - s0) * fr) * 1.3f;
+            tks_buf[v][(int)tks_wr[v] & 1023] = SOLO_KS_DAMP[tail_inst] * 0.5f * (s0 + s1);
+            tks_wr[v] += 1.0f;
+            if (tks_wr[v] >= 1024.0f) tks_wr[v] -= 1024.0f;
+        } else {
+            tail_phase[v] += tail_dt[v];
+            if (tail_phase[v] >= 1.0f) tail_phase[v] -= 1.0f;
+            s = wave_at(SOLO_PROF[tail_inst].wave, tail_phase[v], tail_dt[v]);
+        }
+        tail_lp[v] += (s - tail_lp[v]) * lp_c;
+        out += 0.5f * tail_lp[v];
+    }
+    return out * tail_gain * 0.9f;
+}
 static void gen_timer_reset(void)
 {
     gen_timer = (uint32_t)((18.0f + 32.0f * rand01()) * DRONE_SR);
@@ -645,6 +697,37 @@ void drone_set_transpose(int semi)
 {
     transpose_semi = semi < -12 ? -12 : semi > 12 ? 12 : semi;
 }
+static void solo_tail_capture(void)   /* snapshot the ringing note before a retarget replaces it */
+{
+    int v;
+    if (!solo_started) {
+        tail_on = 0;
+        return;
+    }
+    /* one press can fire several retarget calls (key + unmute): the first
+     * snapshot wins, later ones within 50 ms would capture the NEW note */
+    if (tail_last_valid && render_samp_total - tail_last_samp < (uint32_t)(DRONE_SR * 0.05f))
+        return;
+    tail_last_valid = 1;
+    tail_last_samp = render_samp_total;
+    tail_inst = solo_inst;
+    tail_gain = 1.0f;
+    tail_on = 1;
+    for (v = 0; v < 2; v++) {
+        float semi = solo_v[v + 1].semi;
+        float dt = 440.0f * fm_exp2f((semi - 69.0f) / 12.0f) / DRONE_SR;
+        tail_dt[v] = dt;
+        tail_per[v] = dt > 0.0001f ? 1.0f / dt : 200.0f;
+        tail_phase[v] = solo_v[v + 1].phase;
+        tail_lp[v] = solo_v[v + 1].lp;
+        if (SOLO_KS[solo_inst]) {
+            int i;
+            for (i = 0; i < 1024; i++)
+                tks_buf[v][i] = ks_buf[v][i];
+            tks_wr[v] = ks_wr[v];
+        }
+    }
+}
 static void solo_retarget_atk(void)   /* a new solo note/instrument re-fires its attack (round-robin humanised) */
 {
     atk_burst = 1.0f;
@@ -695,9 +778,11 @@ static void solo_retarget_atk(void)   /* a new solo note/instrument re-fires its
         }
     }
     atk_trigger(&atk_so, SOLO_ATKFAM[solo_inst], solo_target(), SOLO_ATKGAIN[solo_inst]);
+    solo_started = 1;
 }
 void drone_set_solo_key(int idx)
 {
+    solo_tail_capture();   /* old note keeps ringing under the new one */
     solo_key_idx = idx < 0 ? 0 : idx > 28 ? 28 : idx;
     solo_vib_env = 0.0f;
     solo_env = SOLO_PROF[solo_inst].atk_start;
@@ -712,8 +797,10 @@ void drone_set_chord_mute(int on)   /* same fundamental key again: fade the chor
 void drone_set_solo_mute(int on)   /* same solo key again: fade the solo out/in */
 {
     solo_muted = on ? 1 : 0;
-    if (!solo_muted)
+    if (!solo_muted) {
+        solo_tail_capture();
         solo_retarget_atk();
+    }
 }
 void drone_set_solo_oct(int oct) { solo_oct = oct < 0 ? 0 : oct > 2 ? 2 : oct; }
 void drone_set_solo_abs(float midi)
@@ -773,6 +860,7 @@ void drone_set_solo_params(const uint8_t ipar[7])   /* FX-page timbre panels for
 }
 void drone_set_solo_inst(int idx)
 {
+    solo_tail_capture();   /* snapshot under the OLD instrument before switching */
     solo_inst = ((idx % DRONE_NSOLO_INST) + DRONE_NSOLO_INST) % DRONE_NSOLO_INST;
     solo_live_rebuild();
     solo_env = SOLO_PROF[solo_inst].atk_start;
@@ -884,6 +972,7 @@ static void gran_render(gran_t *g, float wet, float *wl, float *wr)
 void drone_render(float *lr, uint32_t n)
 {
     uint32_t i;
+    render_samp_total += n;
     int v;
     const prof_t *cp = &CHORD_PROF[chord_inst];
     const prof_t *sp = &solo_live;
@@ -891,7 +980,7 @@ void drone_render(float *lr, uint32_t n)
     float trem_hz, air_fb;
     float gen_lp_mult, gen_det_mult, gen_drv_mult, gen_sub_mult, gen_g34, air_wet;
     float c_voice_v[5], bow_gain_v[5], bow_wobble_v[5], bow_noise_gain, solo_swell, room_swell, sub_post;
-    float c_solo_lp, c_hp, c_sag_a, c_sag_r, c_env, c_morph, c_solo_glide, c_airlp;
+    float c_solo_lp, c_hp, c_sag_a, c_sag_r, c_env, c_morph, c_solo_glide, c_airlp, c_tail;
     float c_chord_atk, c_solo_atk, c_pick, c_vib, c_atk_burst, c_atk_scoop, c_atk_decay, c_symp, c_fade, c_atk_rise;
 
     trem_hz = 0.02f * fm_exp2f(par_tgt.trem_rate * 5.3219f);   /* 0.02..0.8 Hz: very slow swell only */
@@ -958,11 +1047,12 @@ void drone_render(float *lr, uint32_t n)
         sub_post = ((sub_down == 2) ? 0.13f : 0.19f) * par.sub_vol * 2.0f;  /* default 0.5 = half of before */
     }
     c_solo_lp = lp_coeff(sp->lp_hz * atk_lp_jit * (1.0f + sa->bright * atk_hum_bright * atk_burst * atk_burst2));
+    c_tail = tau_coeff(SOLO_TAIL_TAU[tail_inst]);
     c_hp = lp_coeff(20.0f);
     c_sag_a = lp_coeff(0.3f);      /* very slow AGC attack (~0.3 Hz): no motorboating; deep slow breathing instead */
     c_sag_r = lp_coeff(1.2f);      /* slow sag release: the amp breathes */
     c_env = tau_coeff(0.08f);   /* fast well-in: chord changes hit the amp instantly (chug); swell = wow+AM in the bow layer */
-    c_morph = lp_coeff(0.35f);
+    c_morph = lp_coeff(3.5f);   /* chord pitch settle ~150 ms: a strike, not a 1 s glissando between two chords */
     c_solo_glide = lp_coeff(SOLO_GLIDE[solo_inst]);
     c_airlp = lp_coeff(1800.0f);
     c_chord_atk = tau_coeff(cp->atk_tau);
@@ -1157,6 +1247,7 @@ void drone_render(float *lr, uint32_t n)
                 ssum = form_apply(ssum) * solo_env * am_gain * solo_swell * dec_mul * (1.0f + jit_a) * fade_so;
             }
             atk_samp_so = atkplay_next(&atk_so) * solo_swell * fade_so;   /* real recorded attack transient over the sustain */
+            ssum += tail_next(c_solo_lp, c_tail) * solo_swell * fade_so;   /* previous note ringing under the new one */
         }
 
         gran_tap(&gran_so, (ssum + atk_samp_so) * par.solo_vol, par.solo_rev);   /* same reverb engine, solo tap */
