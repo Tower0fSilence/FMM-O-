@@ -108,8 +108,8 @@ static void settings_defaults(void)
     set.solo_vol = 96; set.chord_vol = 127; set.fb_knob = 0; set.fb_den = 127;
     set.rev_knob = 38; set.sat = 88; set.srev_knob = 38; set.gr_size = 59; set.gr_density = 59; set.gr_pitch = 64; set.gr_spread = 127; set.gr_damp = 42; set.sub_vol = 64;
     { int j; for (j = 0; j < DRONE_NSOLO_INST; j++) { set.ipar[j][0] = 120; set.ipar[j][1] = 52; set.ipar[j][2] = set.ipar[j][3] = set.ipar[j][4] = set.ipar[j][5] = set.ipar[j][6] = 0; } }
-    { uint8_t *p11 = set.ipar[DRONE_SCREAM_INST]; p11[0] = 100; p11[1] = 70; p11[2] = 20; p11[3] = 30; p11[4] = 90; p11[5] = 105; p11[6] = 127; }   /* SCREAM: voiced factory panels */
-    { uint8_t *p4 = set.ipar[DRONE_GROWL_INST]; p4[0] = 120; p4[1] = 70; p4[2] = 20; p4[3] = 20; p4[4] = 100; p4[5] = 60; p4[6] = 60; }   /* GROWL: roar-voiced factory panels */
+    { uint8_t *p11 = set.ipar[DRONE_SCREAM_INST]; p11[0] = 100; p11[1] = 70; p11[2] = 20; p11[3] = 30; p11[4] = 100; p11[5] = 118; p11[6] = 127; }   /* SCREAM: voiced factory panels (rough AM + breath up) */
+    { uint8_t *p4 = set.ipar[DRONE_GROWL_INST]; p4[0] = 120; p4[1] = 70; p4[2] = 20; p4[3] = 20; p4[4] = 115; p4[5] = 75; p4[6] = 60; }   /* GROWL: roar-voiced factory panels (roughness AM + noise up) */
     { uint8_t *p12 = set.ipar[12]; p12[0] = 100; p12[1] = 45; p12[2] = 90; p12[3] = 70; p12[4] = 60; p12[5] = 25; p12[6] = 90; }   /* ANGEL CHOIR: detuned, vibrato, formant-voiced */
     { uint8_t *p13 = set.ipar[13]; p13[0] = 85; p13[1] = 40; p13[2] = 110; p13[3] = 35; p13[4] = 55; p13[5] = 40; p13[6] = 45; }   /* ETHEREAL: wide detune, breathy */
     { uint8_t *p3 = set.ipar[3]; p3[0] = 64; p3[1] = 38; p3[2] = 12; p3[3] = 25; p3[4] = 30; p3[5] = 70; p3[6] = 90; }   /* BAR.SAX: dark-jazz factory (LP ~1100, breath noise, formant, slow AM) */

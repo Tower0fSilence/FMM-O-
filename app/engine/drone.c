@@ -163,7 +163,7 @@ static const atk_t SOLO_ATK[DRONE_NSOLO_INST] = {
     {0.40f, 0.030f, 0.6f, -4.0f, 0.08f, 0.80f, 0.35f, 0.010f},   /* E.BASS */
     {0.35f, 0.060f, 0.5f, -10.0f, 0.12f, 1.00f, 0.20f, 0.030f},   /* CELLO */
     {0.30f, 0.025f, 0.4f, -14.0f, 0.09f, 1.00f, 0.20f, 0.012f},   /* BAR.SAX */
-    {0.80f, 0.080f, 0.3f, 30.0f, 0.60f, 1.00f, 0.20f, 0.020f},   /* GROWL: roar onset, pitch falls and locks (f0/2 subharmonic) */
+    {0.80f, 0.080f, 0.3f, 50.0f, 0.45f, 1.00f, 0.20f, 0.020f},   /* GROWL: grunt onset, pitch falls +50c and locks (supraglottic ~77 Hz under perceived pitch) */
     {0.25f, 0.025f, 0.3f, -12.0f, 0.10f, 1.00f, 0.20f, 0.015f},   /* BASSOON */
     {0.02f, 0.300f, 0.1f, -8.0f, 0.40f, 1.00f, 0.20f, 0.150f},   /* SUNN BOW */
     {0.45f, 0.020f, 1.0f, -6.0f, 0.05f, 0.80f, 0.25f, 0.004f},   /* TREM PICK */
@@ -1432,8 +1432,12 @@ void drone_render(float *lr, uint32_t n)
             float vib_semi = vib_semi_blk, am_gain = 1.0f;
             float dec_mul = SOLO_KS[solo_inst] ? 1.0f : atk_decay;
             float base;
-            if (solo_inst == DRONE_GROWL_INST)
-                am_phase_g += dt_solo[1] * 0.5f;   /* roar: false-fold subharmonic locks at f0/2 */
+            if (solo_inst == DRONE_GROWL_INST) {
+                float supra = dt_solo[1] * DRONE_SR * 0.4f;   /* supraglottic oscillator: ~f0/2.5 clamped 55-95 Hz (research: ~77 Hz near-constant while perceived pitch moves 2:1-4:1 above it) */
+                if (supra < 55.0f) supra = 55.0f;
+                if (supra > 95.0f) supra = 95.0f;
+                am_phase_g += supra / DRONE_SR;
+            }
             else
                 am_phase_g += sp->am_hz / DRONE_SR;
             if (am_phase_g >= 1.0f) am_phase_g -= 1.0f;
@@ -1494,11 +1498,13 @@ void drone_render(float *lr, uint32_t n)
                     vowel_mix += 1.0f / (DRONE_SR * 1.2f);
                     if (vowel_mix > 1.0f) vowel_mix = 1.0f;
                 }
-                ssum += rng_noise() * (0.05f + 0.32f * pulse) * solo_env;
-                ssum = vowel_apply(ssum) * solo_env * am_gain * solo_swell * 0.8f * dec_mul * (1.0f + jit_a) * fade_so;
+                ssum += rng_noise() * (0.08f + 0.45f * pulse) * solo_env;
+                ssum = vowel_apply(fm_tanhf(ssum * 2.0f) * 0.9f) * solo_env * am_gain * solo_swell * 0.8f * dec_mul * (1.0f + jit_a) * fade_so;   /* saturation grit into the vowel shaper */
             } else {
                 if (sp->noise > 0.0f)
                     ssum += sp->noise * 0.15f * solo_env * rng_noise();
+                if (solo_inst == DRONE_SCREAM_INST)
+                    ssum = fm_tanhf(ssum * 1.8f) * 0.9f;   /* shriek grit before the formant bank */
                 ssum = form_apply(ssum) * solo_env * am_gain * solo_swell * dec_mul * (1.0f + jit_a) * fade_so;
             }
             ssum *= main_gain;   /* released main voice (ring-out goes through the tail below) */

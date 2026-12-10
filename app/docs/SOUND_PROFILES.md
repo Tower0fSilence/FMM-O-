@@ -755,6 +755,24 @@ adjustable solo keys; duophonic max 2 keys):
   after key-up with the held note promoted back. Panel restore uses
   a separate path so knob turns never disturb held/duo state.
 
+Thirteenth round (user request: rebuild GROWL and SCREAM vocals from
+real-life references): based on the voice-science literature
+(death-metal growl = ventricular/aryepiglottic supraglottic
+oscillation at 2:1–4:1 to the folds, ~70–100 Hz near-constant while
+perceived pitch moves; spectrum noise-dominated with 2–4 kHz
+resonance clustering; scream/distortion = ventricular folds near
+1:1 plus chaotic aperiodic noise):
+- GROWL: roughness oscillator no longer tracks f0/2 — it now runs at
+  clamp(f0/2.5, 55–95 Hz), i.e. near-constant ~77 Hz supraglottic rate
+  under the perceived fold pitch (measured envelope AM peak @ 87 Hz
+  at our register). Saturation grit (tanh ×2) into the vowel shaper,
+  pulse-gated noise exciter raised, pitch-fall scoop deepened
+  (+50¢, τ 0.45 s), factory AM/noise panels up.
+- SCREAM: saturation grit (tanh ×1.8) into the 2.6/3.4 kHz formant
+  bank, factory AM/noise panels up (measured: 53 Hz flutter retained,
+  HF cluster peak ~2.0–2.7 kHz). Both keep pitch jitter (chaotic
+  component) from earlier rounds.
+
 ## Sources
 
 - Guitar World, Sunn O))) gear interview (drop A, Travis Bean, RAT/Life Pedal, Model T wall) — guitarworld.com/artists/guitarists/sunn-o-stephen-omalley-greg-anderson
