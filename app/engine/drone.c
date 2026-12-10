@@ -1058,6 +1058,11 @@ void drone_set_duo(int on)
 void drone_set_chord_mute(int on)   /* same fundamental key again: fade the chord out/in */
 {
     chord_muted = on ? 1 : 0;
+    if (chord_muted) {   /* mute means mute: no reverb tail outliving the fade (hardware report: locked whistle) */
+        int gi;
+        for (gi = 0; gi < GRAN_MAX; gi++) gran_ch.grains[gi].on = 0;
+        gran_ch.lp_l = gran_ch.lp_r = 0.0f;
+    }
     if (!chord_muted) {
         fade_ch = 1.0f;   /* strike from silence: drone at full level with the pick, no fade-in swell after it */
         chord_retarget();
@@ -1066,6 +1071,14 @@ void drone_set_chord_mute(int on)   /* same fundamental key again: fade the chor
 void drone_set_solo_mute(int on)   /* same solo key again: fade the solo out/in */
 {
     solo_muted = on ? 1 : 0;
+    if (solo_muted) {   /* mute means mute: flush reverb grains and the delay loop (hardware report: locked whistle) */
+        int gi;
+        uint32_t di;
+        for (gi = 0; gi < GRAN_MAX; gi++) gran_so.grains[gi].on = 0;
+        gran_so.lp_l = gran_so.lp_r = 0.0f;
+        for (di = 0; di < DLY_N; di++) dly_buf[di] = 0;
+        dly_lp = 0.0f; dly_in_acc = 0.0f;
+    }
     if (!solo_muted) {
         fade_so = 1.0f;   /* strike from silence like the chord side: the first key (incl. at boot) attacks at full level, no 1.5 s fade-in swell */
         solo_tail_capture();
@@ -1660,7 +1673,7 @@ void drone_render(float *lr, uint32_t n)
                         dly_buf[dly_wr] = (int16_t)(q > 32767 ? 32767 : q < -32768 ? -32768 : q);
                         if (++dly_wr >= DLY_N) dly_wr = 0;
                     }
-                    yso += dly_lp * dly_wet_blk;
+                    yso += dly_lp * dly_wet_blk * fade_so;   /* muted solo: no delay repeats outlive the fade */
                 }
                 yl = ych * ch_gl + yso * so_gl;
                 yr = ych * ch_gr + yso * so_gr;
@@ -1673,8 +1686,8 @@ void drone_render(float *lr, uint32_t n)
         yr = (yr - spk_hp_r) * room_swell;   /* room feedback ebb and swell */
 
         float wet_l = 0.0f, wet_r = 0.0f;
-        gran_render(&gran_ch, par.rev_wet, &wet_l, &wet_r);
-        { float so_wet_r = par.solo_rev * (solo_inst == DRONE_MDB_CLEAN_INST ? 4.2f : 1.0f);
+        gran_render(&gran_ch, par.rev_wet * fade_ch, &wet_l, &wet_r);   /* tails die with their section's fade */
+        { float so_wet_r = par.solo_rev * (solo_inst == DRONE_MDB_CLEAN_INST ? 4.2f : 1.0f) * fade_so;
           if (so_wet_r > 0.40f) so_wet_r = 0.40f;
           gran_render(&gran_so, so_wet_r, &wet_l, &wet_r); }
 
@@ -1701,8 +1714,10 @@ void drone_render(float *lr, uint32_t n)
                     air_lp_l = air_lp_r = 0.0f;
                 }
             }
-            lr[2 * i] = soft_clip((yl * g_l + air_wet * air_lp_l + wet_l) * 1.05f) * 0.9f;
-            lr[2 * i + 1] = soft_clip((yr * g_r + air_wet * air_lp_r + wet_r) * 1.05f) * 0.9f;
+            { float air_gate = fade_ch + fade_so;   /* both sections muted/faded: room tails die with them */
+              if (air_gate > 1.0f) air_gate = 1.0f;
+              lr[2 * i] = soft_clip((yl * g_l + air_wet * air_gate * air_lp_l + wet_l) * 1.05f) * 0.9f;
+              lr[2 * i + 1] = soft_clip((yr * g_r + air_wet * air_gate * air_lp_r + wet_r) * 1.05f) * 0.9f; }
         }
 
         {
