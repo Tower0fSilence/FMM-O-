@@ -66,7 +66,7 @@ static const float CHORD_GAIN[5] = {0.75f, 0.55f, 0.55f, 0.42f, 0.34f};
 static const int8_t SOLO_SEMI_OFF[DRONE_NSOLO_INST] = {
     0, -12, -12, -6, -12, -12, 0,    /* E.GUITAR E.BASS CELLO BAR.SAX GROWL BASSOON SUNN BOW (sax: actual bari register) */
     0, -12, 0, -12, 12,             /* TREM PICK FUZZ DOOM ORGAN SITAR SCREAM (fuzz doom: riff register, not lead) */
-    12, 0, 0,                        /* ANGEL CHOIR (soprano register) ETHEREAL MDB CLEAN (guitar register) */
+    12, 0, -12,                      /* ANGEL CHOIR (soprano register) ETHEREAL MDB CLEAN (down-tuned guitar register, Your River) */
 };
 /* Karplus-Strong plucked voices: excitation brightness (finger dark -> pick bright)
  * and loop damping (sustain length), per instrument */
@@ -103,10 +103,10 @@ static float main_gain = 1.0f, main_gain_tgt = 1.0f;
 static float fuzz_sub_phase;   /* FUZZ DOOM clean sub layer (EW rule: fundamental protected under the fuzz) */
 static float chorus_phase;     /* MDB CLEAN chorus LFO (0.85 Hz detune sweep) */
 /* solo delay: mono ring at half rate (22050 Hz), tapped post-cabinet */
-#define DLY_N 4851u   /* 0.22 s max */
+#define DLY_N 4851u   /* 0.44 s max at quarter rate (11025 Hz) */
 static int16_t dly_buf[DLY_N];
 static uint32_t dly_wr;
-static float dly_lp, dly_in_prev, dly_tap_cur;
+static float dly_lp, dly_in_acc, dly_tap_cur;
 static uint8_t dly_phase;
 static const float SOLO_TAIL_TAU[DRONE_NSOLO_INST] = {
     1.4f, 1.8f, 2.5f, 1.2f, 0.8f, 1.8f,
@@ -824,7 +824,7 @@ void drone_init(void)
     gran_so.wr = gran_so.spawn_t = 0; gran_so.lp_l = gran_so.lp_r = 0.0f;
     for (i = 0; i < DLY_N; i++)
         dly_buf[i] = 0;
-    dly_wr = 0; dly_lp = 0.0f; dly_in_prev = 0.0f; dly_phase = 0; dly_tap_cur = 0.0f;
+    dly_wr = 0; dly_lp = 0.0f; dly_in_acc = 0.0f; dly_phase = 0; dly_tap_cur = 0.0f;
     spk_hp_l = spk_hp_r = 0.0f;
 }
 
@@ -1368,6 +1368,7 @@ void drone_render(float *lr, uint32_t n)
     float trem_gl, trem_gr, vib_semi_blk;
     float ch_gl, ch_gr, so_gl, so_gr;   /* per-section pan gains (max 50% travel) */
     uint32_t dly_tap_blk;
+    float dly_wet_blk;
     float dt_solo[3], step_chord[5], dt_sub;
     {
         float ph_l = trem_phase + 0.25f;
@@ -1379,9 +1380,13 @@ void drone_render(float *lr, uint32_t n)
         ch_gr = par.ch_pan < 0.0f ? 1.0f + par.ch_pan : 1.0f;
         so_gl = par.so_pan > 0.0f ? 1.0f - par.so_pan : 1.0f;
         so_gr = par.so_pan < 0.0f ? 1.0f + par.so_pan : 1.0f;
-        dly_tap_blk = (uint32_t)(par.dly_time * 22050.0f);
+        { float dly_tsec = par.dly_time;
+          if (solo_inst == DRONE_MDB_CLEAN_INST && dly_tsec < 0.328f) dly_tsec = 0.328f;   /* Your River intro delay floor: triplet-eighth at 61 BPM */
+          dly_tap_blk = (uint32_t)(dly_tsec * 11025.0f); }
         if (dly_tap_blk < 1u) dly_tap_blk = 1u;
         if (dly_tap_blk >= DLY_N) dly_tap_blk = DLY_N - 1u;
+        dly_wet_blk = par.dly_lvl * (solo_inst == DRONE_MDB_CLEAN_INST ? 2.2f : 1.0f);   /* MDB patch delay wet boost (Your River intro echoes) */
+        if (dly_wet_blk > 0.85f) dly_wet_blk = 0.85f;
         trem_phase += (float)n * trem_hz / DRONE_SR;
         if (trem_phase >= 1.0f) trem_phase -= 1.0f;
         vib_phase_g += (float)n * sp->vib_hz / DRONE_SR;
@@ -1639,10 +1644,14 @@ void drone_render(float *lr, uint32_t n)
                 float yso = cab_process(&cab_so, ys);
                 /* solo delay: mono half-rate ring tapped post-cabinet */
                 {
-                    float in2 = 0.5f * (yso + dly_in_prev);
-                    dly_in_prev = yso;
-                    if (dly_phase ^= 1) {
+                    dly_in_acc += yso;
+                    if (++dly_phase >= 4u) {   /* quarter rate (11025 Hz): box-average decimation; post-cabinet signal is already ~5.5 kHz bandlimited */
+                        float in2;
                         uint32_t tap;
+                        float fb;
+                        dly_phase = 0;
+                        in2 = dly_in_acc * 0.25f;
+                        dly_in_acc = 0.0f;
                         dly_tap_cur += ((float)dly_tap_blk - dly_tap_cur) * 0.05f;   /* glide tap changes: no repeat/skip clicks */
                         tap = (uint32_t)dly_tap_cur;
                         if (tap < 1u) tap = 1u;
@@ -1650,12 +1659,13 @@ void drone_render(float *lr, uint32_t n)
                         uint32_t rd = dly_wr >= tap ? dly_wr - tap : dly_wr + (DLY_N - tap);
                         float rdv = (float)dly_buf[rd] * (1.0f / 9000.0f);
                         int32_t q;
-                        dly_lp += (rdv - dly_lp) * 0.35f;
-                        q = (int32_t)((in2 + dly_lp * 0.38f) * 9000.0f);
+                        dly_lp += (rdv - dly_lp) * 0.45f;
+                        fb = (solo_inst == DRONE_MDB_CLEAN_INST) ? 0.50f : 0.38f;   /* MDB: longer river repeats */
+                        q = (int32_t)((in2 + fb * dly_lp) * 9000.0f);
                         dly_buf[dly_wr] = (int16_t)(q > 32767 ? 32767 : q < -32768 ? -32768 : q);
                         if (++dly_wr >= DLY_N) dly_wr = 0;
                     }
-                    yso += dly_lp * par.dly_lvl;
+                    yso += dly_lp * dly_wet_blk;
                 }
                 yl = ych * ch_gl + yso * so_gl;
                 yr = ych * ch_gr + yso * so_gr;

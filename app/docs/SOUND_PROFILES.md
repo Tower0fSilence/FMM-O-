@@ -128,8 +128,21 @@ presets from 7/3 on are appended and append-only.
   750/2400 Hz body resonances. Reverb is patch-level: the solo
   granular tap/render wet for this instrument is boosted ×4.2,
   clamped at the engine maximum 0.40 (global solo-reverb knob
-  still scales it; knob at 0 = dry). The solo delay (SPACE page)
-  adds the echo repeats under the wash.
+  still scales it; knob at 0 = dry).
+- **“Your River” intro match (user video reference, 0:00–1:18).**
+  The linked track is “Your River” (*Turn Loose the Swans*, 1993):
+  clean intro (“clean with a slight delay” per tab), down 1½ steps
+  (C♯ F♯ B E G♯ C♯), tempo ≈61 BPM rippling to 79; the heavy
+  section enters at ~1:18 (measured +9 dB RMS step at 78 s in the
+  reference audio). Encoded: register offset −12 (down-tuned
+  guitar register — the song’s G♯3/C♯4-area pitches are playable),
+  and a patch-level delay: the solo delay engine now runs at
+  quarter rate (11025 Hz post-cabinet, box-averaged decimation,
+  same buffer = 440 ms reach, knob remapped 30–440 ms), with this
+  patch enforcing a 328 ms floor (triplet-eighth at 61 BPM, the
+  measured onset-autocorrelation peak of the intro), wet ×2.2
+  (clamped 0.85) and feedback 0.50. Turning DLY TIME above the
+  floor overrides the song setting; DLY LVL still scales.
 
 ## 3. Doom / dark jazz — Bohren & der Club of Gore
 
@@ -968,7 +981,14 @@ drive 20→16, detune 72→118 plus a modulated chorus sweep (±8¢,
 0.85 Hz), patch-level reverb boost ×4.2 clamped 0.40 at tap and
 render. Measured vs first voicing: attack-60ms RMS −27.4 vs
 −24.3 dBFS, HF (≥3 kHz) share 0.0001 vs 0.0015, attack centroid
-491 vs 605 Hz.
+491 vs 605 Hz. “Your River” match round (user-linked video,
+0:00–1:18 clean intro): register −12, quarter-rate delay
+(440 ms reach, knob remapped, default knob recentered so the
+stored default still means ~127 ms), MDB delay floor 328 ms with
+wet ×2.2 / feedback 0.50. Measured on a two-note arp capture:
+first-note band held ~5 dB higher through the repeat windows
+with delay on vs DLY LVL 0 (second repeat −0.7 vs −6.0 dB
+relative to pre-echo).
 
 ## Sources
 

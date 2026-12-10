@@ -75,7 +75,7 @@ typedef struct {
     float dist;        /* 0..1 distortion drive after the gain stage (FX page) */
     float ch_pan;      /* chord pan, -0.5..0.5 (max 50% travel) */
     float so_pan;      /* solo pan, -0.5..0.5 */
-    float dly_time;    /* solo delay time, seconds (0.03..0.22) */
+    float dly_time;    /* solo delay time, seconds (0.03..0.44) */
     float dly_lvl;     /* solo delay wet level 0..1 */
 } drone_params_t;
 

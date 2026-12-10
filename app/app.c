@@ -82,7 +82,7 @@ static void apply_panel(void)
     p.dist = (float)set.sat / 127.0f;    /* amp saturation (chord-page K4) */
     p.ch_pan = ((float)set.ch_pan - 64.0f) / 128.0f;   /* -0.5..+0.49 (max 50% travel) */
     p.so_pan = ((float)set.so_pan - 64.0f) / 128.0f;
-    p.dly_time = 0.03f + (float)set.dly_time / 127.0f * 0.19f;   /* 30..220 ms */
+    p.dly_time = 0.03f + (float)set.dly_time / 127.0f * 0.41f;   /* 30..440 ms (quarter-rate delay) */
     p.dly_lvl = (float)set.dly_lvl / 127.0f * 0.9f;
     drone_set_glide_mode(set.glide_mode);
     drone_set_duo(set.duo_on);
@@ -120,7 +120,7 @@ static void settings_defaults(void)
     set.chord_inst = 0; set.solo_inst = 0;
     set.sub_down = 1; set.solo_oct = 0; set.growl_vowel = 0;
     set.rev = 1;   /* subtle granular reverb by default */
-    set.ch_pan = 64; set.so_pan = 64; set.dly_time = 64; set.dly_lvl = 40;   /* pans centered; delay subtle */
+    set.ch_pan = 64; set.so_pan = 64; set.dly_time = 30; set.dly_lvl = 40;   /* pans centered; delay subtle (~127 ms at new mapping) */
     set.glide_mode = 0; set.duo_on = 1;   /* hit mode, duophonic on */
     set.struct_idx = 0;
 }

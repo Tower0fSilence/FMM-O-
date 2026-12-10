@@ -253,7 +253,7 @@ wait 30
 expect sopan 62
 turn PRESET 1
 wait 30
-expect dlytime 66
+expect dlytime 32
 turn K1 -1
 wait 30
 expect dlylvl 38
