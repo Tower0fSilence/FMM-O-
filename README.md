@@ -176,9 +176,9 @@ through the companion services); swapping the embedded set is a
 | ENV button | sub-bass oscillator f/2 ↔ f/4 |
 | LFO button | solo octave up (0→1→2→0) |
 | GLO button | growl vowel cycle (AH→EH→EE→OH→OO) |
-| EDIT button | cabinet IR |
+| EDIT button | chord-section cabinet IR (6 IRs, shown as CH CAB on the home page) |
 | ARP button | granular reverb level: OFF → SUBTLE (default) → MORE → BIG |
-| SEQ button | solo cabinet IR (chord cabinet is EDIT) |
+| SEQ button | solo-section cabinet IR (6 IRs, independent of chord, shown as SO CAB) |
 | K1 / K2 / K3 / K4 | SOLO VOL · solo octave (0–2, like LFO button) · FB DENSITY (room-feedback amount) · solo instrument (like SEL); on the FX page they edit the solo instrument's timbre; FB TIME is on the SPACE page (K4) |
 | SELECT knob | chord volume |
 | ALGO knob | chord structure down/up, immediate (like OCT±) |

@@ -394,7 +394,7 @@ static void cycle_cab(int32_t d)
     drone_set_cab(set.cab);
     n[0] = 0;
     text_cat(n, drone_cab_name[set.cab]);
-    app_say("CAB IR", n);
+    app_say("CHORD CAB", n);
 }
 static void cycle_cab_solo(int32_t d)
 {
@@ -1037,6 +1037,11 @@ static void draw(void)
     } else if (page_mode == 3) {
         cv_text(10, 8, &FONT_B, "SPACE", C_WHITE);
         cv_text(70, 8, &FONT_B, "PAN DELAY", C_HI);
+    } else {   /* home: both cabinet IRs (EDIT cycles chord, SEQ cycles solo) */
+        cv_text(10, 4, &FONT_B, "CH CAB", C_WHITE);
+        cv_text(66, 4, &FONT_B, drone_cab_name[set.cab], C_HI);
+        cv_text(10, 24, &FONT_B, "SO CAB", C_WHITE);
+        cv_text(66, 24, &FONT_B, drone_cab_name[set.cab_solo], C_HI);
     }
     cv_blit(0, 0);
 
