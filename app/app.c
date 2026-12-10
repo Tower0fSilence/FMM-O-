@@ -23,11 +23,12 @@
  * host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 
-#define SET_MAGIC 0x464D4F4Au            /* "FMOJ" */
+#define SET_MAGIC 0x464D4F4Bu            /* "FMOK" */
 typedef struct {
     uint32_t magic;
     uint8_t solo_vol, chord_vol, fb_knob, fb_den;   /* panel values 0..127 (home knobs) */
     uint8_t rev_knob, sat, sub_vol;   /* chord reverb (ARP) / chord-page saturation + sub level */
+    uint8_t srev_knob, gr_size, gr_density, gr_pitch, gr_spread, gr_damp;   /* reverb page */
     uint8_t ipar[DRONE_NSOLO_INST][7];   /* per-solo-instrument timbre panels (FX page) */
     uint8_t cab, cab_solo, fund;           /* fund: left-key fundamental 0..11 */
     uint8_t solo_key;                    /* right-key index from the fixed solo base, 0..28 */
@@ -66,7 +67,13 @@ static void apply_panel(void)
     p.trem_depth = 0.10f;                /* fixed subtle depth (FX-page K2 is solo reverb now) */
     p.sub_vol = (float)set.sub_vol / 127.0f;
     p.rev_wet = (float)set.rev_knob / 127.0f * 0.4f;
-    p.solo_rev = 38.0f / 127.0f * 0.4f;   /* fixed subtle */
+    p.solo_rev = (float)set.srev_knob / 127.0f * 0.4f;
+    { float gs = (float)set.gr_size / 127.0f, gd = (float)set.gr_density / 127.0f;
+      p.gran_size = 0.3f + gs * gs * 2.2f;
+      p.gran_density = 40.0f + gd * gd * 560.0f; }
+    p.gran_pitch = 0.9f + (float)set.gr_pitch / 127.0f * 0.2f;
+    p.gran_spread = (float)set.gr_spread / 127.0f;
+    p.gran_damp = 0.02f + (float)set.gr_damp / 127.0f * 0.48f;
     p.fb_time = fb_time_of(set.fb_knob);
     p.swell = 0.55f;                     /* fixed slow bow-like attack (feedback bloom) */
     p.solo_vol = (float)set.solo_vol / 127.0f;   /* K1 knob */
@@ -91,9 +98,10 @@ static void settings_defaults(void)
 {
     set.magic = SET_MAGIC;
     set.solo_vol = 96; set.chord_vol = 127; set.fb_knob = 0; set.fb_den = 127;
-    set.rev_knob = 38; set.sat = 88; set.sub_vol = 64;
+    set.rev_knob = 38; set.sat = 88; set.srev_knob = 38; set.gr_size = 59; set.gr_density = 59; set.gr_pitch = 64; set.gr_spread = 127; set.gr_damp = 42; set.sub_vol = 64;
     { int j; for (j = 0; j < DRONE_NSOLO_INST; j++) { set.ipar[j][0] = 120; set.ipar[j][1] = 52; set.ipar[j][2] = set.ipar[j][3] = set.ipar[j][4] = set.ipar[j][5] = set.ipar[j][6] = 0; } }
     { uint8_t *p11 = set.ipar[DRONE_NSOLO_INST - 1]; p11[0] = 100; p11[1] = 70; p11[2] = 20; p11[3] = 30; p11[4] = 90; p11[5] = 105; p11[6] = 127; }   /* SCREAM: voiced factory panels */
+    { uint8_t *p4 = set.ipar[DRONE_GROWL_INST]; p4[0] = 120; p4[1] = 70; p4[2] = 20; p4[3] = 20; p4[4] = 100; p4[5] = 60; p4[6] = 60; }   /* GROWL: roar-voiced factory panels */
     set.cab = 0; set.cab_solo = 0; set.fund = 0;
     set.solo_key = 0;
     set.chord_inst = 0; set.solo_inst = 0;
@@ -104,7 +112,7 @@ static void settings_defaults(void)
 static void settings_load(void)
 {
     if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC
-        || set.solo_vol > 127u || set.chord_vol > 127u || set.fb_knob > 127u || set.fb_den > 127u || set.sat > 127u || set.sub_vol > 127u || set.rev_knob > 127u
+        || set.solo_vol > 127u || set.chord_vol > 127u || set.fb_knob > 127u || set.fb_den > 127u || set.sat > 127u || set.sub_vol > 127u || set.rev_knob > 127u || set.srev_knob > 127u || set.gr_size > 127u || set.gr_density > 127u || set.gr_pitch > 127u || set.gr_spread > 127u || set.gr_damp > 127u
         || set.cab >= DRONE_NCAB || set.cab_solo >= DRONE_NCAB || set.fund >= DRONE_NFUND
         || set.solo_key > 28u || set.chord_inst >= DRONE_NCHORD_INST || set.solo_inst >= DRONE_NSOLO_INST
         || set.sub_down < 1u || set.sub_down > 2u || set.solo_oct > 2u || set.growl_vowel >= DRONE_NVOWEL || set.rev > 3u
@@ -440,6 +448,23 @@ static void chord_knob(int32_t k, int32_t e)   /* chord page: every encoder is a
     }
 }
 
+static void rev_knob_fn(int32_t k, int32_t e)   /* REVERB page: granular parameters, wet per section */
+{
+    static const char *const REVROW[7] = {"CH.WET", "SO.WET", "SIZE", "DENSITY", "PITCH", "SPREAD", "DAMP"};
+    char t[12];
+    uint8_t *pp = (k == EN_SELECT) ? &set.rev_knob : (k == EN_ALGO) ? &set.srev_knob
+                : (k == EN_PRESET) ? &set.gr_size : (k == EN_K1) ? &set.gr_density
+                : (k == EN_K2) ? &set.gr_pitch : (k == EN_K3) ? &set.gr_spread : &set.gr_damp;
+    *pp = (uint8_t)clampi((int32_t)*pp + 2 * (e > 0 ? 1 : -1), 0, 127);
+    fx_hi = (uint8_t)k;
+    if (k == EN_SELECT)   /* keep the ARP stepped index in sync */
+        set.rev = (uint8_t)(set.rev_knob < 19 ? 0 : set.rev_knob < 57 ? 1 : set.rev_knob < 102 ? 2 : 3);
+    set_dirty = 1;
+    apply_panel();
+    int_text(*pp, t);
+    app_say(REVROW[k], t);
+}
+
 static void input(void)
 {
     uint32_t keys = plat_keys(), btn = plat_buttons(), k;
@@ -470,9 +495,9 @@ static void input(void)
         if (!(btn & bit) || (ui.btn & bit))
             continue;
         if (k == B_FX) {   /* cycle pages: home -> FX -> chord -> home */
-            page_mode = (uint8_t)((page_mode + 1) % 3);
+            page_mode = (uint8_t)((page_mode + 1) % 4);
             ui.redraw = 1;
-            app_say(page_mode == 1 ? "FX PAGE" : page_mode == 2 ? "CHORD PAGE" : "HOME PAGE", "");
+            app_say(page_mode == 1 ? "FX PAGE" : page_mode == 2 ? "CHORD PAGE" : page_mode == 3 ? "REVERB PAGE" : "HOME PAGE", "");
         }
         else if (k == B_SEL)
             cycle_solo_inst(1);
@@ -535,6 +560,10 @@ static void input(void)
         }
         if (page_mode == 2) {   /* chord page: all knobs are chord controls */
             chord_knob(k, e);
+            continue;
+        }
+        if (page_mode == 3) {   /* reverb page: granular parameters */
+            rev_knob_fn(k, e);
             continue;
         }
         if (k == EN_SELECT) {   /* chord volume (cabinet IR is the EDIT button now) */
@@ -928,6 +957,9 @@ static void draw(void)
         chord_text(t);
         cv_text(10, 8, &FONT_B, "CHORD", C_WHITE);
         cv_text(70, 8, &FONT_B, t, C_HI);
+    } else if (page_mode == 3) {
+        cv_text(10, 8, &FONT_B, "REVERB", C_WHITE);
+        cv_text(78, 8, &FONT_B, "GRANULAR", C_HI);
     }
     cv_blit(0, 0);
 
@@ -970,6 +1002,26 @@ static void draw(void)
                 else if (r == 4) int_text(set.sub_vol, v);
                 else if (r == 5) text_cat(v, set.sub_down == 1 ? "F/2" : "F/4");
                 else int_text(set.sat, v);
+                text_cat(t2, v);
+                cv_text(24, 8 + (r - b * 4) * 22, &FONT_B, t2, (r == fx_hi) ? C_HI : C_WHITE);
+            }
+            cv_blit(0, 48 + b * 96);
+        }
+        return;
+    }
+
+    if (page_mode == 3) {   /* reverb parameter list, same two-band layout */
+        static const char *const REV_ROW2[7] = {"CH.WET", "SO.WET", "SIZE", "DENSITY", "PITCH", "SPREAD", "DAMP"};
+        const uint8_t *rvals[7] = {&set.rev_knob, &set.srev_knob, &set.gr_size, &set.gr_density, &set.gr_pitch, &set.gr_spread, &set.gr_damp};
+        int32_t r, b;
+        for (b = 0; b < 2; b++) {
+            cv_begin(240, 96, C_BLACK);
+            for (r = b * 4; r < b * 4 + 4 && r < 7; r++) {
+                char t2[24], v[12];
+                t2[0] = 0;
+                text_cat(t2, REV_ROW2[r]);
+                text_cat(t2, " ");
+                int_text(*rvals[r], v);
                 text_cat(t2, v);
                 cv_text(24, 8 + (r - b * 4) * 22, &FONT_B, t2, (r == fx_hi) ? C_HI : C_WHITE);
             }
@@ -1102,6 +1154,10 @@ int app_expect(const char *what, int *got)
         *got = set.ipar[set.solo_inst][0];
     else if (!strcmp(what, "drv"))
         *got = set.ipar[set.solo_inst][1];
+    else if (!strcmp(what, "srev"))
+        *got = set.srev_knob;
+    else if (!strcmp(what, "revknob"))
+        *got = set.rev_knob;
     else if (!strcmp(what, "sat"))
         *got = set.sat;
     else if (!strcmp(what, "chordmute"))

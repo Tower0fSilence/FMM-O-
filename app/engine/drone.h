@@ -60,8 +60,13 @@ typedef struct {
     float sub_vol;     /* 0..1 sub-bass oscillator level (0.5 = half, the default) */
     float rev_wet;     /* 0..0.4 chord granular reverb wet gain (0.12 = subtle, the default) */
     float solo_rev;    /* 0..0.4 solo granular reverb wet gain (separate level, same engine) */
+    float gran_size;     /* grain length scale 0.3..2.5 (reverb page) */
+    float gran_density;  /* grain spawn interval, samples 40..600 */
+    float gran_pitch;    /* grain playback rate multiplier 0.9..1.1 */
+    float gran_spread;   /* grain pan width 0..1 */
+    float gran_damp;     /* wet lowpass coefficient 0.02..0.5 */
     float fb_time;     /* seconds for room feedback to fade fully in (and out), >= 30 */
-    float swell;       /* 0..1 chord attack 0.05..6 s */
+    float swell;       /* legacy swell-in (env tau now fixed fast for chug attacks) */
     float solo_vol;    /* 0..1 solo voice level into the amp */
     float chord_vol;   /* 0..1 chord stack level (SELECT knob) */
     float fb_density;  /* 0..1 room feedback amount (K3 knob) */

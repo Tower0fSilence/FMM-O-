@@ -85,15 +85,15 @@ typedef struct {
 
 static const prof_t CHORD_PROF[DRONE_NCHORD_INST] = {
     /* lp, drive, det, wave, atk_tau, atk_start, sub, vib_c, vib_hz, noise(pick), am_d, am_hz, formants... */
-    {3000, 1.15f, 1.00f, WV_SAW,      0.60f, 0.35f, 1.00f, 0, 5, 0.25f, 0, 0, 1000, 0, 1, 1000, 0, 1},
-    {550,  0.90f, 0.45f, WV_SINE_SAW, 0.30f, 0.45f, 1.45f, 0, 5, 0.15f, 0, 0, 1000, 0, 1, 1000, 0, 1},
+    {3000, 1.15f, 1.00f, WV_SAW,      0.18f, 0.80f, 1.00f, 0, 5, 0.25f, 0, 0, 1000, 0, 1, 1000, 0, 1},
+    {550,  0.90f, 0.45f, WV_SINE_SAW, 0.12f, 0.80f, 1.45f, 0, 5, 0.15f, 0, 0, 1000, 0, 1, 1000, 0, 1},
     {650,  0.75f, 1.60f, WV_TRI,      2.20f, 0.12f, 0.70f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},
-    {1500, 1.45f, 1.10f, WV_SAW,      1.60f, 0.22f, 1.00f, 0, 5, 0.20f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* SUNN GTR: feedback-swelling stack */
-    {1300, 1.70f, 0.80f, WV_SQUARE,   0.50f, 0.50f, 1.10f, 0, 5, 0.30f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* FUZZ GTR */
+    {1500, 1.45f, 1.10f, WV_SAW,      0.80f, 0.50f, 1.00f, 0, 5, 0.20f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* SUNN GTR: feedback-swelling stack */
+    {1300, 1.70f, 0.80f, WV_SQUARE,   0.20f, 0.85f, 1.10f, 0, 5, 0.30f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* FUZZ GTR */
     {750,  0.70f, 2.00f, WV_TRI,      2.20f, 0.05f, 0.90f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* SHO PAD: aitake breath, te-utsuri slow */
     {850,  0.80f, 1.30f, WV_TRI,      1.60f, 0.20f, 0.95f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* ORG PAD: endless organ/mellotron chords */
     {1700, 1.50f, 1.00f, WV_SAW,      0.05f, 0.80f, 1.05f, 0, 5, 0.30f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* BLACK ONE (2005): low droning riff under screeching feedback */
-    {3400, 1.15f, 1.10f, WV_SAW,      0.50f, 0.30f, 1.00f, 0, 5, 0.12f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* LIFE METAL (2019): Albini all-analogue luminous stack */
+    {3400, 1.15f, 1.10f, WV_SAW,      0.25f, 0.70f, 1.00f, 0, 5, 0.12f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* LIFE METAL (2019): Albini all-analogue luminous stack */
 };
 static const prof_t SOLO_PROF[DRONE_NSOLO_INST] = {
     {5000, 1.00f, 0.00f, WV_SAW, 0.05f, 0.92f, 1.00f, 0, 5.5f, 0.00f, 0.00f, 0, 900, 0, 1, 3200, 0, 1},   /* E.GUITAR: clean factory base */
@@ -122,7 +122,7 @@ static const atk_t SOLO_ATK[DRONE_NSOLO_INST] = {
     {0.40f, 0.030f, 0.6f, -4.0f, 0.08f, 0.80f, 0.35f, 0.010f},   /* E.BASS */
     {0.35f, 0.060f, 0.5f, -10.0f, 0.12f, 1.00f, 0.20f, 0.030f},   /* CELLO */
     {0.30f, 0.025f, 0.4f, -14.0f, 0.09f, 1.00f, 0.20f, 0.012f},   /* BAR.SAX */
-    {0.80f, 0.080f, 0.3f, 18.0f, 0.10f, 1.00f, 0.20f, 0.020f},   /* GROWL */
+    {0.80f, 0.080f, 0.3f, 30.0f, 0.60f, 1.00f, 0.20f, 0.020f},   /* GROWL: roar onset, pitch falls and locks (f0/2 subharmonic) */
     {0.25f, 0.025f, 0.3f, -12.0f, 0.10f, 1.00f, 0.20f, 0.015f},   /* BASSOON */
     {0.02f, 0.300f, 0.1f, -8.0f, 0.40f, 1.00f, 0.20f, 0.150f},   /* SUNN BOW */
     {0.45f, 0.020f, 1.0f, -6.0f, 0.05f, 0.80f, 0.25f, 0.004f},   /* TREM PICK */
@@ -501,7 +501,7 @@ void drone_init(void)
     chord_env = CHORD_PROF[0].atk_start;
     pick_env = 0.0f;
     par.gain = 0.65f; par.detune = 0.35f; par.trem_rate = 0.30f;
-    par.trem_depth = 0.10f; par.sub_vol = 0.5f; par.rev_wet = 0.12f; par.solo_rev = 0.12f; par.fb_time = 30.0f; par.swell = 0.35f; par.solo_vol = 0.75f; par.chord_vol = 1.0f; par.fb_density = 1.0f; par.dist = 0.69f;
+    par.trem_depth = 0.10f; par.sub_vol = 0.5f; par.rev_wet = 0.12f; par.solo_rev = 0.12f; par.gran_size = 1.0f; par.gran_density = 160.0f; par.gran_pitch = 1.0f; par.gran_spread = 1.0f; par.gran_damp = 0.18f; par.fb_time = 30.0f; par.swell = 0.35f; par.solo_vol = 0.75f; par.chord_vol = 1.0f; par.fb_density = 1.0f; par.dist = 0.69f;
     par_tgt = par;
     env_well = 0.0f; sag = 0.0f; sag_so = 0.0f; spk_hp = 0.0f;
     trem_phase = 0.0f; air_lp_l = air_lp_r = 0.0f; air_w = 0;
@@ -692,14 +692,15 @@ static void gran_spawn(gran_t *g)
         float len, lag, pan;
         if (gr->on)
             continue;
-        len = 500.0f + 900.0f * rand01();
+        len = (500.0f + 900.0f * rand01()) * par.gran_size;
         lag = len + 150.0f + 400.0f * rand01();
         if (lag > 1900.0f) { lag = 1900.0f; len = lag - 150.0f; }
-        pan = rand01() * 2.0f - 1.0f;
+        if (len < 32.0f) len = 32.0f;
+        pan = (rand01() * 2.0f - 1.0f) * par.gran_spread;
         gr->pos = (float)(((int32_t)g->wr - (int32_t)lag) & (int32_t)(GRAN_N - 1u));
         gr->len = len;
         gr->age = 0.0f;
-        gr->rate = 0.98f + 0.04f * rand01();
+        gr->rate = par.gran_pitch * (0.98f + 0.04f * rand01());
         gr->gl = (1.0f - pan) * 0.7f;
         gr->gr = (1.0f + pan) * 0.7f;
         gr->on = 1;
@@ -712,7 +713,7 @@ static void gran_tap(gran_t *g, float x, float wet)   /* write one sample; spawn
     qi = qi < -32768 ? -32768 : qi > 32767 ? 32767 : qi;
     g->buf[g->wr] = (int16_t)qi;
     g->wr = (g->wr + 1u) & (GRAN_N - 1u);
-    if (wet > 0.001f && ++g->spawn_t >= 160u) {
+    if (wet > 0.001f && ++g->spawn_t >= (uint32_t)par.gran_density) {
         g->spawn_t = 0;
         gran_spawn(g);
     }
@@ -742,8 +743,8 @@ static void gran_render(gran_t *g, float wet, float *wl, float *wr)
         if (gr->age >= gr->len)
             gr->on = 0;
     }
-    g->lp_l += (l - g->lp_l) * 0.18f;
-    g->lp_r += (r - g->lp_r) * 0.18f;
+    g->lp_l += (l - g->lp_l) * par.gran_damp;
+    g->lp_r += (r - g->lp_r) * par.gran_damp;
     *wl += g->lp_l;
     *wr += g->lp_r;
 }
@@ -811,10 +812,10 @@ void drone_render(float *lr, uint32_t n)
                 if (bow_ph[jj] >= 1.0f) bow_ph[jj] -= 1.0f;
                 bp = 0.5f + 0.5f * fm_sinf(bow_ph[jj] * 6.2831853f + (float)jj * 1.7f);
                 drift_amp[jj] = ou_step(drift_amp[jj], 0.08f, 0.18f, dt);
-                bow_gain_v[jj] = (0.72f + 0.50f * bp) * fm_exp2f(drift_amp[jj] * 0.25f)
+                bow_gain_v[jj] = (0.62f + 0.68f * bp)   /* deeper chord AM breathing (swell) */ * fm_exp2f(drift_amp[jj] * 0.25f)
                                * (0.78f + 0.44f * (0.5f + 0.5f * fm_sinf(gen_ph_slow[0] * 6.2831853f)));
                 c_voice_v[jj] = lp_coeff(cp->lp_hz * gen_lp_mult * (0.60f + 0.80f * bp) * (1.0f + CHORD_ATK[chord_inst].bright * pick_env));
-                bow_wobble_v[jj] = 0.04f * fm_sinf(bow_ph[jj] * 6.2831853f);   /* ±4 cents */
+                bow_wobble_v[jj] = 0.06f * fm_sinf(bow_ph[jj] * 6.2831853f);   /* ±6 cents wow */
             }
             bow_noise_gain = 0.020f + 0.050f * (0.5f + 0.5f * fm_sinf(gen_ph_slow[0] * 6.2831853f + 1.57f));
             solo_swell = 0.78f + 0.30f * fm_sinf(gen_ph_slow[1] * 6.2831853f) + 0.18f * fm_sinf(gen_ph_slow[2] * 6.2831853f + 0.7f);   /* solo volume breathing over 23 s + 37 s cycles */
@@ -829,7 +830,7 @@ void drone_render(float *lr, uint32_t n)
     c_hp = lp_coeff(20.0f);
     c_sag_a = lp_coeff(0.3f);      /* very slow AGC attack (~0.3 Hz): no motorboating; deep slow breathing instead */
     c_sag_r = lp_coeff(1.2f);      /* slow sag release: the amp breathes */
-    c_env = tau_coeff(0.05f + 5.95f * par_tgt.swell * par_tgt.swell);
+    c_env = tau_coeff(0.08f);   /* fast well-in: chord changes hit the amp instantly (chug); swell = wow+AM in the bow layer */
     c_morph = lp_coeff(0.35f);
     c_solo_glide = lp_coeff(SOLO_GLIDE[solo_inst]);
     c_airlp = lp_coeff(1800.0f);
@@ -884,6 +885,11 @@ void drone_render(float *lr, uint32_t n)
         par.sub_vol += (par_tgt.sub_vol - par.sub_vol) * 0.002f;
         par.rev_wet += (par_tgt.rev_wet - par.rev_wet) * 0.002f;
         par.solo_rev += (par_tgt.solo_rev - par.solo_rev) * 0.002f;
+        par.gran_size += (par_tgt.gran_size - par.gran_size) * 0.002f;
+        par.gran_density += (par_tgt.gran_density - par.gran_density) * 0.002f;
+        par.gran_pitch += (par_tgt.gran_pitch - par.gran_pitch) * 0.002f;
+        par.gran_spread += (par_tgt.gran_spread - par.gran_spread) * 0.002f;
+        par.gran_damp += (par_tgt.gran_damp - par.gran_damp) * 0.002f;
         par.fb_time += (par_tgt.fb_time - par.fb_time) * 0.002f;
         par.swell += (par_tgt.swell - par.swell) * 0.002f;
         par.solo_vol += (par_tgt.solo_vol - par.solo_vol) * 0.002f;
@@ -939,7 +945,7 @@ void drone_render(float *lr, uint32_t n)
             else
                 sum += CHORD_GAIN[v] * chord_v[v].lp * bow_gain_v[v] * ((v >= 3) ? gen_g34 : 1.0f);
         }
-        sum *= chord_env * par.chord_vol * fade_ch;       /* SELECT knob: chord section level (incl. reverb tap) */
+        sum *= chord_env * par.chord_vol * fade_ch * (1.0f - 0.35f * pick_env);   /* palm-mute duck after the chug transient */       /* SELECT knob: chord section level (incl. reverb tap) */
         sub_sine *= chord_env * par.chord_vol * fade_ch;
         gran_tap(&gran_ch, sum, par.rev_wet);
 
@@ -948,7 +954,10 @@ void drone_render(float *lr, uint32_t n)
             float vib_semi = vib_semi_blk, am_gain = 1.0f;
             float dec_mul = SOLO_KS[solo_inst] ? 1.0f : atk_decay;
             float base;
-            am_phase_g += sp->am_hz / DRONE_SR;
+            if (solo_inst == DRONE_GROWL_INST)
+                am_phase_g += dt_solo[1] * 0.5f;   /* roar: false-fold subharmonic locks at f0/2 */
+            else
+                am_phase_g += sp->am_hz / DRONE_SR;
             if (am_phase_g >= 1.0f) am_phase_g -= 1.0f;
             if (sp->am_depth > 0.0f)
                 am_gain = 1.0f - sp->am_depth * (0.5f - 0.5f * fm_cosf(am_phase_g * 6.2831853f));

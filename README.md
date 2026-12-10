@@ -142,7 +142,7 @@ solo voice (detuned pair, vibrato; no sub) ┘ -> sum
 -> clip + even harmonic
 -> CABINET IR: mono FIR convolution (256 taps @11025 Hz, decimated from the measured IRs) of a real measured IR, switchable per section, crossfaded
 -> 20 Hz highpass -> slow stereo tremolo -> air (two static feedback delays, fixed subtle level, builds with hold time; no knob)
-+ granular reverb (same engine for chord and solo taps; chord wet via ARP presets, solo wet fixed subtle)
++ granular reverb (same engine, chord and solo taps with separate wet levels and shared grain size/density/pitch/spread/damp — reverb page; ARP presets set chord wet)
 -> safety clip
 ```
 
@@ -175,7 +175,7 @@ through the companion services); swapping the embedded set is a
 | --- | --- |
 | Left keys 0–11 | pick the fundamental, chromatic from E1 (structure unchanged, sustains) |
 | Right keys 12–26 | pick a solo note from its fixed base B3 (sustains) |
-| FX button | cycle pages home → FX page → chord page (FX knobs edit the current solo instrument: LP/DRIVE/DETUNE/VIBRATO/AM/NOISE/FORMANT, stored per instrument; chord-page knobs: CH.VOL/STRUCTURE/CH.INST/FUNDAMENTAL/SUB LVL/SUB DIV/SATURATION) |
+| FX button | cycle pages home → FX page → chord page → reverb page (FX knobs edit the current solo instrument: LP/DRIVE/DETUNE/VIBRATO/AM/NOISE/FORMANT, stored per instrument; chord-page knobs: CH.VOL/STRUCTURE/CH.INST/FUNDAMENTAL/SUB LVL/SUB DIV/SATURATION; reverb-page knobs: CH.WET/SO.WET/SIZE/DENSITY/PITCH/SPREAD/DAMP) |
 | SEL button | cycle solo instrument (7 timbres) |
 | ENV button | sub-bass oscillator f/2 ↔ f/4 |
 | LFO button | solo octave up (0→1→2→0) |

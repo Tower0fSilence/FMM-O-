@@ -186,7 +186,7 @@ wait 30
 expect lp 122
 turn ALGO -1
 wait 30
-expect drv 50
+expect drv 68
 tap FX
 wait 30
 # chord page: FX button cycles home -> FX -> chord -> home; knobs are chord controls there
@@ -213,6 +213,15 @@ tap SEL
 wait 30
 expect soloinst 11
 expect solo 83
+# REVERB page (4th stop, currently active after the chord-page tap): separate granular wet/grain params
+turn ALGO 1
+wait 30
+expect srev 40
+turn SELECT -1
+wait 30
+expect revknob 36
+tap FX
+wait 30
 # same key again fades that section out; any key in the section fades it back in
 key 4 down
 wait 50

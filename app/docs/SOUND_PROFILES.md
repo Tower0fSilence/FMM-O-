@@ -479,6 +479,29 @@ and voiced factory panels (NOISE/AM/FORMANT up — for this voice the
 noise and roughness *are* the identity, unlike the clean bases of the
 instrumental presets; all dialable to zero on the FX page).
 
+## 15. Reverb page, swell redefined, chug, and the roar
+
+- **Granular reverb parameters** (reverb page, fourth stop of the FX
+  cycle): CH.WET and SO.WET set the chord/solo wet levels separately;
+  SIZE (grain length scale), DENSITY (spawn interval), PITCH (grain
+  playback rate), SPREAD (pan width) and DAMP (wet lowpass) are shared
+  engine parameters. ARP still steps chord wet through its presets.
+- **Swell** means wow + amplitude modulation, not attack: chord pitch
+  wobble (±6¢ wow) and per-voice AM breathing (11–37 s bow periods,
+  deepened swing) carry the swell; the amp well-in is now fast and
+  fixed, and chord envelopes strike closer to instantly.
+- **Chug**: palm-muted percussive attack for the electric guitar/bass
+  chord timbres (research: palm at the bridge chokes sustain into a
+  tight chunk) — fast chord envelopes, hard pick transients, and a
+  brief duck right after the transient (the palm coming down), while
+  pads keep their blooms.
+- **Growl as roar**: lion/tiger roars run 40–246 Hz fundamental with
+  harmonics to 2–3 kHz and falling pitch contours (PLOS ONE tiger/lion
+  vocal-fold study). GROWL now locks its roughness AM to f0/2
+  (false-fold subharmonic), starts with a grunt burst, and its pitch
+  falls and locks over ~0.6 s; factory panels start voiced
+  (AM/noise/formant up) since they are the voice's identity.
+
 ## Sources
 
 - Guitar World, Sunn O))) gear interview (drop A, Travis Bean, RAT/Life Pedal, Model T wall) — guitarworld.com/artists/guitarists/sunn-o-stephen-omalley-greg-anderson
