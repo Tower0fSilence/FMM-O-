@@ -647,6 +647,21 @@ hi 0.018→0.026 with 11 Hz envelope AM 0.002→0.147 (black-metal
 pulse); LIFE METAL cleaner/quieter (−25.1 dBFS); E.BASS byte-identical
 profile. Boot strike still peaks −15 dBFS (5 ms) over −21 steady.
 
+Eighth round (user report: guitar chord attacks are dry, not effected
+by fuzz/reverb, out of place; and a single-string pluck in a chord
+section): the strike is now (a) per-voice — one pitch-tracked
+transient per chord tone, strum-staggered ~6 ms apart (E.BASS keeps
+its single-voice attack) — and (b) effected: guitar strikes get
+their own tanh saturation stage post-clip (per-timbre drive:
+FUZZ 14, SUNN/BLACK 10, E.GUITAR 6, LIFE 4) so the peak carries fuzz
+character through post-LP + cabinet, plus the PRE path saturating
+with the drone and the reverb tap fed with the full strike. A purely
+PRE route was measured inaudible (attack = steady level at the tanh
+ceiling); a purely linear POST route was the dry sound complained
+about. Measured: attack window crest ~2.0 (saturated, vs dry spike),
+5 ms peaks +5 dB over steady drone decaying into it; E.BASS attack
+unchanged (+4.8 dB, clean timbre as liked). Peaks ≤0.19 FS.
+
 ## Sources
 
 - Guitar World, Sunn O))) gear interview (drop A, Travis Bean, RAT/Life Pedal, Model T wall) — guitarworld.com/artists/guitarists/sunn-o-stephen-omalley-greg-anderson
