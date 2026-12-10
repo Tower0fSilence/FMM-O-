@@ -302,17 +302,17 @@ static const int8_t SOLO_ATKFAM[DRONE_NSOLO_INST] = {
     ATK_FAM_BOW, ATK_FAM_PICK, ATK_FAM_PICK, -1, ATK_FAM_HARP, -1,
 };  /* E.GUITAR E.BASS CELLO BAR.SAX GROWL BASSOON / SUNN BOW TREM PICK FUZZ DOOM ORGAN SITAR SCREAM */
 static const float SOLO_ATKGAIN[DRONE_NSOLO_INST] = {
-    0.50f, 0.45f, 0.65f, 0.40f, 0.0f, 0.40f,
-    0.25f, 0.45f, 0.45f, 0.0f, 0.55f, 0.0f,
-};
+    2.60f, 2.20f, 1.60f, 1.10f, 0.0f, 1.30f,
+    1.00f, 2.40f, 2.40f, 0.0f, 2.60f, 0.0f,
+};  /* with the post-clip injection path, calibrated by isolation test */
 static const int8_t CHORD_ATKFAM[DRONE_NCHORD_INST] = {
     ATK_FAM_PICK, ATK_FAM_BASS, -1, ATK_FAM_BOW, ATK_FAM_PICK,
     -1, -1, ATK_FAM_PICK, ATK_FAM_PICK,
 };  /* E.GUITAR E.BASS PAD SUNN GTR FUZZ GTR / SHO PAD ORG PAD BLACK ONE LIFE METAL */
 static const float CHORD_ATKGAIN[DRONE_NCHORD_INST] = {
-    0.35f, 0.35f, 0.0f, 0.12f, 0.35f, 0.0f, 0.0f, 0.35f, 0.30f,
+    1.60f, 1.60f, 0.0f, 0.60f, 1.60f, 0.0f, 0.0f, 1.60f, 1.40f,
 };
-typedef struct { float pos, rate, gain; int fam; uint8_t on; } atkplay_t;
+typedef struct { float pos, rate, gain, prev; int fam; uint8_t on; } atkplay_t;
 static atkplay_t atk_so, atk_ch;   /* solo + chord attack-sample players */
 static void atk_trigger(atkplay_t *p, int fam, float target_midi, float gain)
 {
@@ -322,10 +322,14 @@ static void atk_trigger(atkplay_t *p, int fam, float target_midi, float gain)
         return;
     }
     rate = (ATK_SAMPLE_SR / DRONE_SR) * fm_exp2f((target_midi - ATK_FAM[fam].root) / 12.0f);
+    if ((fam == ATK_FAM_PICK || fam == ATK_FAM_BASS || fam == ATK_FAM_HARP)
+        && rate < 0.125f)
+        rate = 0.125f;   /* pluck transients: cap the stretch at 2x so the pick click stays a click, not a smear */
     if (rate < 0.02f) rate = 0.02f;
     if (rate > 1.5f) rate = 1.5f;
     p->fam = fam;
     p->pos = 0.0f;
+    p->prev = 0.0f;
     p->rate = rate * (0.995f + 0.01f * rand01());   /* small round-robin humanisation */
     p->gain = gain * (0.85f + 0.3f * rand01());
     p->on = 1;
@@ -345,6 +349,16 @@ static float atkplay_next(atkplay_t *p)
     }
     frac = p->pos - (float)i0;
     v = (float)f->data[i0] * (1.0f - frac) + (float)f->data[i0 + 1u] * frac;
+    /* transient emphasis: slices are peak-normalised to their body, so the
+     * click itself (first ~30 ms of source) gets boosted back to dominance.
+     * Plucks also get edge emphasis (v - prev): the 11025 Hz boxcar decimation
+     * smeared the pick snap, and the saturating amp masks plain level boosts. */
+    if (p->fam == ATK_FAM_PICK || p->fam == ATK_FAM_BASS || p->fam == ATK_FAM_HARP) {
+        v += 2.0f * (v - p->prev);
+        v *= 1.0f + 4.0f * fm_exp2f(-p->pos * 0.0131f);
+    } else
+        v *= 1.0f + 0.8f * fm_exp2f(-p->pos * 0.004f);
+    p->prev = (float)f->data[i0] * (1.0f - frac) + (float)f->data[i0 + 1u] * frac;
     p->pos += p->rate;
     rem = (float)f->len - p->pos;
     if (rem < 220.0f)   /* ~20 ms raised tail fade: no click at slice end */
@@ -563,6 +577,8 @@ void drone_init(void)
     solo_vib_env = 0.0f;
     atk_burst = 0.0f; atk_scoop = 0.0f; atk_decay = 1.0f; symp_env = 0.0f; jit_c = jit_a = 0.0f;
     atk_so.on = 0; atk_ch.on = 0; atk_so.fam = atk_ch.fam = -1;
+    atk_trigger(&atk_ch, CHORD_ATKFAM[chord_inst],
+                root_eff() + (float)CHORD_INST_OFF[chord_inst], CHORD_ATKGAIN[chord_inst]);   /* boot chord gets its attack too */
     gen_ph[0] = gen_ph[1] = gen_ph[2] = 0.0f;
     gen_ph_slow[0] = gen_ph_slow[1] = gen_ph_slow[2] = 0.0f;
     for (v = 0; v < 5; v++) { bow_ph[v] = (float)v * 0.17f; drift_amp[v] = 0.0f; }
@@ -955,6 +971,7 @@ void drone_render(float *lr, uint32_t n)
     }
     for (i = 0; i < n; i++) {
         float sum = 0.0f, ssum = 0.0f, x, y;
+        float atk_samp_so = 0.0f, atk_samp_ch = 0.0f;   /* sampled transients: injected after the first amp clip (see amp block) */
         int32_t k;
         float det_now = 12.0f * par.detune;   /* ±12 cents max per side (was 28: too drastic) */
 
@@ -1027,8 +1044,8 @@ void drone_render(float *lr, uint32_t n)
         }
         sum *= chord_env * par.chord_vol * fade_ch * (1.0f - 0.35f * pick_env);   /* palm-mute duck after the chug transient */       /* SELECT knob: chord section level (incl. reverb tap) */
         sub_sine *= chord_env * par.chord_vol * fade_ch;
-        sum += atkplay_next(&atk_ch) * par.chord_vol * fade_ch;   /* real recorded attack transient (pick/bass/bow) at the fundamental */
-        gran_tap(&gran_ch, sum, par.rev_wet);
+        atk_samp_ch = atkplay_next(&atk_ch) * par.chord_vol * fade_ch;   /* real recorded attack transient (pick/bass/bow) at the fundamental */
+        gran_tap(&gran_ch, sum + atk_samp_ch, par.rev_wet);
 
         /* solo voice: detuned pair (no sub), vibrato bloom, AM growl, formants */
         {
@@ -1087,7 +1104,7 @@ void drone_render(float *lr, uint32_t n)
                       * (fm_sinf(symp_ph2 * 6.2831853f) + 0.6f * fm_sinf(symp_ph3 * 6.2831853f) + 0.4f * fm_sinf(symp_ph4 * 6.2831853f)) * 0.5f;
             }
             ssum += sa->burst * atk_hum_burst * atk_burst * atk_burst2 * rng_noise()
-                  * (SOLO_ATKFAM[solo_inst] >= 0 ? 0.25f : 1.0f);   /* synth burst residual only: the sampled attack carries the transient */
+                  * (SOLO_ATKFAM[solo_inst] >= 0 ? 0.0f : 1.0f);   /* sampled instruments: no synth burst at all, the recording is the transient */
             if (solo_inst == DRONE_GROWL_INST) {
                 /* growl = buzz + gated noise exciter through the vowel shaper.
                  * The noise bursts sync with the AM roughness pulse, and the
@@ -1104,10 +1121,10 @@ void drone_render(float *lr, uint32_t n)
                     ssum += sp->noise * 0.15f * solo_env * rng_noise();
                 ssum = form_apply(ssum) * solo_env * am_gain * solo_swell * dec_mul * (1.0f + jit_a) * fade_so;
             }
-            ssum += atkplay_next(&atk_so) * solo_swell * fade_so;   /* real recorded attack transient over the sustain */
+            atk_samp_so = atkplay_next(&atk_so) * solo_swell * fade_so;   /* real recorded attack transient over the sustain */
         }
 
-        gran_tap(&gran_so, ssum * par.solo_vol, par.solo_rev);   /* same reverb engine, solo tap */
+        gran_tap(&gran_so, (ssum + atk_samp_so) * par.solo_vol, par.solo_rev);   /* same reverb engine, solo tap */
 
         /* per-section amps (shared GAIN/DISTORTION recipe, own sag + clip),
          * each into its OWN cabinet IR, summed after the cabinets */
@@ -1125,6 +1142,12 @@ void drone_render(float *lr, uint32_t n)
             sag_so += (a - sag_so) * ((a > sag_so) ? c_sag_a : c_sag_r);
             yc *= 1.0f / (1.0f + 0.85f * sag);
             ys *= 1.0f / (1.0f + 0.85f * sag_so);
+            /* sampled transients join AFTER the first clip + sag: through the
+             * saturating front end a level-matched transient is masked to
+             * inaudibility (isolation-test measured) - the recording must
+             * reach the cabinet with its own character intact */
+            yc += atk_samp_ch * cp->drive * gen_drv_mult * 2.0f;
+            ys += atk_samp_so * par.solo_vol * sp->drive * 2.0f;
             yc += sub_sine * sub_post;
             yc = soft_clip(yc * 1.6f + 0.045f * yc * yc) * 0.92f;
             ys = soft_clip(ys * 1.6f + 0.045f * ys * ys) * 0.92f;

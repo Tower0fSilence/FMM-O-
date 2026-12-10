@@ -510,8 +510,15 @@ audible attack transient is now a pitch-tracked sampled slice
 public-domain sources in `docs/SAMPLE_SOURCES.md`), layered over the
 sustaining voice at each retarget. Karplus-Strong voices keep their
 shaped-noise excitation (inaudible directly; the sample supplies the
-pick/pluck transient the ear hears). The old synth burst noise drops to
-25% under sampled instruments. Mapping:
+pick/pluck transient the ear hears). The old synth burst noise is off
+under sampled instruments. Audibility fix (user report: "the sound
+hasn't changed"): an isolation test (player stubbed vs active, all
+else identical) showed the sample present but level-matched to the old
+burst through the saturating amp front end, hence imperceptible. The
+transient now (a) gets transient emphasis + edge emphasis in the
+player (the 11025 Hz boxcar decimation smears pick snap), (b) is
+injected after the first amp clip/sag (still through final clip +
+cabinet), and (c) fires at boot for the chord. Mapping:
 
 - E.GUITAR / TREM PICK / FUZZ DOOM + guitar-family chord timbres:
   picked Stratocaster single note (E3 root).
@@ -528,10 +535,14 @@ pick/pluck transient the ear hears). The old synth burst noise drops to
   the user-supplied sloth-scream reference, §11/§14). Pads keep blooms.
 
 Measured on host captures (attack 0–60 ms vs sustain 1.5–1.8 s, chord
-muted): E.GUITAR +4.6 dB, E.BASS +6.8 dB, BAR.SAX +10.9 dB, BASSOON
-+7.8 dB, SITAR +3.1 dB; CELLO accent reaches sustain level at 50–100 ms
-(bow catch precedes the swell, as on the real instrument). Muted
-capture remains exact digital silence.
+muted): E.GUITAR +9.1 dB, E.BASS +9.7 dB, BAR.SAX +8.5 dB, BASSOON
++7.1 dB, CELLO +5.7 dB, SITAR +5.4 dB. Isolation test (player stubbed):
+the sample is the dominant attack signal (diff ≈ total in the first
+60 ms, sustain identical at −90 dB diff); vs the pre-sample synth-burst
+engine the attack window is +3.5 dB (SITAR) / +0.7 dB (E.GUITAR, whose
+KS excitation already struck hard) with an uncorrelated waveform —
+the amp clip ceiling caps further level difference at default gain.
+Muted capture remains exact digital silence.
 
 ## Sources
 
