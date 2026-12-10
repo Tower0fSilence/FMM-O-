@@ -104,7 +104,7 @@ static float main_gain = 1.0f, main_gain_tgt = 1.0f;
 #define DLY_N 4851u   /* 0.22 s max */
 static int16_t dly_buf[DLY_N];
 static uint32_t dly_wr;
-static float dly_lp, dly_in_prev;
+static float dly_lp, dly_in_prev, dly_tap_cur;
 static uint8_t dly_phase;
 static const float SOLO_TAIL_TAU[DRONE_NSOLO_INST] = {
     1.4f, 1.8f, 2.5f, 1.2f, 0.8f, 1.8f,
@@ -212,6 +212,7 @@ static int chord_inst, solo_inst, sub_down = 1;    /* sub oscillator: 1 = f/2, 2
 static int solo_key_idx, solo_oct;
 static float solo_vib_env, solo_env, chord_env, pick_env;
 static float strike_env;   /* picked-chord bloom on the voices themselves (guitar timbres) */
+static uint8_t chord_started;
 static float atk_burst, atk_burst2, atk_scoop, atk_decay;   /* per-note attack envelopes (solo): burst = rise x decay */
 static float fade_ch = 1.0f, fade_so = 1.0f;   /* same-key fade-out gains (1 = sounding) */
 static uint8_t chord_muted, solo_muted;
@@ -788,6 +789,7 @@ void drone_init(void)
         }
         atk_ch[cv].delay = (float)cv * 260.0f + rand01() * 120.0f;
     } }
+    chord_started = 1;   /* boot strike already fired above */
     gen_ph[0] = gen_ph[1] = gen_ph[2] = 0.0f;
     gen_ph_slow[0] = gen_ph_slow[1] = gen_ph_slow[2] = 0.0f;
     for (v = 0; v < 5; v++) { bow_ph[v] = (float)v * 0.17f; drift_amp[v] = 0.0f; }
@@ -818,13 +820,14 @@ void drone_init(void)
     gran_so.wr = gran_so.spawn_t = 0; gran_so.lp_l = gran_so.lp_r = 0.0f;
     for (i = 0; i < DLY_N; i++)
         dly_buf[i] = 0;
-    dly_wr = 0; dly_lp = 0.0f; dly_in_prev = 0.0f; dly_phase = 0;
+    dly_wr = 0; dly_lp = 0.0f; dly_in_prev = 0.0f; dly_phase = 0; dly_tap_cur = 0.0f;
     spk_hp_l = spk_hp_r = 0.0f;
 }
 
 void drone_params(const drone_params_t *p) { par_tgt = *p; }
 static void chord_atk_trigger(void)   /* chord strike: one recorded transient per chord voice, strum-staggered */
 {
+    chord_started = 1;
     int cv, n = (chord_inst == 1) ? 1 : 4;   /* E.BASS keeps its single-voice attack (liked as-is) */
     for (cv = 0; cv < 4; cv++) {
         if (cv < n) {
@@ -1018,13 +1021,18 @@ void drone_solo_note_off_abs(float midi)
     drone_solo_note_off((int)(idx + 0.5f));
 }
 void drone_set_solo_key(int idx) { drone_solo_note_on(idx); }
-void drone_solo_restore_key(int idx)   /* panel restore: retarget like a press, but held/duo state untouched */
+void drone_solo_restore_key(int idx)   /* panel restore: retarget only on actual change (knob turns must not re-fire attacks) */
 {
-    solo_key_idx = idx < 0 ? 0 : idx > 28 ? 28 : idx;
-    solo_vib_env = 0.0f;
-    solo_env = SOLO_PROF[solo_inst].atk_start;
+    int changed;
+    idx = idx < 0 ? 0 : idx > 28 ? 28 : idx;
+    changed = idx != solo_key_idx;
+    solo_key_idx = idx;
     main_gain_tgt = 1.0f;
-    solo_retarget_atk();
+    if (changed || !solo_started) {
+        solo_vib_env = 0.0f;
+        solo_env = SOLO_PROF[solo_inst].atk_start;
+        solo_retarget_atk();
+    }
 }
 void drone_set_glide_mode(int on) { glide_mode = on ? 1 : 0; }
 void drone_set_duo(int on)
@@ -1077,7 +1085,10 @@ void drone_set_cab_solo(int idx)   /* solo-section cabinet IR */
 }
 void drone_set_chord_inst(int idx)
 {
-    chord_inst = ((idx % DRONE_NCHORD_INST) + DRONE_NCHORD_INST) % DRONE_NCHORD_INST;
+    int ni = ((idx % DRONE_NCHORD_INST) + DRONE_NCHORD_INST) % DRONE_NCHORD_INST;
+    if (ni == chord_inst && chord_started)
+        return;   /* panel restore on every knob turn must not re-fire the strike */
+    chord_inst = ni;
     if (chord_is_pad() || chord_inst == 3 || chord_inst == 8)
         chord_env = CHORD_PROF[chord_inst].atk_start;   /* bloom timbres (pads, SUNN GTR, LIFE METAL) swell per change */
     pick_env = CHORD_ATK[chord_inst].burst * (0.85f + 0.3f * rand01());
@@ -1112,6 +1123,8 @@ void drone_set_solo_params(const uint8_t ipar[7])   /* FX-page timbre panels for
 void drone_set_solo_inst(int idx)
 {
     int old_off = SOLO_SEMI_OFF[solo_inst];
+    if (((idx % DRONE_NSOLO_INST) + DRONE_NSOLO_INST) % DRONE_NSOLO_INST == solo_inst && solo_started)
+        return;   /* panel restore on knob turns: no re-attack when unchanged */
     solo_tail_capture();   /* snapshot under the OLD instrument before switching */
     solo_inst = ((idx % DRONE_NSOLO_INST) + DRONE_NSOLO_INST) % DRONE_NSOLO_INST;
     /* pitch continuity: compensate key/octave for the register offset change
@@ -1599,7 +1612,12 @@ void drone_render(float *lr, uint32_t n)
                     float in2 = 0.5f * (yso + dly_in_prev);
                     dly_in_prev = yso;
                     if (dly_phase ^= 1) {
-                        uint32_t rd = dly_wr >= dly_tap_blk ? dly_wr - dly_tap_blk : dly_wr + (DLY_N - dly_tap_blk);
+                        uint32_t tap;
+                        dly_tap_cur += ((float)dly_tap_blk - dly_tap_cur) * 0.05f;   /* glide tap changes: no repeat/skip clicks */
+                        tap = (uint32_t)dly_tap_cur;
+                        if (tap < 1u) tap = 1u;
+                        if (tap >= DLY_N) tap = DLY_N - 1u;
+                        uint32_t rd = dly_wr >= tap ? dly_wr - tap : dly_wr + (DLY_N - tap);
                         float rdv = (float)dly_buf[rd] * (1.0f / 9000.0f);
                         int32_t q;
                         dly_lp += (rdv - dly_lp) * 0.35f;

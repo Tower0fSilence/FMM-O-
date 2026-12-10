@@ -43,7 +43,8 @@ typedef struct {
 static settings_t set;
 static uint8_t set_dirty;
 static uint32_t anim_l_t, anim_r_t;   /* last chord (L) / solo (R) change, for strum animation */
-static uint8_t page_mode, fx_hi;    /* 0 home, 1 FX page, 2 chord page; + highlighted row */
+static uint8_t page_mode, fx_hi;
+static uint8_t coarse_turn;   /* SEL held while turning = coarse steps (felucca convention) */    /* 0 home, 1 FX page, 2 chord page; + highlighted row */
 static uint8_t chord_muted, solo_muted;   /* same-key fade-out toggles (LEDs follow) */
 static volatile uint8_t panicked;
 
@@ -412,7 +413,7 @@ static void fx_knob(int32_t k, int32_t e)   /* FX page: every encoder edits the 
     static const char *const FX_NAME[7] = {"LP", "DRIVE", "DETUNE", "VIBRATO", "AM", "NOISE", "FORMANT"};
     char t[12];
     uint8_t *pp = &set.ipar[set.solo_inst][k];   /* encoder index = parameter index */
-    *pp = (uint8_t)clampi((int32_t)*pp + 2 * (e > 0 ? 1 : -1), 0, 127);
+    *pp = (uint8_t)clampi((int32_t)*pp + (coarse_turn ? 10 : 2) * (e > 0 ? 1 : -1), 0, 127);
     fx_hi = (uint8_t)k;
     set_dirty = 1;
     drone_set_solo_params(set.ipar[set.solo_inst]);
@@ -423,7 +424,7 @@ static void fx_knob(int32_t k, int32_t e)   /* FX page: every encoder edits the 
 static void chord_knob(int32_t k, int32_t e)   /* chord page: every encoder is a chord control */
 {
     char t[24];
-    int32_t d = (e > 0 ? 1 : -1);
+    int32_t d = (e > 0 ? 1 : -1) * (coarse_turn ? 5 : 1);
     fx_hi = (uint8_t)k;
     if (k == EN_SELECT) {   /* chord volume */
         set.chord_vol = (uint8_t)clampi((int32_t)set.chord_vol + 2 * d, 0, 127);
@@ -476,7 +477,7 @@ static void space_knob(int32_t k, int32_t e)   /* SPACE page: per-section pan (m
     }
     if (k == EN_K4) {   /* FB time lives here now (was home K2; home K2 is solo octave) */
         char t2[12];
-        set.fb_knob = (uint8_t)clampi((int32_t)set.fb_knob + 2 * (e > 0 ? 1 : -1), 0, 127);
+        set.fb_knob = (uint8_t)clampi((int32_t)set.fb_knob + (coarse_turn ? 10 : 2) * (e > 0 ? 1 : -1), 0, 127);
         set_dirty = 1;
         apply_panel();
         int_text((int32_t)(fb_time_of(set.fb_knob) + 0.5f), t2);
@@ -487,7 +488,7 @@ static void space_knob(int32_t k, int32_t e)   /* SPACE page: per-section pan (m
                 : (k == EN_PRESET) ? &set.dly_time : (k == EN_K1) ? &set.dly_lvl : 0;
     if (!pp)
         return;
-    *pp = (uint8_t)clampi((int32_t)*pp + 2 * (e > 0 ? 1 : -1), 0, 127);
+    *pp = (uint8_t)clampi((int32_t)*pp + (coarse_turn ? 10 : 2) * (e > 0 ? 1 : -1), 0, 127);
     set_dirty = 1;
     apply_panel();
     if (k == EN_SELECT || k == EN_ALGO)
@@ -505,7 +506,7 @@ static void rev_knob_fn(int32_t k, int32_t e)   /* REVERB page: granular paramet
     uint8_t *pp = (k == EN_SELECT) ? &set.rev_knob : (k == EN_ALGO) ? &set.srev_knob
                 : (k == EN_PRESET) ? &set.gr_size : (k == EN_K1) ? &set.gr_density
                 : (k == EN_K2) ? &set.gr_pitch : (k == EN_K3) ? &set.gr_spread : &set.gr_damp;
-    *pp = (uint8_t)clampi((int32_t)*pp + 2 * (e > 0 ? 1 : -1), 0, 127);
+    *pp = (uint8_t)clampi((int32_t)*pp + (coarse_turn ? 10 : 2) * (e > 0 ? 1 : -1), 0, 127);
     fx_hi = (uint8_t)k;
     if (k == EN_SELECT)   /* keep the ARP stepped index in sync */
         set.rev = (uint8_t)(set.rev_knob < 19 ? 0 : set.rev_knob < 57 ? 1 : set.rev_knob < 102 ? 2 : 3);
@@ -575,10 +576,17 @@ static void input(void)
             apply_panel();
             app_say("REVERB", REV_NAME[set.rev]);
         }
-        else if (k == B_OCTDN)
-            cycle_structure(-1);
-        else if (k == B_OCTUP)
-            cycle_structure(1);
+        else if (k == B_OCTDN || k == B_OCTUP) {   /* stock FM-1 semantics: keyboard octave down/up (structure is the ALGO knob) */
+            char n[12];
+            int32_t no = clampi((int32_t)set.solo_oct + (k == B_OCTUP ? 1 : -1), 0, 2);
+            if (no != set.solo_oct) {
+                set.solo_oct = (uint8_t)no;
+                set_dirty = 1;
+                drone_set_solo_oct(set.solo_oct);
+            }
+            int_text(set.solo_oct, n);
+            app_say("SOLO OCT", n);
+        }
         else if (k == B_SAVE) {
             if (plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0) {
                 set_dirty = 0;
@@ -615,6 +623,7 @@ static void input(void)
         if ((e = plat_enc((int)k)) == 0)
             continue;
         ui.redraw = 1;
+        coarse_turn = (btn & (1u << B_SEL)) != 0;
         if (page_mode == 1) {   /* FX page: all knobs are FX controls */
             fx_knob(k, e);
             continue;
@@ -632,7 +641,7 @@ static void input(void)
             continue;
         }
         if (k == EN_SELECT) {   /* chord volume (cabinet IR is the EDIT button now) */
-            set.chord_vol = (uint8_t)clampi((int32_t)set.chord_vol + 2 * (e > 0 ? 1 : -1), 0, 127);
+            set.chord_vol = (uint8_t)clampi((int32_t)set.chord_vol + (coarse_turn ? 10 : 2) * (e > 0 ? 1 : -1), 0, 127);
             set_dirty = 1;
             apply_panel();
             int_text(set.chord_vol, t);
@@ -648,7 +657,7 @@ static void input(void)
             continue;
         }
         if (k == EN_K1) {   /* solo volume */
-            set.solo_vol = (uint8_t)clampi((int32_t)set.solo_vol + 2 * (e > 0 ? 1 : -1), 0, 127);
+            set.solo_vol = (uint8_t)clampi((int32_t)set.solo_vol + (coarse_turn ? 10 : 2) * (e > 0 ? 1 : -1), 0, 127);
             set_dirty = 1;
             apply_panel();
             int_text(set.solo_vol, t);
@@ -660,7 +669,7 @@ static void input(void)
             int_text(set.solo_oct, t);
             app_say("SOLO OCT", t);
         } else if (k == EN_K3) {   /* feedback density (room-air amount) */
-            set.fb_den = (uint8_t)clampi((int32_t)set.fb_den + 2 * (e > 0 ? 1 : -1), 0, 127);
+            set.fb_den = (uint8_t)clampi((int32_t)set.fb_den + (coarse_turn ? 10 : 2) * (e > 0 ? 1 : -1), 0, 127);
             set_dirty = 1;
             apply_panel();
             int_text(set.fb_den, t);

@@ -871,6 +871,21 @@ free-jazz clusters last. Categories ride along (DOOM METAL, STONER,
 SLUDGE, DEATH METAL, DOOM JAZZ, GAGAKU, PSYCH, PROG, SPIRITUAL,
 FUSION, FREE JAZZ). Settings magic FMOO.
 
+Controls alignment with stock FM-1 conventions (deep-research pass
+over the stock manual and V16 guide): OCT−/OCT+ now shift the solo
+keyboard octave up/down (stock semantics; structure is the ALGORITHM
+encoder, as on stock), HOME goes to the home page (press again to
+reset), and holding SEL while turning coarse-steps values ×5
+(felucca convention). Bug hunt fixes bundled here: panel restore no
+longer re-fires solo/chord attacks on every knob turn (restore and
+instrument setters now skip retarget when unchanged — verified by
+capture: no attack spikes when turning solo volume during a held
+note); delay tap changes are smoothed (no repeat/skip clicks);
+chord_started declaration order. Health: host suite green (101
+checks), no new warnings in our files, duo/slide/sustain regression
+captures unchanged, muted capture exact digital silence, emu load
+unchanged (~52–60% at 240 MHz, no out-of-time under chord/duo stress).
+
 ## Sources
 
 - Guitar World, Sunn O))) gear interview (drop A, Travis Bean, RAT/Life Pedal, Model T wall) — guitarworld.com/artists/guitarists/sunn-o-stephen-omalley-greg-anderson

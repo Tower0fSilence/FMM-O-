@@ -58,12 +58,12 @@ expect solo 79
 tap EDIT
 wait 30
 expect cab 1
-# OCT+ cycles the chord structure only: fundamental and solo must not move
+# OCT+ is solo octave up (stock semantics; ALGO is structure): struct/chord stay put
 tap OCT+
 wait 30
-expect struct 1
-expect chord 9
-expect solo 79
+expect soloct 2
+expect struct 0
+expect solo 91
 # K1 is solo volume: default 96, two detents = +4
 turn K1 2
 wait 30
@@ -118,8 +118,8 @@ expect chordinst 0
 expect soloinst 4
 expect vowel 1
 expect subdiv 2
-expect soloct 1
-expect struct 1
+expect soloct 2
+expect struct 0
 expect solovol 100
 # MIDI: below C3 picks a chord (36..47 -> chords 0..11), above moves the solo by absolute pitch
 midi 90 30 64
@@ -134,21 +134,19 @@ expect hold <10
 expect aireff <30
 listen
 wait 100
-said FMM-O))). CHORD Fm DOOM METAL. CABINET OCTOBER 32TH. REVERB SUBTLE. FEEDBACK FADE 30S. SOLO GROWL EH B4
-# OCT+ walks the whole gagaku structure list (8) and wraps; fundamental/solo stay put
-tap OCT+
-tap OCT+
-tap OCT+
-tap OCT+
-tap OCT+
-tap OCT+
+said FMM-O))). CHORD F5 DOOM METAL. CABINET OCTOBER 32TH. REVERB SUBTLE. FEEDBACK FADE 30S. SOLO GROWL EH B4
+# ALGO walks the whole 36-structure palette and wraps; fundamental/solo stay put
+turn ALGO 34
 wait 30
-expect struct 7
+expect struct 34
 expect chord 1
 expect solo 71
-tap OCT+
+turn ALGO 1
 wait 30
-expect struct 8
+expect struct 35
+turn ALGO 1
+wait 30
+expect struct 0
 # PRESET knob = chord timbre (like FX); ALGO changes structure immediately,
 # no staging: effect applies at once like OCT+-
 turn PRESET 1
@@ -156,14 +154,14 @@ wait 30
 expect chordinst 1
 turn ALGO 1
 wait 30
-expect struct 9
+expect struct 1
 key 3 down
 wait 50
 expect chord 3
-expect struct 9
+expect struct 1
 key 3 up
 wait 30
-expect struct 9
+expect struct 1
 # SELECT knob = chord volume (cabinet IR moved to the EDIT button)
 expect chordvol 127
 turn SELECT -3
@@ -197,7 +195,7 @@ wait 30
 expect chord 4
 turn ALGO 1
 wait 30
-expect struct 10
+expect struct 2
 turn K3 1
 wait 30
 expect subdiv 1
