@@ -397,10 +397,9 @@ static void atk_trigger(atkplay_t *p, int fam, float target_midi, float gain)
     }
     rate = (ATK_SAMPLE_SR / DRONE_SR) * fm_exp2f((target_midi - ATK_FAM[fam].root) / 12.0f);
     if ((fam == ATK_FAM_PICK || fam == ATK_FAM_BASS || fam == ATK_FAM_HARP)
-        && rate < 0.125f)
-        rate = 0.125f;   /* chord fundamentals sit far below solo roots: floor at one octave below
-                             the slice root (top-voicing register). Lower (0.0625) thuds; higher
-                             (0.18) detaches pitch and buzzes through saturation ("digital fart") */
+        && rate < 0.0625f)
+        rate = 0.0625f;   /* true-pitch stretch (round-8 balance): lower thuds, higher
+                             (0.125/0.18) detaches pitch and buzzes through saturation */
     if (rate < 0.02f) rate = 0.02f;
     if (rate > 1.5f) rate = 1.5f;
     p->fam = fam;
@@ -453,7 +452,7 @@ static float atkplay_next(atkplay_t *p)
             return 0.0f;
         }
         v *= 0.5f + 0.5f * fm_cosf(t * 3.14159265f);
-        v *= 1.0f + 2.0f * fm_exp2f(-p->age * 0.0005f);   /* pronounced strike peak in the first ~80 ms, then the crossfade takes over */
+        v *= 1.0f + 2.5f * fm_exp2f(-p->age * 0.0005f);   /* pronounced strike peak in the first ~80 ms, then the crossfade takes over */
     }
     p->age += 1.0f;
     return v * (p->gain * (1.0f / 32768.0f));
@@ -711,11 +710,8 @@ void drone_init(void)
     { int cv; for (cv = 0; cv < 4; cv++) { atk_ch[cv].on = 0; atk_ch[cv].fam = -1; } }
     { int cv; for (cv = 0; cv < 4; cv++) {   /* boot chord gets its per-voice strike too */
         atk_trigger(&atk_ch[cv], CHORD_ATKFAM[chord_inst], chord_target_semi(cv + 1, 0.0f), CHORD_ATKGAIN[chord_inst]);
-        if (atk_ch[cv].on) {
-            float fl = (float)ATK_FAM[atk_ch[cv].fam].len * 0.85f / atk_ch[cv].rate;
-            atk_ch[cv].rt_fade = fl < 22050.0f ? fl : 22050.0f;   /* cap 0.5 s: click strikes and crossfades before the stretched body can thud */
-            atk_ch[cv].tb = 0.7f;
-        }
+        if (atk_ch[cv].on)
+            atk_ch[cv].rt_fade = (float)ATK_FAM[atk_ch[cv].fam].len * 0.85f / atk_ch[cv].rate;   /* fade completes before the slice ends: no step down to drone-only */
         atk_ch[cv].delay = (float)cv * 260.0f + rand01() * 120.0f;
     } }
     gen_ph[0] = gen_ph[1] = gen_ph[2] = 0.0f;
@@ -755,11 +751,8 @@ static void chord_atk_trigger(void)   /* chord strike: one recorded transient pe
     for (cv = 0; cv < 4; cv++) {
         if (cv < n) {
             atk_trigger(&atk_ch[cv], CHORD_ATKFAM[chord_inst], chord_target_semi(cv + 1, 0.0f), CHORD_ATKGAIN[chord_inst]);
-            if (atk_ch[cv].on) {
-                float fl = (float)ATK_FAM[atk_ch[cv].fam].len * 0.85f / atk_ch[cv].rate;
-                atk_ch[cv].rt_fade = fl < 22050.0f ? fl : 22050.0f;   /* cap 0.5 s, fade done before slice end */
-                atk_ch[cv].tb = 0.7f;
-            }
+            if (atk_ch[cv].on)
+                atk_ch[cv].rt_fade = (float)ATK_FAM[atk_ch[cv].fam].len * 0.85f / atk_ch[cv].rate;   /* per-voice: fade done before slice end */
             atk_ch[cv].delay = (float)cv * 260.0f + rand01() * 120.0f;
         } else
             atk_ch[cv].on = 0;

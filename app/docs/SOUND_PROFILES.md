@@ -685,10 +685,12 @@ Tenth round (user report: dropped-object effect persists; add pan
 solo instruments):
 - Thud/fart balance: rate 0.0625 = sub thump (low-band share 0.31),
   rate 0.18 = detached buzz through saturation ("digital fart",
-  user-verified). Settled at floor 0.125 (top-voicing octave) with
-  the crossfade capped at 0.5 s (click strikes and blends before the
-  stretched body can thud or buzz), tb 0.7 on chord players, peak
-  boost 2.0. CPU: the round pushed the emulator out of time at
+  user-verified), 0.125 still buzzed. Attack shaping restored to the
+  round-8 balance the user liked verbatim (floor 0.0625, tb 1.0,
+  peak boost 2.5, SAT 6–14, POST2 0.85–0.9, PRE 4–5), keeping only
+  the structural fixes since (per-voice fade-before-slice-end,
+  complementary drone swell, sag-from-drone, CPU guards below).
+  CPU: the round pushed the emulator out of time at
   240 MHz — sag detector no longer spends a tanh per sample (cheap
   clamped magnitude, drone-only as before), delay tap computed per
   block with conditional wrap (no modulo/division in the hot loop),
