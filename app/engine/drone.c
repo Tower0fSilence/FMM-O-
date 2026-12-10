@@ -236,7 +236,7 @@ static int gen_delta[2];                   /* generative steps for chord voices 
 static uint32_t gen_timer;                 /* samples until the next voicing step */
 static float air_eff_cur;                  /* effective air feedback, for the UI/tests */
 static float fb_phase;                     /* feedback fade cycle position 0..2 (in, out) */
-static float env_well, sag, sag_so, spk_hp, trem_phase;
+static float env_well, sag, sag_so, trem_phase;
 static float spk_hp_l, spk_hp_r;   /* stereo speaker highpass (per-section pan) */
 static float vib_phase_g, am_phase_g;
 static float ch_am_phase;   /* chord tremolo AM (BLACK ONE) */
@@ -383,16 +383,13 @@ static const float CHORD_ATKGAIN[DRONE_NCHORD_INST] = {
     5.00f, 5.00f, 0.0f, 1.20f, 5.00f, 0.0f, 0.0f, 5.00f, 2.00f,
 };
 /* attack-sample routing per timbre: PRE saturates with the drone (timbre
- * character), POST rides the final clip (peak). Guitar timbres are PRE-only:
- * ANY post-clip dry component reads as an un-effected pluck floating over
- * the driven drone, out of place (user-verified). E.BASS keeps its liked
- * all-POST routing (its timbre is clean), pads have no attack sample. */
+ * character). Guitar timbres are PRE-only: ANY post-clip dry component
+ * reads as an un-effected pluck floating over the driven drone, out of
+ * place (user-verified). E.BASS keeps its liked linear post-clip path
+ * (inline at the amp output, factor 1.2), pads have no attack sample. */
 static const float CHORD_ATK_PRE[DRONE_NCHORD_INST] = {
     6.0f, 0.0f, 0.0f, 4.5f, 7.0f, 0.0f, 0.0f, 6.5f, 3.0f,
 };   /* strike drives the amp into momentary breakup (the crack), drone sits below the ceiling */
-static const float CHORD_ATK_POST[DRONE_NCHORD_INST] = {
-    0.0f, 1.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
-};
 /* guitar strike peak path: the transient gets its OWN saturation stage
  * through the amp, then post-LP + cabinet
  * like the drone (fuzz character, then post-LP + cabinet + reverb tap)
@@ -811,7 +808,7 @@ void drone_init(void)
     par.trem_depth = 0.10f; par.sub_vol = 0.5f; par.rev_wet = 0.12f; par.solo_rev = 0.12f; par.gran_size = 1.0f; par.gran_density = 160.0f; par.gran_pitch = 1.0f; par.gran_spread = 1.0f; par.gran_damp = 0.18f; par.fb_time = 30.0f; par.solo_vol = 0.75f; par.chord_vol = 1.0f; par.fb_density = 1.0f; par.dist = 0.69f;
     par.ch_pan = 0.0f; par.so_pan = 0.0f; par.dly_time = 0.135f; par.dly_lvl = 0.0f;
     par_tgt = par;
-    env_well = 1.0f; sag = 0.0f; sag_so = 0.0f; spk_hp = 0.0f;   /* amp already "in": post-clip sample and drone start together */
+    env_well = 1.0f; sag = 0.0f; sag_so = 0.0f;   /* amp already "in": post-clip sample and drone start together */
     trem_phase = 0.0f; air_lp_l = air_lp_r = 0.0f; air_w = 0;
     level_env = 0.0f;
     for (i = 0; i < AIR_N; i++)
@@ -1159,11 +1156,8 @@ void drone_set_sub_div(int down_oct)
 {
     sub_down = (down_oct == 2) ? 2 : 1;
 }
-int drone_fundamental(void) { return fund_idx; }
 int drone_cab(void) { return cab_ch.idx; }
-int drone_cab_solo(void) { return cab_so.idx; }
 int drone_chord_inst(void) { return chord_inst; }
-int drone_solo_inst(void) { return solo_inst; }
 int drone_sub_div(void) { return sub_down; }
 int drone_solo_oct(void) { return solo_oct; }
 int drone_solo_key(void) { return solo_key_idx; }

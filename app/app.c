@@ -48,7 +48,6 @@ static uint8_t coarse_turn;   /* SEL held while turning = coarse steps (felucca 
 static uint8_t chord_muted, solo_muted;   /* same-key fade-out toggles (LEDs follow) */
 static volatile uint8_t panicked;
 
-static const char *const ENC_NAME[NE] = {"SELECT", "ALGO", "PRESET", "K1", "K2", "K3", "K4"};
 static const char *const REV_NAME[4] = {"OFF", "SUBTLE", "MORE", "BIG"};
 static const uint8_t REV_KNOB[4] = {0, 38, 76, 127};   /* ARP reverb presets on the FX-page knob scale */
 static float fb_time_of(uint8_t knob)   /* K2: 0..127 -> 30..480 s feedback fade-in */

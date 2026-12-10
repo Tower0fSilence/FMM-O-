@@ -101,11 +101,8 @@ void drone_set_chord_mute(int on);        /* same-key fade-out toggle (app-owned
 void drone_set_solo_mute(int on);
 void drone_set_solo_params(const uint8_t ipar[7]);   /* per-instrument timbre panels (FX page) */
 void drone_set_sub_div(int down_oct);     /* 1 = f/2, 2 = f/4 */
-int drone_fundamental(void);
 int drone_cab(void);
-int drone_cab_solo(void);
 int drone_chord_inst(void);
-int drone_solo_inst(void);
 int drone_sub_div(void);
 int drone_solo_oct(void);
 int drone_solo_key(void);
