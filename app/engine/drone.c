@@ -798,9 +798,8 @@ static PLAT_RAM_CODE float cab_conv(const cabst_t *s, const float *ir)
 /* mono cabinet at eighth rate: decimate by 8 (averaging), convolve
  * 128 taps @5512 Hz (23 ms span, >=98% of IR energy), cubic-interpolate
  * back up; crossfades IR changes over ~512 decimated steps.
- * (Quarter rate at 128 taps still overran blocks on hardware when both
- * sections sound; eighth rate fits. Linear interpolation at eighth
- * rate rang audibly at the 5.5 kHz images - cubic instead.) */
+ * (Quarter rate retested with half-rate chord + RAM path: still starves
+ * blocks with both sections sounding - eighth rate is the hardware budget.) */
 static PLAT_RAM_CODE float cab_process(cabst_t *s, float y)
 {
     s->acc += y;
@@ -1789,7 +1788,7 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
             yc = soft_clip(yc * 1.6f + 0.045f * yc * yc) * 0.92f * CHORD_POSTGAIN[chord_inst] * par.chord_vol;   /* post-clip volume = level (the working half of the knob) */
             if (chord_inst == 1)
                 yc += atk_samp_ch * cp->drive * gen_drv_mult * 1.2f;   /* E.BASS: liked linear post path, untouched */
-            ys = soft_clip(ys * 1.6f + 0.045f * ys * ys) * 0.92f * par.solo_vol;   /* post-clip volume = level */
+            ys = soft_clip(ys * 1.6f + 0.045f * ys * ys) * 0.92f * par.solo_vol * 4.0f;   /* post-clip volume = level, x4 make-up: solo chain ran ~12 dB under chord at equal knobs (hardware USB captures: solo vol98 -41dBFS vs chord vol50 -34dBFS; x2.2 was not enough) */
             yc += rng_noise() * 0.006f * (0.25f + par.gain) * par.chord_vol * fade_ch;   /* idle hiss on the chord path: silent when the chord is muted/faded (and flushes its cabinet) */
             if (cp->am_hz > 0.0f) {   /* tremolo AM post-clip (pre-clip AM is compressed away by the tanh ceiling) */
                 ch_am_phase += cp->am_hz / DRONE_SR;
