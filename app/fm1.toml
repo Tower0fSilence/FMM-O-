@@ -10,10 +10,10 @@ companion = true               # saved settings as a file for a page (app.h APP_
 backup = true                  # backup/restore of the saved settings over USB (app.h APP_BACKUP_*)
 # the site (tools/make_site.py, tools/publish_site.sh)
 tagline = "a drone instrument for the FM-1"
-repo = "https://github.com/Tower0fSilence/FMM-O"
+repo = "https://github.com/Tower0fSilence/FMM-O-"
 licence = "MPL-2.0"
 credits = "Built on fm1-base and felucca-bsp (the Felucca hardware layer); see README.md."
-install = "https://tower0fsilence.github.io/FMM-O/install/"
+install = "https://tower0fsilence.github.io/FMM-O-/install/"
 screenshot = "docs/img/screen.png"
 backup_holds = "all saved settings and per-instrument panels"
 # firmware.json, for firmware hubs (docs/FIRMWARE-JSON.md)

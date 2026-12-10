@@ -238,10 +238,10 @@ emcc -O2 -I ../fm1-base/include -I app/engine app/engine/drone.c tools/drone_har
   briefly on cab change) is the main cost; clean at 240 MHz in fm1-emu
   (~47–66% load there depending on stress). Measure on a
   real FM-1 before calling a release glitch-free.
-- The `repo` URL assumes `Tower0fSilence/FMM-O`, which must be created
-  (and the site published to its gh-pages branch) for the install page
-  URL in `fm1.toml` to resolve. Release metadata (`install`,
-  `screenshot`, backup) is otherwise complete.
+- The repository is `Tower0fSilence/FMM-O-` (with dash, as created);
+  URLs in `fm1.toml` (repo + install page on GitHub Pages) match it.
+  Release metadata (`install`, `screenshot`, backup) is complete; see
+  `docs/RELEASE.md` for the publish sequence.
 - Tremolo depth and chord swell are fixed (rate and attack are chosen, not
   knobbed); user WAV IR loading is not implemented.
 - Instrument profiles are first-pass parameterisations (the growl/vocal and

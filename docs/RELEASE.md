@@ -1,11 +1,12 @@
 # Release checklist — FMM-O)))
 
 Local prep is done (metadata, site, emu, backup, cheat sheet).
-Publishing needs the GitHub repository, which does not exist yet.
+The GitHub repository exists as **Tower0fSilence/FMM-O-** (with dash,
+as created on GitHub); all URLs in `fm1.toml` match that name.
 
 ## One-time setup
 
-1. Create the repository **Tower0fSilence/FMM-O** on GitHub (public).
+1. The repository **Tower0fSilence/FMM-O-** exists on GitHub (public).
 2. Add it as the `origin` remote here and push `master`.
 3. In repo Settings → Pages, allow the **gh-pages branch** as the
    publishing source (the site publisher pushes that branch).
@@ -24,7 +25,7 @@ Publishing needs the GitHub repository, which does not exist yet.
    `tools/publish_site.sh <repo>/app X.Y.Z <attested-package>`
    — pushes `index.html`, `install/`, `backup/`, `manual/`, `emu/`,
    `companion/` and `firmware/` to gh-pages, served at
-   https://tower0fsilence.github.io/FMM-O/
+   https://tower0fsilence.github.io/FMM-O-/
 5. Verify the live pages: install page flashes the tagged package,
    backup page round-trips settings, emu boots with sound.
 6. Announce (Firmware Hub picks up `firmware.json` from the release).

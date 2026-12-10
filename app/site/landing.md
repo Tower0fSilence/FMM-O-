@@ -15,7 +15,7 @@ This is version {{VERSION}}. You install it at your own risk, and the installer 
 - [Back up](backup/) your saved settings over USB (and restore them later).
 - The [Manual](manual/) explains the screen, the controls, saving and MIDI.
 - [Download {{PKG}}](firmware/{{PKG}}) to use the command-line installer: `python3 tools/fm1_install.py {{PKG}}`.
-- The [Source](https://github.com/Tower0fSilence/FMM-O) is under MPL-2.0. It's built on fm1-base and
+- The [Source](https://github.com/Tower0fSilence/FMM-O-) is under MPL-2.0. It's built on fm1-base and
   felucca-bsp, which come from Felucca by Leo Kuroshita, Hügelton Instruments.
 
 M-VAVE and FM-1 are trademarks of their owners. FMM-O))) is not affiliated with
