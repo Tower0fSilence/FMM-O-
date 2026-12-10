@@ -189,11 +189,12 @@ static __attribute__((always_inline)) inline int16_t sat16(float v)
     if (q < -32768) q = -32768;
     return (int16_t)q;
 }
-static int16_t ks_buf[2][1024];
+#define SOLO_KS_N 768
+static int16_t ks_buf[2][SOLO_KS_N];
 static float ks_wr[2];
 /* solo release tail: the previous note, snapshot at retarget, rings under
  * the new note and decays (legato overlap, as on strings/amps) */
-static int16_t tks_buf[2][1024];
+static int16_t tks_buf[2][SOLO_KS_N];
 static float tks_wr[2];
 static float tail_phase[2], tail_lp[2], tail_dt[2], tail_per[2];
 static float tail_gain;
@@ -619,16 +620,16 @@ static PLAT_RAM_CODE float tail_next(float lp_c, float gain_c)   /* previous sol
             float rp = tks_wr[v] - per;
             int i0;
             float fr, s0, s1;
-            while (rp < 0.0f) rp += 1024.0f;
-            while (rp >= 1024.0f) rp -= 1024.0f;
+            while (rp < 0.0f) rp += (float)SOLO_KS_N;
+            while (rp >= (float)SOLO_KS_N) rp -= (float)SOLO_KS_N;
             i0 = (int)rp;
             fr = rp - (float)i0;
             s0 = (float)tks_buf[v][i0] * (1.0f / 6000.0f);
-            s1 = (float)tks_buf[v][(i0 + 1) & 1023] * (1.0f / 6000.0f);
+            s1 = (float)tks_buf[v][i0 + 1 >= SOLO_KS_N ? 0 : i0 + 1] * (1.0f / 6000.0f);
             s = (s0 + (s1 - s0) * fr) * 1.3f;
-            tks_buf[v][(int)tks_wr[v] & 1023] = sat16(SOLO_KS_DAMP[tail_inst] * 0.5f * (s0 + s1));
+            tks_buf[v][(int)tks_wr[v]] = sat16(SOLO_KS_DAMP[tail_inst] * 0.5f * (s0 + s1));
             tks_wr[v] += 1.0f;
-            if (tks_wr[v] >= 1024.0f) tks_wr[v] -= 1024.0f;
+            if (tks_wr[v] >= (float)SOLO_KS_N) tks_wr[v] -= (float)SOLO_KS_N;
         } else {
             tail_phase[v] += tail_dt[v];
             if (tail_phase[v] >= 1.0f) tail_phase[v] -= 1.0f;
@@ -866,6 +867,7 @@ static __attribute__((always_inline)) inline float chord_target_semi(int v, floa
 }
 
 /* ------------------------------------------------------------------- API --- */
+static void chord_ks_fill(void);   /* defined below with chord_atk_trigger; called at boot */
 void drone_init(void)
 {
     uint32_t i;
@@ -912,6 +914,7 @@ void drone_init(void)
         }
         atk_ch[cv].delay = (float)cv * 260.0f + rand01() * 120.0f;
     } }
+    chord_ks_fill();   /* boot chord KS excitation (EGTR default) */
     chord_started = 1;   /* boot strike already fired above */
     gen_ph[0] = gen_ph[1] = gen_ph[2] = 0.0f;
     gen_ph_slow[0] = gen_ph_slow[1] = gen_ph_slow[2] = 0.0f;
@@ -950,6 +953,44 @@ void drone_init(void)
 }
 
 void drone_params(const drone_params_t *p) { par_tgt = *p; }
+static __attribute__((always_inline)) inline int chord_ks_voice(int v)   /* picked-string (KS) voices for guitar/bass timbres; pads keep the EBow loop */
+{
+    return (chord_inst == 0 || chord_inst == 1 || chord_inst == 4 || chord_inst == 7 || chord_inst == 8)
+        && !(v == 1 && CHORD_INST_OFF[chord_inst] < 0);   /* EBASS root period > buffer: stays on the loop */
+}
+static const float CHORD_KS_DAMP[DRONE_NCHORD_INST] = {0.9965f, 0.9975f, 0, 0, 0.9982f, 0, 0, 0.9970f, 0.9962f};
+static int16_t ks_ch_buf[4][1536];
+static float ks_ch_wr[4];
+static float job_ks_per[5];
+static void chord_ks_fill(void)   /* excitation = pitch-matched attack recording per voice (like solo KS) */
+{
+    int v, i;
+    int fam = CHORD_ATKFAM[chord_inst];
+    const atkfam_t *f;
+    if (fam < 0)
+        return;
+    f = &ATK_FAM[fam];
+    for (v = 1; v < 5; v++) {
+        float rate;
+        if (!chord_ks_voice(v))
+            continue;
+        rate = (ATK_SAMPLE_SR / DRONE_SR) * fm_exp2f((chord_target_semi(v, 0.0f) - f->root) / 12.0f);
+        if (rate < 0.02f) rate = 0.02f;
+        if (rate > 1.5f) rate = 1.5f;
+        for (i = 0; i < 1536; i++) {
+            float pos = (float)(i + (v - 1) * 97) * rate;
+            uint32_t i0 = (uint32_t)pos;
+            float fr = pos - (float)i0;
+            float s0 = 0.0f, s1 = 0.0f;
+            if (i0 + 1u < f->len) {
+                s0 = (float)f->data[i0];
+                s1 = (float)f->data[i0 + 1u];
+            }
+            ks_ch_buf[v - 1][i] = sat16((s0 * (1.0f - fr) + s1 * fr) * (1.3f * (1.0f / 32768.0f)));
+        }
+        ks_ch_wr[v - 1] = 0.0f;
+    }
+}
 static void chord_atk_trigger(void)   /* chord strike: one recorded transient per chord voice, strum-staggered */
 {
     chord_started = 1;
@@ -966,6 +1007,7 @@ static void chord_atk_trigger(void)   /* chord strike: one recorded transient pe
         } else
             atk_ch[cv].on = 0;
     }
+    chord_ks_fill();
 }
 static int chord_is_pad(void) { return chord_inst == 2 || chord_inst == 5 || chord_inst == 6; }
 static void chord_retarget(void)   /* fundamental or structure changed: fresh attack + evolution */
@@ -1023,7 +1065,7 @@ static void solo_tail_capture(void)   /* snapshot the ringing note before a reta
         tail_lp[v] = solo_v[v + 1].lp;
         if (SOLO_KS[solo_inst]) {
             int i;
-            for (i = 0; i < 1024; i++)
+            for (i = 0; i < SOLO_KS_N; i++)
                 tks_buf[v][i] = ks_buf[v][i];
             tks_wr[v] = ks_wr[v];
         }
@@ -1053,7 +1095,7 @@ static void solo_retarget_atk(void)   /* a new solo note/instrument re-fires its
             if (rate < 0.02f) rate = 0.02f;
             if (rate > 1.5f) rate = 1.5f;
             for (v = 0; v < 2; v++) {
-                for (i = 0; i < 1024; i++) {
+                for (i = 0; i < SOLO_KS_N; i++) {
                     float pos = (float)(i + v * 97) * rate;
                     uint32_t i0 = (uint32_t)pos;
                     float fr = pos - (float)i0;
@@ -1069,7 +1111,7 @@ static void solo_retarget_atk(void)   /* a new solo note/instrument re-fires its
                     int ps, i2;
                     for (ps = 0; ps < 3; ps++) {   /* 3 passes: pick recording -> finger excitation */
                         float st = (float)ks_buf[v][0] * (1.0f / 6000.0f);
-                        for (i2 = 0; i2 < 1024; i2++) {
+                        for (i2 = 0; i2 < SOLO_KS_N; i2++) {
                             float s = (float)ks_buf[v][i2] * (1.0f / 6000.0f);
                             st += (s - st) * 0.12f;
                             ks_buf[v][i2] = sat16(st);
@@ -1416,6 +1458,10 @@ static PLAT_RAM_CODE void chord_job(uint32_t n_arg)   /* RAM-resident job (dispa
                     chord_v[v].spos += job_step[v];
                     while (chord_v[v].spos >= (float)CHORD_SAMPLE_LEN)
                         chord_v[v].spos -= (float)CHORD_SAMPLE_LEN;
+                    if (chord_ks_voice(v)) {
+                        ks_ch_wr[v - 1] += 1.0f;
+                        if (ks_ch_wr[v - 1] >= 1536.0f) ks_ch_wr[v - 1] -= 1536.0f;
+                    }
                 }
                 continue;
             }
@@ -1429,6 +1475,21 @@ static PLAT_RAM_CODE void chord_job(uint32_t n_arg)   /* RAM-resident job (dispa
                     chord_v[v].phase += job_dt_sub;
                     if (chord_v[v].phase >= 1.0f) chord_v[v].phase -= 1.0f;
                     s = fm_sinf(chord_v[v].phase * 6.2831853f);
+                } else if (chord_ks_voice(v)) {
+                    float per = job_ks_per[v];
+                    float rp = ks_ch_wr[v - 1] - per;
+                    int32_t i0;
+                    float fr, s0, s1;
+                    while (rp < 0.0f) rp += 1536.0f;
+                    while (rp >= 1536.0f) rp -= 1536.0f;
+                    i0 = (int32_t)rp;
+                    fr = rp - (float)i0;
+                    s0 = (float)ks_ch_buf[v - 1][i0] * (1.0f / 6000.0f);
+                    s1 = (float)ks_ch_buf[v - 1][i0 + 1 >= 1536 ? 0 : i0 + 1] * (1.0f / 6000.0f);
+                    s = (s0 + (s1 - s0) * fr) * 1.3f;
+                    ks_ch_buf[v - 1][(int32_t)ks_ch_wr[v - 1]] = sat16(CHORD_KS_DAMP[chord_inst] * 0.5f * (s0 + s1));
+                    ks_ch_wr[v - 1] += 1.0f;
+                    if (ks_ch_wr[v - 1] >= 1536.0f) ks_ch_wr[v - 1] -= 1536.0f;
                 } else {
                     uint32_t i0, i1;
                     float frac;
@@ -1619,9 +1680,14 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
         for (vv = 0; vv < 3; vv++)
             dt_solo[vv] = 440.0f * fm_exp2f((solo_v[vv].semi - 69.0f) / 12.0f) / DRONE_SR;
         dt_sub = 440.0f * fm_exp2f((chord_v[0].semi - 69.0f) / 12.0f) / DRONE_SR;
-        for (vv = 1; vv < 5; vv++)
+        for (vv = 1; vv < 5; vv++) {
+            float frq;
             step_chord[vv] = (CHORD_SAMPLE_SR / DRONE_SR)
                            * fm_exp2f((chord_v[vv].semi - CHORD_SAMPLE_ROOT) / 12.0f);
+            frq = 440.0f * fm_exp2f((chord_v[vv].semi - 69.0f) / 12.0f);
+            job_ks_per[vv] = frq > 10.0f ? DRONE_SR / frq : 1536.0f;
+            if (job_ks_per[vv] > 1536.0f) job_ks_per[vv] = 1536.0f;
+        }
     }
     for (v = 0; v < (int)n; v++) {
         par.gain += (par_tgt.gain - par.gain) * 0.002f;
@@ -1703,16 +1769,16 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
                     float rp = ks_wr[v - 1] - per;
                     int i0;
                     float fr, s0, s1;
-                    while (rp < 0.0f) rp += 1024.0f;
-                    while (rp >= 1024.0f) rp -= 1024.0f;
+                    while (rp < 0.0f) rp += (float)SOLO_KS_N;
+                    while (rp >= (float)SOLO_KS_N) rp -= (float)SOLO_KS_N;
                     i0 = (int)rp;
                     fr = rp - (float)i0;
                     s0 = (float)ks_buf[v - 1][i0] * (1.0f / 6000.0f);
-                    s1 = (float)ks_buf[v - 1][(i0 + 1) & 1023] * (1.0f / 6000.0f);
+                    s1 = (float)ks_buf[v - 1][i0 + 1 >= SOLO_KS_N ? 0 : i0 + 1] * (1.0f / 6000.0f);
                     s = (s0 + (s1 - s0) * fr) * 1.3f;
-                    ks_buf[v - 1][(int)ks_wr[v - 1] & 1023] = sat16(SOLO_KS_DAMP[solo_inst] * 0.5f * (s0 + s1));
+                    ks_buf[v - 1][(int)ks_wr[v - 1]] = sat16(SOLO_KS_DAMP[solo_inst] * 0.5f * (s0 + s1));
                     ks_wr[v - 1] += 1.0f;
-                    if (ks_wr[v - 1] >= 1024.0f) ks_wr[v - 1] -= 1024.0f;
+                    if (ks_wr[v - 1] >= (float)SOLO_KS_N) ks_wr[v - 1] -= (float)SOLO_KS_N;
                 }
                 else
                     s = wave_at(sp->wave, solo_v[v].phase, dt);
@@ -1884,8 +1950,8 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
             }
             { float air_gate = fade_ch + fade_so;   /* both sections muted/faded: room tails die with them */
               if (air_gate > 1.0f) air_gate = 1.0f;
-              lr[2 * i] = soft_clip((yl * g_l + air_wet * air_gate * air_lp_l + wet_l) * 1.05f) * 0.9f;
-              lr[2 * i + 1] = soft_clip((yr * g_r + air_wet * air_gate * air_lp_r + wet_r) * 1.05f) * 0.9f; }
+              lr[2 * i] = soft_clip((yl * g_l + air_wet * air_gate * air_lp_l + wet_l) * 1.05f) * 0.75f;
+              lr[2 * i + 1] = soft_clip((yr * g_r + air_wet * air_gate * air_lp_r + wet_r) * 1.05f) * 0.75f; }
         }
 
         {
