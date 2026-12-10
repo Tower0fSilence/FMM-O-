@@ -600,6 +600,18 @@ steady drone and settling by ~0.35 s; a fundamental change blooms
 −19.4 dBFS over a −23.5 dBFS pre-press drone and decays smoothly into
 it — one struck sound, no sequential swell.
 
+Fifth round (user request: stretch the chord sample further into the
+drone, with crossfade): the trigger rate floor drops from 0.125 to
+0.0625 (near true fundamental pitch, ~2× more stretch than the
+previous round; solo rates never reach either floor), and the chord
+layer's exponential real-time decay is replaced by a 0.9 s
+raised-cosine crossfade (rt_fade in atkplay_next): the stretched
+sample blooms over the first ~100–300 ms and crossfades smoothly into
+the sustained drone, ending at exactly zero gain (no click, no step).
+Measured: boot hops bloom −20.9 dBFS vs −22.9 steady and continue
+flat across the crossfade end; a fundamental change merges from the
+pre-press level into the new drone over ~0.9 s with no step.
+
 ## Sources
 
 - Guitar World, Sunn O))) gear interview (drop A, Travis Bean, RAT/Life Pedal, Model T wall) — guitarworld.com/artists/guitarists/sunn-o-stephen-omalley-greg-anderson

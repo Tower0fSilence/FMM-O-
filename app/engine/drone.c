@@ -328,7 +328,7 @@ static const int8_t CHORD_ATKFAM[DRONE_NCHORD_INST] = {
 static const float CHORD_ATKGAIN[DRONE_NCHORD_INST] = {
     3.00f, 3.00f, 0.0f, 1.20f, 3.00f, 0.0f, 0.0f, 3.00f, 2.70f,
 };
-typedef struct { float pos, rate, gain, prev, age, rt_decay; int fam; uint8_t on; } atkplay_t;
+typedef struct { float pos, rate, gain, prev, age, rt_fade; int fam; uint8_t on; } atkplay_t;
 static atkplay_t atk_so, atk_ch;   /* solo + chord attack-sample players */
 static void atk_trigger(atkplay_t *p, int fam, float target_midi, float gain)
 {
@@ -339,10 +339,10 @@ static void atk_trigger(atkplay_t *p, int fam, float target_midi, float gain)
     }
     rate = (ATK_SAMPLE_SR / DRONE_SR) * fm_exp2f((target_midi - ATK_FAM[fam].root) / 12.0f);
     if ((fam == ATK_FAM_PICK || fam == ATK_FAM_BASS || fam == ATK_FAM_HARP)
-        && rate < 0.125f)
-        rate = 0.125f;   /* chord fundamentals sit far below solo roots: at true pitch the click stretches inaudible.
-                            The floor lands on the voicing's top octave; the chord player's real-time
-                            decay (rt_decay) keeps it a transient, never a second sustained sound */
+        && rate < 0.0625f)
+        rate = 0.0625f;   /* chord fundamentals sit far below solo roots: stretch the sample into the
+                             drone at (near) true pitch; the chord player's raised-cosine crossfade
+                             (rt_fade) blends it into the sustain instead of cutting or ringing apart */
     if (rate < 0.02f) rate = 0.02f;
     if (rate > 1.5f) rate = 1.5f;
     p->fam = fam;
@@ -382,8 +382,14 @@ static float atkplay_next(atkplay_t *p)
     rem = (float)f->len - p->pos;
     if (rem < 220.0f)   /* ~20 ms raised tail fade: no click at slice end */
         v *= rem / 220.0f;
-    if (p->rt_decay > 0.0f)   /* real-time decay (chord layer): transient only, drone carries the sustain */
-        v *= fm_exp2f(-p->age * p->rt_decay);
+    if (p->rt_fade > 0.0f) {   /* crossfade (chord layer): sample stretched into the drone, cosine-out over rt_fade samples */
+        float t = p->age / p->rt_fade;
+        if (t >= 1.0f) {
+            p->on = 0;
+            return 0.0f;
+        }
+        v *= 0.5f + 0.5f * fm_cosf(t * 3.14159265f);
+    }
     p->age += 1.0f;
     return v * (p->gain * (1.0f / 32768.0f));
 }
@@ -639,7 +645,7 @@ void drone_init(void)
     atk_so.on = 0; atk_ch.on = 0; atk_so.fam = atk_ch.fam = -1;
     atk_trigger(&atk_ch, CHORD_ATKFAM[chord_inst],
                 root_eff() + (float)CHORD_INST_OFF[chord_inst], CHORD_ATKGAIN[chord_inst]);   /* boot chord gets its attack too */
-    atk_ch.rt_decay = 0.000215f;   /* ~0.35 s to -20 dB: strike transient only */
+    atk_ch.rt_fade = 39690.0f;   /* 0.9 s raised-cosine crossfade into the drone */
     gen_ph[0] = gen_ph[1] = gen_ph[2] = 0.0f;
     gen_ph_slow[0] = gen_ph_slow[1] = gen_ph_slow[2] = 0.0f;
     for (v = 0; v < 5; v++) { bow_ph[v] = (float)v * 0.17f; drift_amp[v] = 0.0f; }
@@ -670,7 +676,7 @@ static void chord_atk_trigger(void)   /* real recorded attack transient at the f
 {
     atk_trigger(&atk_ch, CHORD_ATKFAM[chord_inst],
                 root_eff() + (float)CHORD_INST_OFF[chord_inst], CHORD_ATKGAIN[chord_inst]);
-    atk_ch.rt_decay = 0.000215f;   /* transient-only layer: the drone is already sounding, no second swell */
+    atk_ch.rt_fade = 39690.0f;   /* crossfade layer: stretched sample blends into the drone already sounding */
 }
 static int chord_is_pad(void) { return chord_inst == 2 || chord_inst == 5 || chord_inst == 6; }
 static void chord_retarget(void)   /* fundamental or structure changed: fresh attack + evolution */
