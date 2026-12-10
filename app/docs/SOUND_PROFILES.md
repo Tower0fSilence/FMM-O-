@@ -886,6 +886,14 @@ checks), no new warnings in our files, duo/slide/sustain regression
 captures unchanged, muted capture exact digital silence, emu load
 unchanged (~52–60% at 240 MHz, no out-of-time under chord/duo stress).
 
+FUZZ DOOM solo rebuild (user report: does not sound like fuzzy
+doom tone): the KS pluck decayed −11 dB into its steady window
+(clean-pluck behaviour). Now near-infinite KS sustain (damp 0.9985,
+decay-to 0.97 plateau = fuzz compression wall), factory drive up
+(panel 110), LP ~2500, mid formant boost (EW mids rule). Measured:
+steady −23.5 dBFS (was −35.5), crest 1.78 (fuzz-compressed, was
+3.58 pluck-like), bands low/mid/high 0.35/0.51/0.136.
+
 ## Sources
 
 - Guitar World, Sunn O))) gear interview (drop A, Travis Bean, RAT/Life Pedal, Model T wall) — guitarworld.com/artists/guitarists/sunn-o-stephen-omalley-greg-anderson

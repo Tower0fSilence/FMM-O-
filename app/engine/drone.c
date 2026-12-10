@@ -72,7 +72,7 @@ static const int8_t SOLO_SEMI_OFF[DRONE_NSOLO_INST] = {
  * and loop damping (sustain length), per instrument */
 static const uint8_t SOLO_KS[DRONE_NSOLO_INST] = {1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 1, 0, 0, 0};
 static const float SOLO_KS_DAMP[DRONE_NSOLO_INST] = {
-    0.996f, 0.9975f, 0, 0, 0, 0, 0, 0.995f, 0.993f, 0, 0.994f, 0, 0, 0,
+    0.996f, 0.9975f, 0, 0, 0, 0, 0, 0.995f, 0.9985f, 0, 0.994f, 0, 0, 0,   /* FUZZ DOOM (idx8): near-infinite sustain - fuzz compression wall, not a decaying pluck */
 };
 /* KS delay lines stored int16 (scale 6000): frees ~8 KB RAM for the solo
  * delay line; quantization at 1/6000 sits ~75 dB below the signal. */
@@ -180,7 +180,7 @@ static const atk_t SOLO_ATK[DRONE_NSOLO_INST] = {
     {0.25f, 0.025f, 0.3f, -12.0f, 0.10f, 1.00f, 0.20f, 0.015f},   /* BASSOON */
     {0.02f, 0.300f, 0.1f, -8.0f, 0.40f, 1.00f, 0.20f, 0.150f},   /* SUNN BOW */
     {0.45f, 0.020f, 1.0f, -6.0f, 0.05f, 0.80f, 0.25f, 0.004f},   /* TREM PICK */
-    {0.50f, 0.025f, 0.4f, -5.0f, 0.08f, 0.85f, 0.40f, 0.008f},   /* FUZZ DOOM */
+    {0.50f, 0.025f, 0.4f, -5.0f, 0.08f, 0.97f, 0.25f, 0.008f},   /* FUZZ DOOM: settle to sustaining wall (decay_to 0.97) */
     {0.05f, 0.030f, 0.1f, 0.0f, 0.05f, 1.00f, 0.20f, 0.020f},   /* ORGAN */
     {0.70f, 0.050f, 1.4f, -4.0f, 0.05f, 0.62f, 0.70f, 0.006f},   /* SITAR */
     {0.60f, 0.050f, 0.5f, 40.0f, 0.18f, 1.00f, 0.20f, 0.015f},   /* SCREAM: harsh onset, pitch drops in from above */
