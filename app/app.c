@@ -22,7 +22,7 @@
  * host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 
-#define SET_MAGIC 0x464D4F4Eu            /* "FMON" (bumped: pend field removed, structure order changed) */
+#define SET_MAGIC 0x464D4F4Fu            /* "FMOO" (bumped: full 36-structure palette restored) */
 typedef struct {
     uint32_t magic;
     uint8_t solo_vol, chord_vol, fb_knob, fb_den;   /* panel values 0..127 (home knobs) */

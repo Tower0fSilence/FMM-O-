@@ -17,10 +17,20 @@ const char *const drone_fund_name[DRONE_NFUND] = {
     "E", "F", "F#", "G", "G#", "A", "A#", "B", "C", "C#", "D", "D#",
 };
 const char *const drone_struct_name[DRONE_NSTRUCT] = {
-    "-Yo5", "-Yo", "-In", "-Yo9", "-Clus1", "-In5", "-Clus2", "-Clus3",   /* ordered by doom-metal usage: power stack first, pure clusters last */
+    "5", "m", "mpent", "phr", "blues", "m7b5",
+    "mb5", "5b5", "dor", "sus4", "sus2", "-Yo5",
+    "-Yo", "-In", "dim", "aug", "m#5", "7b5",
+    "-Yo9", "m9", "m13", "maj9", "maj7#11", "-Clus1",
+    "-In5", "7#9", "7b9", "maj#11", "7#5", "maj9#11",
+    "quart", "m11", "-Clus2", "-Clus3", "wtone", "clus",
 };
 const char *const drone_struct_cat[DRONE_NSTRUCT] = {
-    "GAGAKU", "GAGAKU", "GAGAKU", "GAGAKU", "GAGAKU", "GAGAKU", "GAGAKU", "GAGAKU",
+    "DOOM METAL", "DOOM METAL", "STONER", "SLUDGE", "SLUDGE", "DOOM METAL",
+    "DOOM METAL", "DOOM METAL", "STONER", "DOOM METAL", "SPIRITUAL", "GAGAKU",
+    "GAGAKU", "GAGAKU", "DEATH METAL", "DEATH METAL", "DOOM METAL", "DOOM METAL",
+    "GAGAKU", "DOOM JAZZ", "DOOM JAZZ", "DOOM JAZZ", "DOOM JAZZ", "GAGAKU",
+    "GAGAKU", "PSYCH", "PSYCH", "PROG", "PROG", "SPIRITUAL",
+    "FUSION", "FUSION", "GAGAKU", "GAGAKU", "FREE JAZZ", "FREE JAZZ",
 };
 const char *const drone_cab_name[DRONE_NCAB] = {
     "COOKIE MONSTER", "OCTOBER 32TH", "KITTEN SLAYER",
@@ -38,9 +48,16 @@ const char *const drone_vowel_name[DRONE_NVOWEL] = {"AH", "EH", "EE", "OH", "OO"
 
 /* structure (voicing) intervals above the fundamental, per structure */
 static const int8_t STRUCT_OFF[DRONE_NSTRUCT][4] = {
-    {0, 2, 7, 12}, {0, 2, 9, 12}, {0, 2, 3, 10}, {0, 2, 4, 9},
-    {0, 1, 7, 12}, {0, 1, 7, 10}, {0, 2, 6, 12}, {0, 1, 2, 5},
-};   /* Yo5 Yo In Yo9 Clus1 In5 Clus2 Clus3 - doom usage order */
+    {0, 7, 12, 19}, {0, 3, 7, 12}, {0, 3, 5, 7}, {0, 1, 3, 7},
+    {0, 3, 6, 7}, {0, 3, 6, 10}, {0, 3, 6, 12}, {0, 6, 7, 12},
+    {0, 3, 7, 14}, {0, 5, 7, 12}, {0, 2, 7, 12}, {0, 2, 7, 12},
+    {0, 2, 9, 12}, {0, 2, 3, 10}, {0, 3, 6, 9}, {0, 4, 8, 12},
+    {0, 3, 8, 12}, {0, 6, 10, 18}, {0, 2, 4, 9}, {0, 3, 10, 14},
+    {0, 3, 10, 21}, {0, 4, 7, 14}, {0, 4, 11, 18}, {0, 1, 7, 12},
+    {0, 1, 7, 10}, {0, 4, 10, 15}, {0, 4, 7, 13}, {0, 4, 7, 18},
+    {0, 4, 8, 10}, {0, 4, 11, 18}, {0, 5, 10, 15}, {0, 3, 10, 17},
+    {0, 2, 6, 12}, {0, 1, 2, 5}, {0, 2, 4, 6}, {0, 1, 2, 7},
+};   /* 36 voicings ordered by doom-metal usage (power/minor doom first, free-jazz clusters last) */   /* Yo5 Yo In Yo9 Clus1 In5 Clus2 Clus3 - doom usage order */
 /* per-chord-timbre playback offset on the shared sample (E.BASS plays it an octave down) */
 static const int8_t CHORD_INST_OFF[DRONE_NCHORD_INST] = {0, -12, 12, -12, 0, 0, 12, 0, 12};   /* per-timbre register: shifts the whole spectrum between timbres (EGTR/FUZZ/SHO/BLACK at pitch, EBASS/SUNN down, PAD/ORG/LIFE up) */
 static const float CHORD_GAIN[5] = {0.75f, 0.55f, 0.55f, 0.42f, 0.34f};

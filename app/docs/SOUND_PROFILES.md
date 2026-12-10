@@ -180,9 +180,9 @@ BLACK ONE solo (or vice versa) for the album's own layering.
 
 Structures are four-note interval sets sounded above whichever fundamental
 the left keys select (root position, sub oscillator on the fundamental).
-Chord selection is restricted to gagaku structures (8 voicings below): the
-other genre rows in this section remain documented research but are not
-selectable on the instrument.
+The full palette is selectable again (36 structures: this section's genre
+rows plus the gagaku voicings), ordered by doom-metal usage — power/minor
+doom staples first, free-jazz clusters last.
 The doom metal / doom jazz / gagaku rows follow sections 1–4 above; the
 tritone rows (5b5, mb5, 7b5) are the genre's signature ♭5 harmony. The
 rows below were added from genre research as characteristic interval
@@ -858,6 +858,18 @@ layout + ordering change. Health check: host suite green (100
 checks), no new compiler warnings in our files, duo/slide/sustain
 regression captures unchanged, muted capture exact digital silence,
 fm1-emu boots clean at 240 MHz under chord/solo/duo play.
+
+Palette restoration (user request: include all chords from all
+genres again): the full pre-restriction palette (32 structures at
+48edb70) plus the four later gagaku voicings (-Yo5/-Yo9/-In5/-Clus3)
+is selectable again — 36 structures ordered by doom-metal usage:
+power/minor doom staples first (5, m, mpent, phr, blues, m7b5,
+mb5, 5b5, dor, sus4/sus2), then the gagaku core (-Yo5/-Yo/-In),
+death-metal stacks (dim/aug), remaining doom/dorian colours, doom
+jazz (m9/m13/maj9/maj7#11), gagaku clusters, psych/prog/fusion and
+free-jazz clusters last. Categories ride along (DOOM METAL, STONER,
+SLUDGE, DEATH METAL, DOOM JAZZ, GAGAKU, PSYCH, PROG, SPIRITUAL,
+FUSION, FREE JAZZ). Settings magic FMOO.
 
 ## Sources
 

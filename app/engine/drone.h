@@ -35,7 +35,7 @@
 
 #define DRONE_SR 44100.0f
 #define DRONE_NFUND 12           /* fundamentals: E1 + 0..11 semitones */
-#define DRONE_NSTRUCT 8          /* gagaku structures (voicings) */
+#define DRONE_NSTRUCT 36         /* chord structures by genre, doom-usage order */
 #define DRONE_LEFT_KEYS 12u        /* keys 0..11 fundamentals, 12..26 solo */
 #define DRONE_NCAB 6
 #define DRONE_CAB_TAPS 256u
