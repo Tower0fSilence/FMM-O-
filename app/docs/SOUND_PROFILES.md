@@ -508,9 +508,9 @@ Per the standing direction that attacks should be real recordings, the
 audible attack transient is now a pitch-tracked sampled slice
 (`app/engine/attack_sample_data.h`, `tools/convert_attacks.py`, CC0 /
 public-domain sources in `docs/SAMPLE_SOURCES.md`), layered over the
-sustaining voice at each retarget. Karplus-Strong voices keep their
-shaped-noise excitation (inaudible directly; the sample supplies the
-pick/pluck transient the ear hears). The old synth burst noise is off
+sustaining voice at each retarget. Karplus-Strong voices are excited
+by the pitch-matched recording written into their delay lines (second
+round below). The old synth burst noise is off
 under sampled instruments. Audibility fix (user report: "the sound
 hasn't changed"): an isolation test (player stubbed vs active, all
 else identical) showed the sample present but level-matched to the old
@@ -543,6 +543,27 @@ engine the attack window is +3.5 dB (SITAR) / +0.7 dB (E.GUITAR, whose
 KS excitation already struck hard) with an uncorrelated waveform —
 the amp clip ceiling caps further level difference at default gain.
 Muted capture remains exact digital silence.
+
+Second audibility round (user report: chord ducking, synth attack
+still dominant on solo). Corrections, informed by how Sunn O)))'
+records actually change chords — struck, then left ringing over the
+previous chord's sustain (no palm-mute choke):
+- The §15 palm-mute duck and the chord-envelope reset are removed for
+  guitar/bass chord timbres (pads keep their bloom reset). Host capture
+  of a fundamental change: the 550 ms after the press sit *above* the
+  pre-press drone level (−19.2…−20.7 vs −21.5 dBFS) — strike-and-bloom,
+  no dip.
+- KS pluck voices are now excited by the pitch-matched recording itself
+  (slice written into the delay-line buffer): the first periods heard
+  are the real pick/pluck, decayed by the loop filter. The shaped-noise
+  excitation — the dominant synth attack on plucks — is gone (fallback
+  only). The post-clip layer drops to click-emphasis level on KS voices.
+- Oscillator voices (CELLO/BAR.SAX/BASSOON) bloom from a low atk_start
+  (0.08–0.12) under a stronger bow/tongue sample layer.
+After this round (attack vs sustain): BAR.SAX +10.8 dB, E.BASS +6.2,
+BASSOON +6.1, SITAR +4.7, CELLO +2.7 (slow bow bloom by design),
+E.GUITAR +2.5 with the sustain now carried by the recording-extended
+KS body (sustain −27.1 dBFS, peaks ≤0.17 FS throughout).
 
 ## Sources
 

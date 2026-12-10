@@ -98,10 +98,10 @@ static const prof_t CHORD_PROF[DRONE_NCHORD_INST] = {
 static const prof_t SOLO_PROF[DRONE_NSOLO_INST] = {
     {5000, 1.00f, 0.00f, WV_SAW, 0.05f, 0.92f, 1.00f, 0, 5.5f, 0.00f, 0.00f, 0, 900, 0, 1, 3200, 0, 1},   /* E.GUITAR: clean factory base */
     {5000, 1.00f, 0.00f, WV_SINE_SAW, 0.10f, 0.85f, 1.20f, 0, 4.5f, 0.00f, 0.00f, 0, 250, 0, 1, 900, 0, 1},   /* E.BASS: clean factory base */
-    {5000, 1.00f, 0.00f, WV_SAW, 0.35f, 0.15f, 0.90f, 0, 5.0f, 0.00f, 0.00f, 0, 450, 0, 1, 2400, 0, 1},   /* CELLO: clean factory base */
-    {5000, 1.00f, 0.00f, WV_SQUARE, 0.18f, 0.30f, 0.80f, 0, 5.0f, 0.00f, 0.00f, 21, 1000, 0, 1, 2100, 0, 1},   /* BAR.SAX: clean factory base */
+    {5000, 1.00f, 0.00f, WV_SAW, 0.35f, 0.08f, 0.90f, 0, 5.0f, 0.00f, 0.00f, 0, 450, 0, 1, 2400, 0, 1},   /* CELLO: clean factory base (atk_start low: bow sample carries the attack) */
+    {5000, 1.00f, 0.00f, WV_SQUARE, 0.18f, 0.12f, 0.80f, 0, 5.0f, 0.00f, 0.00f, 21, 1000, 0, 1, 2100, 0, 1},   /* BAR.SAX: clean factory base (atk_start low: tongue sample carries the attack) */
     {5000, 1.00f, 0.00f, WV_SAW_SQUARE, 0.10f, 0.40f, 0.70f, 0, 6.0f, 0.00f, 0.00f, 27, 700, 0, 1, 1150, 0, 1},   /* GROWL: clean factory base */
-    {5000, 1.00f, 0.00f, WV_SQUARE, 0.22f, 0.25f, 0.80f, 0, 4.8f, 0.00f, 0.00f, 18, 600, 0, 1, 1400, 0, 1},   /* BASSOON: clean factory base */
+    {5000, 1.00f, 0.00f, WV_SQUARE, 0.22f, 0.12f, 0.80f, 0, 4.8f, 0.00f, 0.00f, 18, 600, 0, 1, 1400, 0, 1},   /* BASSOON: clean factory base (atk_start low: tongue sample carries the attack) */
     {5000, 1.00f, 0.00f, WV_SAW, 0.80f, 0.08f, 0.90f, 0, 4.5f, 0.00f, 0.00f, 0, 1200, 0, 1, 1000, 0, 1},   /* SUNN BOW: clean factory base */
     {5000, 1.00f, 0.00f, WV_SAW, 0.06f, 0.90f, 1.00f, 0, 5.5f, 0.00f, 0.00f, 11, 1000, 0, 1, 1000, 0, 1},   /* TREM PICK: clean factory base */
     {5000, 1.00f, 0.00f, WV_SQUARE, 0.08f, 0.85f, 1.10f, 0, 5.0f, 0.00f, 0.00f, 19, 700, 0, 1, 1800, 0, 1},   /* FUZZ DOOM: clean factory base */
@@ -302,15 +302,17 @@ static const int8_t SOLO_ATKFAM[DRONE_NSOLO_INST] = {
     ATK_FAM_BOW, ATK_FAM_PICK, ATK_FAM_PICK, -1, ATK_FAM_HARP, -1,
 };  /* E.GUITAR E.BASS CELLO BAR.SAX GROWL BASSOON / SUNN BOW TREM PICK FUZZ DOOM ORGAN SITAR SCREAM */
 static const float SOLO_ATKGAIN[DRONE_NSOLO_INST] = {
-    2.60f, 2.20f, 1.60f, 1.10f, 0.0f, 1.30f,
-    1.00f, 2.40f, 2.40f, 0.0f, 2.60f, 0.0f,
-};  /* with the post-clip injection path, calibrated by isolation test */
+    0.90f, 0.80f, 2.20f, 1.60f, 0.0f, 1.80f,
+    1.40f, 0.90f, 0.90f, 0.0f, 1.80f, 0.0f,
+};  /* KS voices: the recording is now the excitation, this layer only adds
+      click emphasis. Oscillator voices (cello/reeds/bow): sample carries
+      the attack while the synth voice blooms from a low atk_start. */
 static const int8_t CHORD_ATKFAM[DRONE_NCHORD_INST] = {
     ATK_FAM_PICK, ATK_FAM_BASS, -1, ATK_FAM_BOW, ATK_FAM_PICK,
     -1, -1, ATK_FAM_PICK, ATK_FAM_PICK,
 };  /* E.GUITAR E.BASS PAD SUNN GTR FUZZ GTR / SHO PAD ORG PAD BLACK ONE LIFE METAL */
 static const float CHORD_ATKGAIN[DRONE_NCHORD_INST] = {
-    1.60f, 1.60f, 0.0f, 0.60f, 1.60f, 0.0f, 0.0f, 1.60f, 1.40f,
+    2.00f, 2.00f, 0.0f, 0.80f, 2.00f, 0.0f, 0.0f, 2.00f, 1.80f,
 };
 typedef struct { float pos, rate, gain, prev; int fam; uint8_t on; } atkplay_t;
 static atkplay_t atk_so, atk_ch;   /* solo + chord attack-sample players */
@@ -610,9 +612,15 @@ static void chord_atk_trigger(void)   /* real recorded attack transient at the f
     atk_trigger(&atk_ch, CHORD_ATKFAM[chord_inst],
                 root_eff() + (float)CHORD_INST_OFF[chord_inst], CHORD_ATKGAIN[chord_inst]);
 }
+static int chord_is_pad(void) { return chord_inst == 2 || chord_inst == 5 || chord_inst == 6; }
 static void chord_retarget(void)   /* fundamental or structure changed: fresh attack + evolution */
 {
-    chord_env = CHORD_PROF[chord_inst].atk_start;
+    /* Sunn O))) records strike-and-ring: the new chord is picked while the
+     * old one still drones (amp/feedback sustain, voices morph by glide).
+     * No envelope reset and no palm-mute duck for guitar/bass timbres -
+     * both read as ducking. Pads keep their slow bloom reset. */
+    if (chord_is_pad())
+        chord_env = CHORD_PROF[chord_inst].atk_start;
     pick_env = CHORD_ATK[chord_inst].burst * (0.85f + 0.3f * rand01());
     chord_atk_trigger();
     gen_reset();
@@ -648,16 +656,42 @@ static void solo_retarget_atk(void)   /* a new solo note/instrument re-fires its
     atk_hum_bright = 0.85f + 0.30f * rand01();
     atk_det_jit = (rand01() * 2.0f - 1.0f) * 5.0f;
     atk_lp_jit = 0.9f + 0.2f * rand01();
-    if (SOLO_KS[solo_inst]) {   /* Karplus-Strong excitation: shaped noise burst into the delay lines */
+    if (SOLO_KS[solo_inst]) {   /* Karplus-Strong excitation into the delay lines */
         int v, i;
-        float br = SOLO_KS_BRIGHT[solo_inst];
-        for (v = 0; v < 2; v++) {
-            float lp = 0.0f;
-            for (i = 0; i < 1024; i++) {
-                lp += (rng_noise() - lp) * br;
-                ks_buf[v][i] = lp * 1.7f * atk_hum_burst;
+        int fam = SOLO_ATKFAM[solo_inst];
+        if (fam >= 0) {
+            /* excitation = the recording itself, pitch-matched into the buffer:
+             * the first periods the player hears are the real pick/pluck, then
+             * the loop filter decays them physically. The shaped-noise burst
+             * was the remaining dominant synth attack on plucked voices. */
+            const atkfam_t *f = &ATK_FAM[fam];
+            float rate = (ATK_SAMPLE_SR / DRONE_SR) * fm_exp2f((solo_target() - f->root) / 12.0f);
+            if (rate < 0.125f) rate = 0.125f;
+            if (rate > 1.5f) rate = 1.5f;
+            for (v = 0; v < 2; v++) {
+                for (i = 0; i < 1024; i++) {
+                    float pos = (float)(i + v * 97) * rate;
+                    uint32_t i0 = (uint32_t)pos;
+                    float fr = pos - (float)i0;
+                    float s0 = 0.0f, s1 = 0.0f;
+                    if (i0 + 1u < f->len) {
+                        s0 = (float)f->data[i0];
+                        s1 = (float)f->data[i0 + 1u];
+                    }
+                    ks_buf[v][i] = (s0 * (1.0f - fr) + s1 * fr) * (1.4f * atk_hum_burst * (1.0f / 32768.0f));
+                }
+                ks_wr[v] = 0.0f;
             }
-            ks_wr[v] = 0.0f;
+        } else {   /* fallback: shaped noise burst (bright pick -> dark finger) */
+            float br = SOLO_KS_BRIGHT[solo_inst];
+            for (v = 0; v < 2; v++) {
+                float lp = 0.0f;
+                for (i = 0; i < 1024; i++) {
+                    lp += (rng_noise() - lp) * br;
+                    ks_buf[v][i] = lp * 1.7f * atk_hum_burst;
+                }
+                ks_wr[v] = 0.0f;
+            }
         }
     }
     atk_trigger(&atk_so, SOLO_ATKFAM[solo_inst], solo_target(), SOLO_ATKGAIN[solo_inst]);
@@ -708,7 +742,8 @@ void drone_set_cab_solo(int idx)   /* solo-section cabinet IR */
 void drone_set_chord_inst(int idx)
 {
     chord_inst = ((idx % DRONE_NCHORD_INST) + DRONE_NCHORD_INST) % DRONE_NCHORD_INST;
-    chord_env = CHORD_PROF[chord_inst].atk_start;
+    if (chord_is_pad())
+        chord_env = CHORD_PROF[chord_inst].atk_start;
     pick_env = CHORD_ATK[chord_inst].burst * (0.85f + 0.3f * rand01());
     chord_atk_trigger();
 }
@@ -1042,7 +1077,7 @@ void drone_render(float *lr, uint32_t n)
             else
                 sum += CHORD_GAIN[v] * chord_v[v].lp * bow_gain_v[v] * ((v >= 3) ? gen_g34 : 1.0f);
         }
-        sum *= chord_env * par.chord_vol * fade_ch * (1.0f - 0.35f * pick_env);   /* palm-mute duck after the chug transient */       /* SELECT knob: chord section level (incl. reverb tap) */
+        sum *= chord_env * par.chord_vol * fade_ch;   /* strike-and-ring: no palm-mute duck (Sunn O))) records never choke the chord) */       /* SELECT knob: chord section level (incl. reverb tap) */
         sub_sine *= chord_env * par.chord_vol * fade_ch;
         atk_samp_ch = atkplay_next(&atk_ch) * par.chord_vol * fade_ch;   /* real recorded attack transient (pick/bass/bow) at the fundamental */
         gran_tap(&gran_ch, sum + atk_samp_ch, par.rev_wet);
