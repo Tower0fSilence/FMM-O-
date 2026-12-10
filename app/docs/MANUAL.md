@@ -133,8 +133,8 @@ Chord voices play a real CC0 EBow guitar loop, pitch-tracked per voice;
 solo voices are Karplus–Strong plucks (excited by real recorded attacks)
 or oscillator/reed/formant voices, all with sampled/recorded-modelled
 attacks. Both sections run through per-section saturated amp + sag into
-their own cabinet IR (real measured CC0 cabinet responses, 256 taps at
-11025 Hz), then a shared granular reverb (separate wet per section) and a
+their own cabinet IR (real measured CC0 cabinet responses, 128 taps at
+5512 Hz), then a shared granular reverb (separate wet per section) and a
 30–440 ms feedback delay on the solo. Held chords evolve over minutes:
 detune/brightness/drive drift, an extension voice wanders a semitone or
 two, and the room feedback fades in and out on the FB TIME cycle — the

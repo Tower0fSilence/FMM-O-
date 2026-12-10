@@ -39,7 +39,7 @@
 #define DRONE_NSTRUCT 36         /* chord structures by genre, doom-usage order */
 #define DRONE_LEFT_KEYS 12u        /* keys 0..11 fundamentals, 12..26 solo */
 #define DRONE_NCAB 6
-#define DRONE_CAB_TAPS 256u
+#define DRONE_CAB_TAPS 128u   /* 23 ms @5512 Hz (eighth-rate conv): >=98% of each IR's energy in the first 128 taps */
 #define DRONE_NCHORD_INST 9
 #define DRONE_NSOLO_INST 15
 #define DRONE_NVOWEL 5

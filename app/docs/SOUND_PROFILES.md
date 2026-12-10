@@ -1011,6 +1011,23 @@ chord/solo-muted with both fades at 0 — digital silence until the
 first key press on that side (verified by capture: peak exactly 0
 with no keys, full level from the first press; solo unmute now
 strikes instantly like the chord side instead of fading in).
+Hardware CPU round (user reports from a real FM-1: everything
+buzzing/static, MDB like a buzz, CHOIR like static, while host/emu
+renders were clean): USB-captured hardware audio showed the render
+starving — 31% of samples in identical-value runs vs 0% on host.
+Bisected on the connected unit: bypassing both cabinet convolutions
+→ 0.000; one section's convolution → clean; chord voices muted from
+boot → clean. Fixes shipped together: render path moved to RAM
+(.app_ram, PLAT_RAM_CODE on drone_render + hot helpers, local
+always_inline fastmath copies, FAR calls to XIP helpers allowlisted
+in fm1.toml), chord voices rendered at half rate (dark LF drone,
+held between samples), muted chord voices skipped entirely,
+granular phase via precomputed reciprocal, and cabinet convolution
+at eighth rate (128 taps @5512 Hz, same 23 ms span, ≥98% of IR
+energy, 4-accumulator loop). Post-fix hardware captures: held-sample
+fraction 0.002 (MDB, natural KS decay envelope) / 0.000 (CHOIR,
+sustained pitch), both-sections 0.019. Emulator load figures
+understate real pi32 cost (flash fetch + FPU latency) by ~2×.
 
 ## Sources
 
