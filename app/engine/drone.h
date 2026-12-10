@@ -83,7 +83,13 @@ void drone_params(const drone_params_t *p);
 void drone_set_fundamental(int idx);      /* 0..DRONE_NFUND-1, wraps; structure unchanged */
 void drone_set_transpose(int semi);       /* fundamental transpose, -12..+12 */
 void drone_set_structure(int idx);        /* 0..DRONE_NSTRUCT-1, wraps; fundamental unchanged */
-void drone_set_solo_key(int idx);         /* right-key index 0..28 from the fixed base */
+void drone_set_solo_key(int idx);         /* right-key index 0..28 from the fixed base (note-on) */
+void drone_solo_restore_key(int idx);     /* panel restore: retarget without touching held/duo state */
+void drone_solo_note_on(int idx);         /* key press: hit attack or slide glide per mode, duophonic allocation */
+void drone_solo_note_off(int idx);        /* key release: second voice releases / legato return / ring-out */
+void drone_solo_note_off_abs(float midi); /* MIDI note-off by absolute pitch */
+void drone_set_glide_mode(int on);        /* 0 = hit (re-attack per key), 1 = slide (legato glide, mono) */
+void drone_set_duo(int on);               /* duophonic second voice on/off (hit mode) */
 void drone_set_solo_oct(int oct);         /* 0..2, solo's own octave steps */
 void drone_set_solo_abs(float midi);      /* MIDI: converted to a key index */
 void drone_set_cab(int idx);              /* chord cabinet IR 0..DRONE_NCAB-1, crossfaded */

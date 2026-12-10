@@ -733,6 +733,28 @@ TREM PICK factory AM maxed (depth 0.6 @ 11 Hz, measured envelope
 AM 0.33). CPU: strike shaping factors computed per render block
 (atkplay_block) — chord presses no longer spike out of time.
 
+Twelfth round (user request: audit every solo instrument; hit/slide
+adjustable solo keys; duophonic max 2 keys):
+- Audit of all 14 solo instruments (host captures): all sound, no
+  dead voices; BAR.SAX/BASSOON flagged unrealistic (raw square
+  oscillators, factory panels zeroed). Redesigned per doom-jazz
+  references (Bohren's Clöser; dark-jazz bari practice): sax =
+  sine-saw reed, LP ~1100 Hz, breath noise up, formant +7 dB @
+  1000/2100 Hz, slow breath AM (6 Hz); bassoon = saw reed, nasal
+  formants 600/1400 Hz boosted, LP ~1300 Hz, breath. Measured sax
+  band shares now 0.91 low / 0.08 mid / 0.014 high (sub-toned bari).
+- HIT/SLIDE mode + DUOPHONIC (SPACE page rows 5–6, settings FMOM):
+  engine tracks held solo keys. HIT: per-key attack as before;
+  holding a second key captures the first as a sustained second
+  voice (tail machine held, gain 0.85); releasing it decays; a third
+  key steals. SLIDE: monophonic legato glide (no re-attack, pitch
+  per-instrument glide), releasing the top key glides back to the
+  held one. Last-key release rings out through the tail in both
+  modes. Measured (organ): both pitches present under two held keys
+  (440 Hz second voice at full level), released pitch gone (−60 dB)
+  after key-up with the held note promoted back. Panel restore uses
+  a separate path so knob turns never disturb held/duo state.
+
 ## Sources
 
 - Guitar World, Sunn O))) gear interview (drop A, Travis Bean, RAT/Life Pedal, Model T wall) — guitarworld.com/artists/guitarists/sunn-o-stephen-omalley-greg-anderson

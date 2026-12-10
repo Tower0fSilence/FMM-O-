@@ -23,7 +23,7 @@
  * host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 
-#define SET_MAGIC 0x464D4F4Cu            /* "FMOL" (bumped: pan/delay fields + 2 solo instruments) */
+#define SET_MAGIC 0x464D4F4Du            /* "FMOM" (bumped: glide/duo settings) */
 typedef struct {
     uint32_t magic;
     uint8_t solo_vol, chord_vol, fb_knob, fb_den;   /* panel values 0..127 (home knobs) */
@@ -38,6 +38,7 @@ typedef struct {
     uint8_t growl_vowel;                 /* growl vowel shaper: 0..4 (AH EH EE OH OO) */
     uint8_t rev;                         /* granular reverb level: 0 off, 1 subtle (default), 2 more, 3 big */
     uint8_t ch_pan, so_pan, dly_time, dly_lvl;   /* space page: pans (64 = center) + solo delay */
+    uint8_t glide_mode, duo_on;   /* space page: 0=hit/1=slide legato; duophonic second voice */
     int8_t struct_pend;                  /* staged structure (ALGO knob), engages on next left key */
     int8_t struct_idx;                   /* engaged chord structure (voicing) 0..27 */
 } settings_t;
@@ -85,9 +86,11 @@ static void apply_panel(void)
     p.so_pan = ((float)set.so_pan - 64.0f) / 128.0f;
     p.dly_time = 0.03f + (float)set.dly_time / 127.0f * 0.19f;   /* 30..220 ms */
     p.dly_lvl = (float)set.dly_lvl / 127.0f * 0.9f;
+    drone_set_glide_mode(set.glide_mode);
+    drone_set_duo(set.duo_on);
     drone_params(&p);
     drone_set_fundamental(set.fund);
-    drone_set_solo_key(set.solo_key);
+    drone_solo_restore_key(set.solo_key);   /* restore: no held/duo state from knob turns */
     drone_set_solo_oct(set.solo_oct);
     drone_set_chord_inst(set.chord_inst);
     drone_set_solo_inst(set.solo_inst);
@@ -109,6 +112,8 @@ static void settings_defaults(void)
     { uint8_t *p4 = set.ipar[DRONE_GROWL_INST]; p4[0] = 120; p4[1] = 70; p4[2] = 20; p4[3] = 20; p4[4] = 100; p4[5] = 60; p4[6] = 60; }   /* GROWL: roar-voiced factory panels */
     { uint8_t *p12 = set.ipar[12]; p12[0] = 100; p12[1] = 45; p12[2] = 90; p12[3] = 70; p12[4] = 60; p12[5] = 25; p12[6] = 90; }   /* ANGEL CHOIR: detuned, vibrato, formant-voiced */
     { uint8_t *p13 = set.ipar[13]; p13[0] = 85; p13[1] = 40; p13[2] = 110; p13[3] = 35; p13[4] = 55; p13[5] = 40; p13[6] = 45; }   /* ETHEREAL: wide detune, breathy */
+    { uint8_t *p3 = set.ipar[3]; p3[0] = 64; p3[1] = 38; p3[2] = 12; p3[3] = 25; p3[4] = 30; p3[5] = 70; p3[6] = 90; }   /* BAR.SAX: dark-jazz factory (LP ~1100, breath noise, formant, slow AM) */
+    { uint8_t *p5 = set.ipar[5]; p5[0] = 70; p5[1] = 45; p5[2] = 8; p5[3] = 20; p5[4] = 25; p5[5] = 55; p5[6] = 80; }   /* BASSOON: nasal formant factory (LP ~1300, breath) */
     { uint8_t *p7 = set.ipar[7]; p7[4] = 127; }   /* TREM PICK: factory AM max (11 Hz tremolo picking, depth 0.6) */
     set.cab = 0; set.cab_solo = 0; set.fund = 0;
     set.solo_key = 0;
@@ -116,12 +121,13 @@ static void settings_defaults(void)
     set.sub_down = 1; set.solo_oct = 0; set.growl_vowel = 0;
     set.rev = 1;   /* subtle granular reverb by default */
     set.ch_pan = 64; set.so_pan = 64; set.dly_time = 64; set.dly_lvl = 40;   /* pans centered; delay subtle */
+    set.glide_mode = 0; set.duo_on = 1;   /* hit mode, duophonic on */
     set.struct_idx = 0; set.struct_pend = 0;
 }
 static void settings_load(void)
 {
     if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC
-        || set.solo_vol > 127u || set.chord_vol > 127u || set.fb_knob > 127u || set.fb_den > 127u || set.sat > 127u || set.sub_vol > 127u || set.rev_knob > 127u || set.srev_knob > 127u || set.gr_size > 127u || set.gr_density > 127u || set.gr_pitch > 127u || set.gr_spread > 127u || set.gr_damp > 127u || set.ch_pan > 127u || set.so_pan > 127u || set.dly_time > 127u || set.dly_lvl > 127u
+        || set.solo_vol > 127u || set.chord_vol > 127u || set.fb_knob > 127u || set.fb_den > 127u || set.sat > 127u || set.sub_vol > 127u || set.rev_knob > 127u || set.srev_knob > 127u || set.gr_size > 127u || set.gr_density > 127u || set.gr_pitch > 127u || set.gr_spread > 127u || set.gr_damp > 127u || set.ch_pan > 127u || set.so_pan > 127u || set.dly_time > 127u || set.dly_lvl > 127u || set.glide_mode > 1u || set.duo_on > 1u
         || set.cab >= DRONE_NCAB || set.cab_solo >= DRONE_NCAB || set.fund >= DRONE_NFUND
         || set.solo_key > 28u || set.chord_inst >= DRONE_NCHORD_INST || set.solo_inst >= DRONE_NSOLO_INST
         || set.sub_down < 1u || set.sub_down > 2u || set.solo_oct > 2u || set.growl_vowel >= DRONE_NVOWEL || set.rev > 3u
@@ -161,7 +167,9 @@ static void midi_in(void)
             midi_last_port = (uint32_t)port;
             midi_count++;
         }
-        if ((st & 0xF0u) == 0x90u && d2) {
+        if (((st & 0xF0u) == 0x80u || ((st & 0xF0u) == 0x90u && !d2)) && d1 >= 48u) {
+            drone_solo_note_off_abs((float)d1);   /* MIDI note-off: duo release / legato return */
+        } else if ((st & 0xF0u) == 0x90u && d2) {
             /* mirror the split: below C3 (48) picks a chord, above plays solo */
             if (d1 < 48u) {
                 pick_fundamental(clampi((int32_t)d1 - 36, 0, DRONE_NFUND - 1));
@@ -457,16 +465,31 @@ static void chord_knob(int32_t k, int32_t e)   /* chord page: every encoder is a
     }
 }
 
-static void space_knob(int32_t k, int32_t e)   /* SPACE page: per-section pan (max +-50%) + solo delay */
+static void space_knob(int32_t k, int32_t e)   /* SPACE page: per-section pan (max +-50%) + solo delay + glide/duo toggles */
 {
-    static const char *const SP_ROW[4] = {"CH PAN", "SO PAN", "DLY TIME", "DLY LVL"};
+    static const char *const SP_ROW[6] = {"CH PAN", "SO PAN", "DLY TIME", "DLY LVL", "GLIDE", "DUO"};
     char t[12];
-    uint8_t *pp = (k == EN_SELECT) ? &set.ch_pan : (k == EN_ALGO) ? &set.so_pan
+    uint8_t *pp;
+    fx_hi = (uint8_t)k;
+    if (k == EN_K2) {   /* glide mode toggle: hit <-> slide */
+        set.glide_mode ^= 1;
+        set_dirty = 1;
+        apply_panel();
+        app_say("GLIDE", set.glide_mode ? "SLIDE" : "HIT");
+        return;
+    }
+    if (k == EN_K3) {   /* duophonic toggle */
+        set.duo_on ^= 1;
+        set_dirty = 1;
+        apply_panel();
+        app_say("DUO", set.duo_on ? "ON" : "OFF");
+        return;
+    }
+    pp = (k == EN_SELECT) ? &set.ch_pan : (k == EN_ALGO) ? &set.so_pan
                 : (k == EN_PRESET) ? &set.dly_time : (k == EN_K1) ? &set.dly_lvl : 0;
     if (!pp)
         return;
     *pp = (uint8_t)clampi((int32_t)*pp + 2 * (e > 0 ? 1 : -1), 0, 127);
-    fx_hi = (uint8_t)k;
     set_dirty = 1;
     apply_panel();
     if (k == EN_SELECT || k == EN_ALGO)
@@ -513,10 +536,12 @@ static void input(void)
             }
             plat_midi_send(0x09u | 0x90u << 8 | (uint32_t)clampi(note, 0, 127) << 16 | 100u << 24, TO_USB);
         } else if (!(keys & bit) && (ui.keys & bit)) {
+            if (k >= DRONE_LEFT_KEYS)
+                drone_solo_note_off((int32_t)k - (int32_t)DRONE_LEFT_KEYS);   /* duo release / legato return / ring-out */
             note = (k < DRONE_LEFT_KEYS) ? (int32_t)(drone_chord_root() + 0.5f)
                                          : (int32_t)(drone_solo_midi() + 0.5f);
             plat_midi_send(0x08u | 0x80u << 8 | (uint32_t)clampi(note, 0, 127) << 16, TO_USB);
-            /* both sections sustain: a release changes nothing */
+            /* chord sustains after key-up (no release); solo releases per glide/duo mode */
         }
     }
     for (k = 0; k < NB; k++) {
@@ -1066,13 +1091,13 @@ static void draw(void)
         return;
     }
 
-    if (page_mode == 4) {   /* space parameter list (pans + solo delay), same two-band layout */
-        static const char *const SP_ROW2[4] = {"CH PAN", "SO PAN", "DLY TIME", "DLY LVL"};
+    if (page_mode == 4) {   /* space parameter list (pans + solo delay + glide/duo), same two-band layout */
+        static const char *const SP_ROW2[6] = {"CH PAN", "SO PAN", "DLY TIME", "DLY LVL", "GLIDE", "DUO"};
         const uint8_t *svals[4] = {&set.ch_pan, &set.so_pan, &set.dly_time, &set.dly_lvl};
         int32_t r, b;
         for (b = 0; b < 2; b++) {
             cv_begin(240, 96, C_BLACK);
-            for (r = b * 4; r < b * 4 + 4 && r < 4; r++) {
+            for (r = b * 4; r < b * 4 + 4 && r < 6; r++) {
                 char t2[24], v[12];
                 t2[0] = 0;
                 text_cat(t2, SP_ROW2[r]);
@@ -1080,7 +1105,9 @@ static void draw(void)
                 v[0] = 0;
                 if (r < 2) int_text((int32_t)*svals[r] - 64, v);
                 else if (r == 2) int_text((int32_t)(30.0f + (float)*svals[r] / 127.0f * 190.0f + 0.5f), v);
-                else int_text(*svals[r], v);
+                else if (r == 3) int_text(*svals[r], v);
+                else if (r == 4) text_cat(v, set.glide_mode ? "SLIDE" : "HIT");
+                else text_cat(v, set.duo_on ? "ON" : "OFF");
                 text_cat(t2, v);
                 cv_text(24, 8 + (r - b * 4) * 22, &FONT_B, t2, (r == fx_hi) ? C_HI : C_WHITE);
             }
@@ -1227,6 +1254,10 @@ int app_expect(const char *what, int *got)
         *got = set.dly_time;
     else if (!strcmp(what, "dlylvl"))
         *got = set.dly_lvl;
+    else if (!strcmp(what, "glide"))
+        *got = set.glide_mode;
+    else if (!strcmp(what, "duo"))
+        *got = set.duo_on;
     else if (!strcmp(what, "chordmute"))
         *got = chord_muted;
     else if (!strcmp(what, "solomute"))

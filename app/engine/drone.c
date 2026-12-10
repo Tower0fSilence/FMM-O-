@@ -82,6 +82,11 @@ static int tail_inst;
 static uint8_t tail_on, solo_started;
 static uint32_t render_samp_total, tail_last_samp;
 static uint8_t tail_last_valid;
+/* duophonic solo: held-key tracking + second voice (the tail snapshot held sustained) */
+static uint32_t solo_held;
+static int slot1_idx = -1;
+static uint8_t tail_held, glide_mode, duo_on = 1;
+static float main_gain = 1.0f, main_gain_tgt = 1.0f;
 /* solo delay: mono ring at half rate (22050 Hz), tapped post-cabinet */
 #define DLY_N 4851u   /* 0.22 s max */
 static int16_t dly_buf[DLY_N];
@@ -133,9 +138,9 @@ static const prof_t SOLO_PROF[DRONE_NSOLO_INST] = {
     {5000, 1.00f, 0.00f, WV_SAW, 0.05f, 0.92f, 1.00f, 0, 5.5f, 0.00f, 0.00f, 0, 900, 0, 1, 3200, 0, 1},   /* E.GUITAR: clean factory base */
     {5000, 1.00f, 0.00f, WV_SINE_SAW, 0.10f, 0.85f, 1.20f, 0, 4.5f, 0.00f, 0.00f, 0, 250, 0, 1, 900, 0, 1},   /* E.BASS: clean factory base */
     {5000, 1.00f, 0.00f, WV_SAW, 0.35f, 0.08f, 0.90f, 0, 5.0f, 0.00f, 0.00f, 0, 450, 0, 1, 2400, 0, 1},   /* CELLO: clean factory base (atk_start low: bow sample carries the attack) */
-    {5000, 1.00f, 0.00f, WV_SQUARE, 0.18f, 0.12f, 0.80f, 0, 5.0f, 0.00f, 0.00f, 21, 1000, 0, 1, 2100, 0, 1},   /* BAR.SAX: clean factory base (atk_start low: tongue sample carries the attack) */
+    {5000, 1.00f, 0.00f, WV_SINE_SAW, 0.18f, 0.12f, 0.80f, 0, 5.0f, 0.00f, 0.00f, 6.0f, 1000, 0, 1, 2100, 0, 1},   /* BAR.SAX: sine-saw reed (not square), slow breath AM; factory panels add LP/formant/noise */
     {5000, 1.00f, 0.00f, WV_SAW_SQUARE, 0.10f, 0.40f, 0.70f, 0, 6.0f, 0.00f, 0.00f, 27, 700, 0, 1, 1150, 0, 1},   /* GROWL: clean factory base */
-    {5000, 1.00f, 0.00f, WV_SQUARE, 0.22f, 0.12f, 0.80f, 0, 4.8f, 0.00f, 0.00f, 18, 600, 0, 1, 1400, 0, 1},   /* BASSOON: clean factory base (atk_start low: tongue sample carries the attack) */
+    {5000, 1.00f, 0.00f, WV_SAW, 0.22f, 0.12f, 0.80f, 0, 4.8f, 0.00f, 0.00f, 5.0f, 600, 0, 1, 1400, 0, 1},   /* BASSOON: saw reed through nasal formants (factory panels), slow breath AM */
     {5000, 1.00f, 0.00f, WV_SAW, 0.80f, 0.08f, 0.90f, 0, 4.5f, 0.00f, 0.00f, 0, 1200, 0, 1, 1000, 0, 1},   /* SUNN BOW: clean factory base */
     {5000, 1.00f, 0.00f, WV_SAW, 0.06f, 0.90f, 1.00f, 0, 5.5f, 0.00f, 0.00f, 11, 1000, 0, 1, 1000, 0, 1},   /* TREM PICK: clean factory base */
     {5000, 1.00f, 0.00f, WV_SQUARE, 0.08f, 0.85f, 1.10f, 0, 5.0f, 0.00f, 0.00f, 19, 700, 0, 1, 1800, 0, 1},   /* FUZZ DOOM: clean factory base */
@@ -484,8 +489,9 @@ static float tail_next(float lp_c, float gain_c)   /* previous solo note ringing
     int v;
     if (!tail_on)
         return 0.0f;
-    tail_gain *= (1.0f - gain_c);
-    if (tail_gain < 0.002f) {
+    if (!tail_held)
+        tail_gain *= (1.0f - gain_c);
+    if (!tail_held && tail_gain < 0.002f) {
         tail_on = 0;
         return 0.0f;
     }
@@ -748,6 +754,9 @@ void drone_init(void)
     chord_env = 1.0f;   /* drone present from t=0 with its strike, no build-up gap */
     pick_env = 0.0f;
     strike_env = 1.0f;   /* boot chord blooms like a strike */
+    solo_held = 0; slot1_idx = -1; tail_held = 0;
+    main_gain = 1.0f; main_gain_tgt = 1.0f;
+    glide_mode = 0; duo_on = 1;
     par.gain = 0.65f; par.detune = 0.35f; par.trem_rate = 0.30f;
     par.trem_depth = 0.10f; par.sub_vol = 0.5f; par.rev_wet = 0.12f; par.solo_rev = 0.12f; par.gran_size = 1.0f; par.gran_density = 160.0f; par.gran_pitch = 1.0f; par.gran_spread = 1.0f; par.gran_damp = 0.18f; par.fb_time = 30.0f; par.swell = 0.35f; par.solo_vol = 0.75f; par.chord_vol = 1.0f; par.fb_density = 1.0f; par.dist = 0.69f;
     par.ch_pan = 0.0f; par.so_pan = 0.0f; par.dly_time = 0.135f; par.dly_lvl = 0.0f;
@@ -904,13 +913,101 @@ static void solo_retarget_atk(void)   /* a new solo note/instrument re-fires its
     atk_trigger(&atk_so, SOLO_ATKFAM[solo_inst], solo_target(), SOLO_ATKGAIN[solo_inst]);
     solo_started = 1;
 }
-void drone_set_solo_key(int idx)
+void drone_solo_note_on(int idx)
 {
-    solo_tail_capture();   /* old note keeps ringing under the new one */
+    int prev_idx = solo_key_idx;
+    uint32_t bit;
+    idx = idx < 0 ? 0 : idx > 28 ? 28 : idx;
+    bit = 1u << idx;
+    if (glide_mode && solo_started && main_gain > 0.5f && idx != prev_idx) {
+        /* SLIDE: legato glide to the new pitch, no re-attack (monophonic) */
+        solo_held |= bit;
+        solo_key_idx = idx;
+        atk_scoop = 0.0f;
+        main_gain_tgt = 1.0f;
+        return;
+    }
+    if (duo_on && solo_started && idx != prev_idx && (solo_held & ~bit)) {
+        /* duophonic: previous note becomes the sustained second voice */
+        solo_tail_capture();
+        tail_held = 1;
+        tail_gain = 0.85f;
+        slot1_idx = prev_idx;
+    } else if (!(solo_held & bit)) {
+        solo_tail_capture();   /* old note keeps ringing under the new one */
+        tail_held = 0;
+        slot1_idx = -1;
+    }
+    solo_held |= bit;
+    solo_key_idx = idx;
+    solo_vib_env = 0.0f;
+    solo_env = SOLO_PROF[solo_inst].atk_start;
+    main_gain_tgt = 1.0f;
+    solo_retarget_atk();
+}
+void drone_solo_note_off(int idx)
+{
+    uint32_t bit;
+    int other = -1, j;
+    if (idx < 0 || idx > 28)
+        return;
+    bit = 1u << idx;
+    solo_held &= ~bit;
+    if (idx == slot1_idx) {
+        tail_held = 0;   /* second voice releases into its decay */
+        slot1_idx = -1;
+        return;
+    }
+    if (idx != solo_key_idx)
+        return;
+    for (j = 28; j >= 0; j--) {
+        if (solo_held & (1u << j)) {
+            other = j;
+            break;
+        }
+    }
+    if (other >= 0) {
+        /* legato return to the still-held key (both modes; duophonic promote-back) */
+        solo_key_idx = other;
+        atk_scoop = 0.0f;
+        if (slot1_idx == other) {
+            tail_on = 0;
+            tail_held = 0;
+            slot1_idx = -1;
+        }
+        return;
+    }
+    /* last key released: main rings out through the tail, main voice silences */
+    solo_tail_capture();
+    tail_held = 0;
+    slot1_idx = -1;
+    main_gain_tgt = 0.0f;
+}
+void drone_solo_note_off_abs(float midi)
+{
+    float idx = midi - (SOLO_BASE_MIDI + (float)SOLO_SEMI_OFF[solo_inst] + 12.0f * (float)solo_oct);
+    drone_solo_note_off((int)(idx + 0.5f));
+}
+void drone_set_solo_key(int idx) { drone_solo_note_on(idx); }
+void drone_solo_restore_key(int idx)   /* panel restore: retarget like a press, but held/duo state untouched */
+{
+    solo_tail_capture();
+    tail_held = 0;
+    slot1_idx = -1;
     solo_key_idx = idx < 0 ? 0 : idx > 28 ? 28 : idx;
     solo_vib_env = 0.0f;
     solo_env = SOLO_PROF[solo_inst].atk_start;
+    main_gain_tgt = 1.0f;
     solo_retarget_atk();
+}
+void drone_set_glide_mode(int on) { glide_mode = on ? 1 : 0; }
+void drone_set_duo(int on)
+{
+    duo_on = on ? 1 : 0;
+    if (!duo_on) {
+        tail_held = 0;
+        slot1_idx = -1;
+    }
 }
 void drone_set_chord_mute(int on)   /* same fundamental key again: fade the chord out/in */
 {
@@ -1109,7 +1206,7 @@ void drone_render(float *lr, uint32_t n)
     float gen_lp_mult, gen_det_mult, gen_drv_mult, gen_sub_mult, gen_g34, air_wet;
     float c_voice_v[5], bow_gain_v[5], bow_wobble_v[5], bow_noise_gain, solo_swell, room_swell, sub_post;
     float c_solo_lp, c_hp, c_sag_a, c_sag_r, c_env, c_morph, c_solo_glide, c_airlp, c_tail, c_chpost;
-    float c_chord_atk, c_solo_atk, c_pick, c_vib, c_atk_burst, c_atk_scoop, c_atk_decay, c_symp, c_fade, c_atk_rise, c_strike;
+    float c_chord_atk, c_solo_atk, c_pick, c_vib, c_atk_burst, c_atk_scoop, c_atk_decay, c_symp, c_fade, c_atk_rise, c_strike, c_mainoff;
 
     trem_hz = 0.02f * fm_exp2f(par_tgt.trem_rate * 5.3219f);   /* 0.02..0.8 Hz: very slow swell only */
     /* generative evolution, once per block (timescales are seconds-to-minutes):
@@ -1190,6 +1287,7 @@ void drone_render(float *lr, uint32_t n)
     c_solo_atk = tau_coeff(sp->atk_tau);
     c_pick = tau_coeff(CHORD_ATK[chord_inst].burst_tau);
     c_strike = tau_coeff(0.30f);
+    c_mainoff = tau_coeff(0.06f);
     c_vib = lp_coeff(0.25f);
     c_atk_burst = tau_coeff(sa->burst_tau);
     c_atk_scoop = tau_coeff(sa->scoop_tau);
@@ -1271,6 +1369,7 @@ void drone_render(float *lr, uint32_t n)
             solo_vib_env += (1.0f - solo_vib_env) * c_vib;
         pick_env += (0.0f - pick_env) * c_pick;
         strike_env += (0.0f - strike_env) * c_strike;
+        main_gain += (main_gain_tgt - main_gain) * c_mainoff;
         atk_burst += (0.0f - atk_burst) * c_atk_burst;
         atk_burst2 += (1.0f - atk_burst2) * c_atk_rise;
         atk_scoop += (0.0f - atk_scoop) * c_atk_scoop;
@@ -1402,6 +1501,7 @@ void drone_render(float *lr, uint32_t n)
                     ssum += sp->noise * 0.15f * solo_env * rng_noise();
                 ssum = form_apply(ssum) * solo_env * am_gain * solo_swell * dec_mul * (1.0f + jit_a) * fade_so;
             }
+            ssum *= main_gain;   /* released main voice (ring-out goes through the tail below) */
             atk_samp_so = atkplay_next(&atk_so) * solo_swell * fade_so;   /* real recorded attack transient over the sustain */
             ssum += tail_next(c_solo_lp, c_tail) * solo_swell * fade_so;   /* previous note ringing under the new one */
         }
