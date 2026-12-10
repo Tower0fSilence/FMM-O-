@@ -1613,7 +1613,7 @@ void drone_render(float *lr, uint32_t n)
         /* per-section amps (shared GAIN/DISTORTION recipe, own sag + clip),
          * each into its OWN cabinet IR, summed after the cabinets */
         {
-            float pre = (0.25f + 2.5f * par.gain) * (0.5f + 4.5f * par.dist) * env_well;   /* gentler saturation so instrument spectra survive */
+            float pre = (0.25f + 2.5f * par.gain) * (0.35f + 2.6f * par.dist) * env_well;   /* gentler saturation so instrument spectra survive (hardware report v0.1.x: everything extremely saturated through the unit's own amp/speaker - the old (0.5+4.5d) factor pushed ~7x into the tanh knee by default) */
             float xc = (sum * cp->drive * gen_drv_mult
                       + atk_samp_ch * CHORD_ATK_PRE[chord_inst] * cp->drive * gen_drv_mult
                       + par.chord_vol * fade_ch * cp->noise * 0.20f * pick_env * rng_noise()

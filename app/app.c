@@ -200,7 +200,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     }
     midi_in();
     drone_render(buf, n);
-    gain = (float)master_q12 / 4096.0f * 7000000.0f;
+    gain = (float)master_q12 / 4096.0f * 4200000.0f;   /* headroom on hardware: the old 7.0e6 drove the DAC/speaker into clipping at normal MASTER positions (extremely saturated on device, fine in emu monitoring) */
     for (i = 0; i < n; i++) {
         lr[2 * i] = (int32_t)(buf[2 * i] * gain);
         lr[2 * i + 1] = (int32_t)(buf[2 * i + 1] * gain);
