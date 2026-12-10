@@ -815,6 +815,18 @@ three taps away. HOME button now goes to the home page and unmutes
 (press again on home to reset structure+fundamental). Host suite
 updated (102 checks).
 
+Sixteenth round (user report: LIFE METAL ≈ E.GUITAR, FUZZ ≈ SUNN
+GTR; home page must stay minimal): pairs separated structurally —
+LIFE goes clean/bright/slow-swell (drive 0.25, post-LP 4200,
+detune 1.5, soft attack) vs E.GUITAR dark crunchy instant
+(drive 0.85, post-LP 1900); SUNN GTR dark slow bloom wall
+(drive 0.5, post-LP 900, tau 1.3 s swell, wide detune) vs FUZZ GTR
+squared sub-heavy grind (drive 2.6, sub 1.5, tight detune).
+SUNN/LIFE bloom envelopes reset on chord change and timbre switch.
+Measured steady bands: LIFE hi 0.009 vs EGTR 0.003, FUZZ low 0.31
+vs SUNN hi 0.001. Home-page CH/SO CAB indicator lines removed at
+user request (home page stays minimal always: names + figures).
+
 ## Sources
 
 - Guitar World, Sunn O))) gear interview (drop A, Travis Bean, RAT/Life Pedal, Model T wall) — guitarworld.com/artists/guitarists/sunn-o-stephen-omalley-greg-anderson

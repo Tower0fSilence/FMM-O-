@@ -124,15 +124,15 @@ typedef struct {
 
 static const prof_t CHORD_PROF[DRONE_NCHORD_INST] = {
     /* lp, drive, det, wave, atk_tau, atk_start, sub, vib_c, vib_hz, noise(pick), am_d, am_hz, formants... */
-    {2200, 0.45f, 1.00f, WV_SAW,      0.12f, 0.85f, 1.00f, 0, 5, 0.30f, 0, 0, 1000, 0, 1, 1000, 0, 1},   /* E.GUITAR: RAT-into-clean-amp edge breakup (headroom for the strike) */
+    {1900, 0.85f, 1.00f, WV_SAW,      0.08f, 0.90f, 1.00f, 0, 5, 0.30f, 0, 0, 1000, 0, 1, 1000, 0, 1},   /* E.GUITAR: RAT crunch, dark+fast (vs LIFE clean/slow) */
     {550,  0.90f, 0.45f, WV_SINE_SAW, 0.12f, 0.80f, 1.45f, 0, 5, 0.15f, 0, 0, 1000, 0, 1, 1000, 0, 1},
     {650,  0.75f, 1.60f, WV_TRI,      2.20f, 0.12f, 0.70f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},
-    {1050, 0.65f, 1.10f, WV_SAW,      0.90f, 0.45f, 1.00f, 0, 5, 0.18f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* SUNN GTR: pushed Model T wall (dark, tone rolled off), slow bloom */
-    {850,  1.60f, 0.80f, WV_SQUARE,   0.15f, 0.85f, 1.25f, 0, 5, 0.25f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* FUZZ GTR: FZ-2-style pedal fuzz into amp (the one squared timbre), sub-heavy */
+    {1050, 0.50f, 1.40f, WV_SAW,      1.30f, 0.30f, 1.00f, 0, 5, 0.18f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* SUNN GTR: dark feedback wall, wide beating, very slow bloom (vs FUZZ squared grind) */
+    {850,  2.60f, 0.50f, WV_SQUARE,   0.15f, 0.85f, 1.50f, 0, 5, 0.25f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* FUZZ GTR: FZ-2 grind - squared, tight detune, sub-heavy (vs SUNN bloom wall) */
     {750,  0.70f, 2.00f, WV_TRI,      2.20f, 0.05f, 0.90f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* SHO PAD: aitake breath, te-utsuri slow */
     {850,  0.80f, 1.30f, WV_TRI,      1.60f, 0.20f, 0.95f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* ORG PAD: endless organ/mellotron chords */
     {4200, 0.80f, 1.00f, WV_SAW,      0.04f, 0.85f, 1.05f, 0, 5, 0.35f, 0.32f, 11.0f, 1000, 0, 1, 1000, 0, 1},  /* BLACK ONE: bright driven amp (not squared), instant strike, 11 Hz tremolo AM */
-    {2800, 0.35f, 1.10f, WV_SAW,      0.55f, 0.55f, 1.00f, 0, 5, 0.15f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* LIFE METAL (2019): clean Model T headroom (Albini dynamics), feedback bloom */
+    {2800, 0.25f, 1.50f, WV_SAW,      0.55f, 0.35f, 1.00f, 0, 5, 0.15f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* LIFE METAL (2019): clean bright headroom stack, wide shimmer, swell bloom (vs EGTR crunch) */
 };
 static const prof_t SOLO_PROF[DRONE_NSOLO_INST] = {
     {5000, 1.00f, 0.00f, WV_SAW, 0.05f, 0.92f, 1.00f, 0, 5.5f, 0.00f, 0.00f, 0, 900, 0, 1, 3200, 0, 1},   /* E.GUITAR: clean factory base */
@@ -361,7 +361,7 @@ static const int8_t CHORD_ATKFAM[DRONE_NCHORD_INST] = {
     -1, -1, ATK_FAM_PICK, ATK_FAM_PICK,
 };  /* E.GUITAR E.BASS PAD SUNN GTR FUZZ GTR / SHO PAD ORG PAD BLACK ONE LIFE METAL */
 static const float CHORD_ATKGAIN[DRONE_NCHORD_INST] = {
-    5.00f, 5.00f, 0.0f, 2.00f, 5.00f, 0.0f, 0.0f, 5.00f, 4.50f,
+    5.00f, 5.00f, 0.0f, 1.20f, 5.00f, 0.0f, 0.0f, 5.00f, 2.00f,
 };
 /* attack-sample routing per timbre: PRE saturates with the drone (timbre
  * character), POST rides the final clip (peak). Guitar timbres are PRE-only:
@@ -369,7 +369,7 @@ static const float CHORD_ATKGAIN[DRONE_NCHORD_INST] = {
  * the driven drone, out of place (user-verified). E.BASS keeps its liked
  * all-POST routing (its timbre is clean), pads have no attack sample. */
 static const float CHORD_ATK_PRE[DRONE_NCHORD_INST] = {
-    6.0f, 0.0f, 0.0f, 4.5f, 7.0f, 0.0f, 0.0f, 6.5f, 4.5f,
+    6.0f, 0.0f, 0.0f, 4.5f, 7.0f, 0.0f, 0.0f, 6.5f, 3.0f,
 };   /* strike drives the amp into momentary breakup (the crack), drone sits below the ceiling */
 static const float CHORD_ATK_POST[DRONE_NCHORD_INST] = {
     0.0f, 1.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
@@ -389,13 +389,13 @@ static const float CHORD_ATK_POST2[DRONE_NCHORD_INST] = {
 /* per-timbre post-clip loudness compensation (clean timbres sit lower on the
  * tanh curve by design; this keeps perceived levels comparable) */
 static const float CHORD_POSTGAIN[DRONE_NCHORD_INST] = {
-    1.50f, 1.0f, 1.0f, 1.30f, 1.0f, 1.0f, 1.0f, 1.35f, 1.60f,
+    1.35f, 1.0f, 1.0f, 1.40f, 1.0f, 1.0f, 1.0f, 1.35f, 1.75f,
 };
 /* per-timbre post-clip lowpass (Hz, 0 = bypass): pre-clip shaping is erased
  * by the tanh ceiling at default gain, so guitar timbres are differentiated
  * after the final clip. E.BASS/PAD/SHO/ORG bypass (liked as-is). */
 static const float CHORD_POSTLP[DRONE_NCHORD_INST] = {
-    2400.0f, 0.0f, 0.0f, 1400.0f, 1600.0f, 0.0f, 0.0f, 5200.0f, 3000.0f,
+    1900.0f, 0.0f, 0.0f, 900.0f, 1100.0f, 0.0f, 0.0f, 5200.0f, 4200.0f,
 };
 typedef struct { float pos, rate, gain, prev, age, rt_fade, delay, tb, f_tb, f_peak, f_fade; int fam; uint8_t on; } atkplay_t;
 static atkplay_t atk_so, atk_ch[4];   /* solo player + one chord-strike player per chord voice */
@@ -802,8 +802,8 @@ static void chord_retarget(void)   /* fundamental or structure changed: fresh at
      * old one still drones (amp/feedback sustain, voices morph by glide).
      * No envelope reset and no palm-mute duck for guitar/bass timbres -
      * both read as ducking. Pads keep their slow bloom reset. */
-    if (chord_is_pad())
-        chord_env = CHORD_PROF[chord_inst].atk_start;
+    if (chord_is_pad() || chord_inst == 3 || chord_inst == 8)
+        chord_env = CHORD_PROF[chord_inst].atk_start;   /* bloom timbres (pads, SUNN GTR, LIFE METAL) swell per change */
     pick_env = CHORD_ATK[chord_inst].burst * (0.85f + 0.3f * rand01());
     if (!chord_is_pad() && chord_inst != 1)
         strike_env = 1.0f;   /* picked-chord bloom (guitars; E.BASS/pads unchanged) */
@@ -1048,8 +1048,8 @@ void drone_set_cab_solo(int idx)   /* solo-section cabinet IR */
 void drone_set_chord_inst(int idx)
 {
     chord_inst = ((idx % DRONE_NCHORD_INST) + DRONE_NCHORD_INST) % DRONE_NCHORD_INST;
-    if (chord_is_pad())
-        chord_env = CHORD_PROF[chord_inst].atk_start;
+    if (chord_is_pad() || chord_inst == 3 || chord_inst == 8)
+        chord_env = CHORD_PROF[chord_inst].atk_start;   /* bloom timbres (pads, SUNN GTR, LIFE METAL) swell per change */
     pick_env = CHORD_ATK[chord_inst].burst * (0.85f + 0.3f * rand01());
     if (!chord_is_pad() && chord_inst != 1)
         strike_env = 1.0f;
