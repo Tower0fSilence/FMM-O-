@@ -892,7 +892,10 @@ doom tone): the KS pluck decayed −11 dB into its steady window
 decay-to 0.97 plateau = fuzz compression wall), factory drive up
 (panel 110), LP ~2500, mid formant boost (EW mids rule). Measured:
 steady −23.5 dBFS (was −35.5), crest 1.78 (fuzz-compressed, was
-3.58 pluck-like), bands low/mid/high 0.35/0.51/0.136.
+3.58 pluck-like), bands low/mid/high 0.35/0.51/0.136. Follow-up
+(thin/high-pitched report): register dropped an octave to riff
+range (offset −12) and darkened (LP ~900, low formant 350 Hz,
+wide detune) — high-band share 0.136→0.014, low share 0.47.
 
 ## Sources
 

@@ -65,7 +65,7 @@ static const float CHORD_GAIN[5] = {0.75f, 0.55f, 0.55f, 0.42f, 0.34f};
  * fixed B3 key base (bass family down an octave, hichiriki/ryuteki up one). */
 static const int8_t SOLO_SEMI_OFF[DRONE_NSOLO_INST] = {
     0, -12, -12, -6, -12, -12, 0,    /* E.GUITAR E.BASS CELLO BAR.SAX GROWL BASSOON SUNN BOW (sax: actual bari register) */
-    0, 0, 0, -12, 12,               /* TREM PICK FUZZ DOOM ORGAN SITAR SCREAM (sitar: actual main register) */
+    0, -12, 0, -12, 12,             /* TREM PICK FUZZ DOOM ORGAN SITAR SCREAM (fuzz doom: riff register, not lead) */
     12, 0,                           /* ANGEL CHOIR (soprano register) ETHEREAL */
 };
 /* Karplus-Strong plucked voices: excitation brightness (finger dark -> pick bright)
@@ -156,7 +156,7 @@ static const prof_t SOLO_PROF[DRONE_NSOLO_INST] = {
     {5000, 1.00f, 0.00f, WV_SAW, 0.22f, 0.12f, 0.80f, 0, 4.8f, 0.00f, 0.00f, 5.0f, 600, 0, 1, 1400, 0, 1},   /* BASSOON: saw reed through nasal formants (factory panels), slow breath AM */
     {5000, 1.00f, 0.00f, WV_SAW, 0.80f, 0.08f, 0.90f, 0, 4.5f, 0.00f, 0.00f, 0, 1200, 0, 1, 1000, 0, 1},   /* SUNN BOW: clean factory base */
     {5000, 1.00f, 0.00f, WV_SAW, 0.06f, 0.90f, 1.00f, 0, 5.5f, 0.00f, 0.00f, 11, 1000, 0, 1, 1000, 0, 1},   /* TREM PICK: clean factory base */
-    {5000, 1.00f, 0.00f, WV_SQUARE, 0.08f, 0.85f, 1.10f, 0, 5.0f, 0.00f, 0.00f, 19, 700, 0, 1, 1800, 0, 1},   /* FUZZ DOOM: clean factory base */
+    {5000, 1.00f, 0.00f, WV_SQUARE, 0.08f, 0.85f, 1.10f, 0, 5.0f, 0.00f, 0.00f, 19, 350, 0, 1, 1800, 0, 1},   /* FUZZ DOOM: low formant 350 (factory panels: dark LP, wide detune) */
     {5000, 1.00f, 0.00f, WV_SINE_SAW, 0.30f, 0.15f, 0.85f, 0, 4.0f, 0.00f, 0.00f, 0, 500, 0, 1, 2800, 0, 1},   /* ORGAN: clean factory base */
     {5000, 1.00f, 0.00f, WV_SAW, 0.04f, 0.90f, 0.70f, 0, 5.0f, 0.00f, 0.00f, 9, 2800, 0, 1, 4200, 0, 1},   /* SITAR: clean factory base */
     {5000, 1.00f, 0.00f, WV_SAW_SQUARE, 0.30f, 0.25f, 0.70f, 0, 6.5f, 0.00f, 0.00f, 53, 2600, 0, 1, 3400, 0, 1},   /* SCREAM: clean factory base (formant/noise voiced) */
