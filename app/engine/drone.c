@@ -350,7 +350,7 @@ static const float CHORD_ATK_SAT[DRONE_NCHORD_INST] = {
     6.0f, 0.0f, 0.0f, 10.0f, 14.0f, 0.0f, 0.0f, 10.0f, 4.0f,
 };
 static const float CHORD_ATK_POST2[DRONE_NCHORD_INST] = {
-    0.90f, 0.0f, 0.0f, 0.85f, 0.85f, 0.0f, 0.0f, 0.90f, 0.85f,
+    0.75f, 0.0f, 0.0f, 0.70f, 0.70f, 0.0f, 0.0f, 0.75f, 0.70f,
 };
 /* per-timbre post-clip lowpass (Hz, 0 = bypass): pre-clip shaping is erased
  * by the tanh ceiling at default gain, so guitar timbres are differentiated
@@ -358,7 +358,7 @@ static const float CHORD_ATK_POST2[DRONE_NCHORD_INST] = {
 static const float CHORD_POSTLP[DRONE_NCHORD_INST] = {
     2400.0f, 0.0f, 0.0f, 750.0f, 900.0f, 0.0f, 0.0f, 5200.0f, 3000.0f,
 };
-typedef struct { float pos, rate, gain, prev, age, rt_fade, delay; int fam; uint8_t on; } atkplay_t;
+typedef struct { float pos, rate, gain, prev, age, rt_fade, delay, tb; int fam; uint8_t on; } atkplay_t;
 static atkplay_t atk_so, atk_ch[4];   /* solo player + one chord-strike player per chord voice */
 static const float CHORD_ATKW[4] = {0.80f, 0.65f, 0.55f, 0.45f};   /* per-voice strike weights (root loudest) */
 static void atk_trigger(atkplay_t *p, int fam, float target_midi, float gain)
@@ -381,6 +381,7 @@ static void atk_trigger(atkplay_t *p, int fam, float target_midi, float gain)
     p->prev = 0.0f;
     p->age = 0.0f;
     p->delay = 0.0f;
+    p->tb = 1.0f;
     p->rate = rate * (0.995f + 0.01f * rand01());   /* small round-robin humanisation */
     p->gain = gain * (0.85f + 0.3f * rand01());
     p->on = 1;
@@ -410,7 +411,7 @@ static float atkplay_next(atkplay_t *p)
      * smeared the pick snap, and the saturating amp masks plain level boosts. */
     if (p->fam == ATK_FAM_PICK || p->fam == ATK_FAM_BASS || p->fam == ATK_FAM_HARP) {
         v += 2.0f * (v - p->prev);
-        v *= 1.0f + 4.0f * fm_exp2f(-p->pos * 0.0131f);
+        v *= 1.0f + 4.0f * p->tb * fm_exp2f(-p->pos * 0.0131f);
     } else
         v *= 1.0f + 0.8f * fm_exp2f(-p->pos * 0.004f);
     p->prev = (float)f->data[i0] * (1.0f - frac) + (float)f->data[i0 + 1u] * frac;
@@ -425,7 +426,7 @@ static float atkplay_next(atkplay_t *p)
             return 0.0f;
         }
         v *= 0.5f + 0.5f * fm_cosf(t * 3.14159265f);
-        v *= 1.0f + 2.5f * fm_exp2f(-p->age * 0.0005f);   /* pronounced strike peak in the first ~80 ms, then the crossfade takes over */
+        v *= 1.0f + 1.4f * fm_exp2f(-p->age * 0.0005f);   /* strike peak in the first ~80 ms (gentler: no dropped-object thud), then the crossfade takes over */
     }
     p->age += 1.0f;
     return v * (p->gain * (1.0f / 32768.0f));
@@ -683,7 +684,9 @@ void drone_init(void)
     { int cv; for (cv = 0; cv < 4; cv++) { atk_ch[cv].on = 0; atk_ch[cv].fam = -1; } }
     { int cv; for (cv = 0; cv < 4; cv++) {   /* boot chord gets its per-voice strike too */
         atk_trigger(&atk_ch[cv], CHORD_ATKFAM[chord_inst], chord_target_semi(cv + 1, 0.0f), CHORD_ATKGAIN[chord_inst]);
-        atk_ch[cv].rt_fade = 39690.0f;   /* 0.9 s raised-cosine crossfade into the drone */
+        if (atk_ch[cv].on)
+            atk_ch[cv].rt_fade = (float)ATK_FAM[atk_ch[cv].fam].len * 0.85f / atk_ch[cv].rate;   /* fade completes before the slice ends: no step down to drone-only */
+        atk_ch[cv].tb = 0.45f;   /* gentler transient shaping at chord stretch rates (no thud) */
         atk_ch[cv].delay = (float)cv * 260.0f + rand01() * 120.0f;
     } }
     gen_ph[0] = gen_ph[1] = gen_ph[2] = 0.0f;
@@ -718,7 +721,9 @@ static void chord_atk_trigger(void)   /* chord strike: one recorded transient pe
     for (cv = 0; cv < 4; cv++) {
         if (cv < n) {
             atk_trigger(&atk_ch[cv], CHORD_ATKFAM[chord_inst], chord_target_semi(cv + 1, 0.0f), CHORD_ATKGAIN[chord_inst]);
-            atk_ch[cv].rt_fade = 39690.0f;   /* crossfade layer: stretched samples blend into the drone already sounding */
+            if (atk_ch[cv].on)
+                atk_ch[cv].rt_fade = (float)ATK_FAM[atk_ch[cv].fam].len * 0.85f / atk_ch[cv].rate;   /* per-voice: stretched samples blend into the drone, fade done before slice end */
+            atk_ch[cv].tb = 0.45f;
             atk_ch[cv].delay = (float)cv * 260.0f + rand01() * 120.0f;
         } else
             atk_ch[cv].on = 0;
@@ -1231,6 +1236,11 @@ void drone_render(float *lr, uint32_t n)
                 sum += CHORD_GAIN[v] * chord_v[v].lp * bow_gain_v[v] * ((v >= 3) ? gen_g34 : 1.0f);
         }
         sum *= chord_env * par.chord_vol * fade_ch;   /* strike-and-ring: no palm-mute duck (Sunn O))) records never choke the chord) */       /* SELECT knob: chord section level (incl. reverb tap) */
+        if (atk_ch[0].on && atk_ch[0].rt_fade > 0.0f) {   /* complementary crossfade: drone swells in as the strike sample fades out */
+            float xf_t = atk_ch[0].age / atk_ch[0].rt_fade;
+            if (xf_t < 1.0f)
+                sum *= 1.0f - 0.35f * (0.5f + 0.5f * fm_cosf(xf_t * 3.14159265f));
+        }
         sub_sine *= chord_env * par.chord_vol * fade_ch;
         atk_samp_ch = 0.0f;
         for (v = 0; v < 4; v++)
@@ -1329,7 +1339,8 @@ void drone_render(float *lr, uint32_t n)
             float xs = (par.solo_vol * ssum * sp->drive) * pre;
             float yc = soft_clip(xc * 0.85f), ys = soft_clip(xs * 0.85f);
             float a;
-            a = yc < 0.0f ? -yc : yc;
+            { float ysag = soft_clip(sum * cp->drive * gen_drv_mult * pre * 0.85f);
+              a = ysag < 0.0f ? -ysag : ysag; }   /* sag follows the drone only: the strike must not duck it for ~1 s after landing */
             sag += (a - sag) * ((a > sag) ? c_sag_a : c_sag_r);
             a = ys < 0.0f ? -ys : ys;
             sag_so += (a - sag_so) * ((a > sag_so) ? c_sag_a : c_sag_r);

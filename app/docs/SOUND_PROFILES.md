@@ -662,6 +662,24 @@ about. Measured: attack window crest ~2.0 (saturated, vs dry spike),
 5 ms peaks +5 dB over steady drone decaying into it; E.BASS attack
 unchanged (+4.8 dB, clean timbre as liked). Peaks ≤0.19 FS.
 
+Ninth round (user report: better, but the crossfade still sounds
+like something dropped to the floor, then the drone separately):
+measured envelopes showed the actual mechanism — per-voice slices
+end at different real times (0.45–1.2 s by rate) while the cosine
+crossfade was still at ~40%, so the sample stopped audibly and the
+quieter drone continued alone; additionally the strike drove the
+sag follower, ducking the drone for ~1 s after landing. Fixes:
+per-voice crossfade duration = 85% of that voice's stretched slice
+life (fade completes before the slice ends, gain reaches exactly 0
+while the slice is still sounding); sag now follows the drone-only
+signal; complementary drone swell (drone −35% at the strike,
+recovering cosine-wise as the sample fades); gentler transient
+shaping on chord players (tb 0.45, peak boost 2.5→1.4, POST2 down).
+Measured: fundamental-change envelope now decays smoothly from the
+strike bloom to the steady drone with no step at any slice end
+(largest 50 ms hop step ~2.6 dB, within bow-AM wander); boot settles
+the same way. Peaks ≤0.19 FS, muted still digital silence.
+
 ## Sources
 
 - Guitar World, Sunn O))) gear interview (drop A, Travis Bean, RAT/Life Pedal, Model T wall) — guitarworld.com/artists/guitarists/sunn-o-stephen-omalley-greg-anderson
