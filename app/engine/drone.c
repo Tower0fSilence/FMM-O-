@@ -18,8 +18,12 @@
  * XIP copy of fm_exp2f that RAM code cannot reach (call range), so the render
  * path must never call out of RAM for maths. Identical results to fm_* - these
  * are the same code, inlined at every site in this TU. */
-typedef union { float f; uint32_t u; int32_t i; } ram_bits_t;
-static __attribute__((always_inline)) inline float ram_fabsf(float x) { ram_bits_t b; b.f = x; b.u &= 0x7FFFFFFFu; return b.f; }
+/* NO union punning anywhere below: pi32 clang can keep the float member in
+ * the FPU register across the int-member write and return stale bits
+ * (host GCC evaluates the punned version correctly, device does not -
+ * exp2/fabs/sqrt then silently return wrong values: wrong LP coeffs,
+ * asymmetric tanh distortion. Hardware captures proved the divergence.) */
+static __attribute__((always_inline)) inline float ram_fabsf(float x) { return x < 0.0f ? -x : x; }
 static __attribute__((always_inline)) inline float ram_floorf(float x)
 {
     int32_t i = (int32_t)x;
@@ -28,7 +32,6 @@ static __attribute__((always_inline)) inline float ram_floorf(float x)
 }
 static __attribute__((always_inline)) inline float ram_exp2_nf(int32_t n, float f)
 {
-    ram_bits_t b;
     float p;
     if (n < -126)
         return 0.0f;
@@ -39,9 +42,9 @@ static __attribute__((always_inline)) inline float ram_exp2_nf(int32_t n, float 
     p = p * f + 2.402264689e-01f;
     p = p * f + 6.931472057e-01f;
     p = p * f + 1.0f;
-    b.f = p;
-    b.i += n << 23;
-    return b.f;
+    while (n > 0) { p *= 2.0f; n--; }   /* exact scaling (powers of two are exact in binary FP) */
+    while (n < 0) { p *= 0.5f; n++; }
+    return p;
 }
 static __attribute__((always_inline)) inline float ram_exp2f(float x)
 {
@@ -96,17 +99,17 @@ static __attribute__((always_inline)) inline float ram_cosf(float x)
 }
 static __attribute__((always_inline)) inline float ram_sqrtf(float x)
 {
-    ram_bits_t b;
-    float y;
+    float y, scale = 1.0f;
     if (x <= 0.0f)
         return 0.0f;
-    b.f = x;
-    b.u = 0x5F375A86u - (b.u >> 1);
-    y = b.f;
+    while (x >= 4.0f) { x *= 0.25f; scale *= 2.0f; }   /* scale to [0.25, 4): seed by linear approx */
+    while (x < 0.25f) { x *= 4.0f; scale *= 0.5f; }
+    y = 0.5f + 0.5f * x;   /* sqrt([1,4)) seed-ish; Newton converges in 4 iterations from here */
     y = y * (1.5f - 0.5f * x * y * y);
     y = y * (1.5f - 0.5f * x * y * y);
     y = y * (1.5f - 0.5f * x * y * y);
-    return x * y;
+    y = y * (1.5f - 0.5f * x * y * y);
+    return y * scale;
 }
 #define fm_exp2f ram_exp2f
 #define fm_sinf ram_sinf

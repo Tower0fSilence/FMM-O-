@@ -50,9 +50,31 @@ static volatile uint8_t panicked;
 
 static const char *const REV_NAME[4] = {"OFF", "SUBTLE", "MORE", "BIG"};
 static const uint8_t REV_KNOB[4] = {0, 38, 76, 127};   /* ARP reverb presets on the FX-page knob scale */
+static float app_exp2f(float x)   /* punning-free 2^x (fm_exp2f's union bit-trick miscompiles on pi32 clang: FB TIME was stuck ~30-45 s on hardware) */
+{
+    int32_t n;
+    float p, f;
+    if (x < -126.0f)
+        return 0.0f;
+    if (x > 127.0f)
+        x = 127.0f;
+    n = (int32_t)(x >= 0.0f ? x + 0.5f : x - 0.5f);
+    f = x - (float)n;
+    if (n < 0 && f > 0.0f) { n--; f -= 1.0f; }   /* floor for negatives (round-half-away adjusted) */
+    p = 1.534580891e-04f;
+    p = p * f + 1.339993158e-03f;
+    p = p * f + 9.618488972e-03f;
+    p = p * f + 5.550328776e-02f;
+    p = p * f + 2.402264689e-01f;
+    p = p * f + 6.931472057e-01f;
+    p = p * f + 1.0f;
+    while (n > 0) { p *= 2.0f; n--; }
+    while (n < 0) { p *= 0.5f; n++; }
+    return p;
+}
 static float fb_time_of(uint8_t knob)   /* K2: 0..127 -> 30..480 s feedback fade-in */
 {
-    return 30.0f * fm_exp2f((float)knob / 127.0f * 4.0f);
+    return 30.0f * app_exp2f((float)knob / 127.0f * 4.0f);
 }
 
 static int32_t clampi(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }
