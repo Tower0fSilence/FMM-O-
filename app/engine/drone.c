@@ -42,7 +42,7 @@ static const int8_t STRUCT_OFF[DRONE_NSTRUCT][4] = {
     {0, 2, 7, 12}, {0, 2, 4, 9}, {0, 1, 7, 10}, {0, 1, 2, 5},
 };
 /* per-chord-timbre playback offset on the shared sample (E.BASS plays it an octave down) */
-static const int8_t CHORD_INST_OFF[DRONE_NCHORD_INST] = {0, -12, 0, 0, 0, 0, 0, 0, 0};
+static const int8_t CHORD_INST_OFF[DRONE_NCHORD_INST] = {0, -12, 12, -12, 0, 0, 12, 0, 12};   /* per-timbre register: shifts the whole spectrum between timbres (EGTR/FUZZ/SHO/BLACK at pitch, EBASS/SUNN down, PAD/ORG/LIFE up) */
 static const float CHORD_GAIN[5] = {0.75f, 0.55f, 0.55f, 0.42f, 0.34f};
 static const float SOLO_GAIN[3] = {0.0f, 0.50f, 0.50f};   /* solo tones carry no sub octave (v0 silenced) */
 /* Each solo instrument plays in its own register: semitone offset on the
@@ -124,15 +124,15 @@ typedef struct {
 
 static const prof_t CHORD_PROF[DRONE_NCHORD_INST] = {
     /* lp, drive, det, wave, atk_tau, atk_start, sub, vib_c, vib_hz, noise(pick), am_d, am_hz, formants... */
-    {1900, 0.85f, 1.00f, WV_SAW,      0.08f, 0.90f, 1.00f, 0, 5, 0.30f, 0, 0, 1000, 0, 1, 1000, 0, 1},   /* E.GUITAR: RAT crunch, dark+fast (vs LIFE clean/slow) */
+    {3800, 3.00f, 1.00f, WV_SAW,      0.08f, 0.90f, 1.00f, 0, 5, 0.30f, 0, 0, 600, 12, 1.0f, 2500, 12, 1.2f},   /* E.GUITAR: RAT crunch, 600 Hz presence body (vs LIFE clean/slow) */
     {550,  0.90f, 0.45f, WV_SINE_SAW, 0.12f, 0.80f, 1.45f, 0, 5, 0.15f, 0, 0, 1000, 0, 1, 1000, 0, 1},
-    {650,  0.75f, 1.60f, WV_TRI,      2.20f, 0.12f, 0.70f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},
-    {1050, 0.50f, 1.40f, WV_SAW,      1.30f, 0.30f, 1.00f, 0, 5, 0.18f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* SUNN GTR: dark feedback wall, wide beating, very slow bloom (vs FUZZ squared grind) */
-    {850,  2.60f, 0.50f, WV_SQUARE,   0.15f, 0.85f, 1.50f, 0, 5, 0.25f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* FUZZ GTR: FZ-2 grind - squared, tight detune, sub-heavy (vs SUNN bloom wall) */
+    {200,  0.40f, 2.20f, WV_TRI,      2.20f, 0.12f, 1.60f, 0, 5, 0.00f, 0, 0, 350, 10, 1.0f, 140, -6, 1.0f},   /* PAD: mid-low pad (formant 350 up / 140 down), sub-heavy */
+    {120,  0.50f, 1.40f, WV_SAW,      1.30f, 0.30f, 1.00f, 0, 5, 0.18f, 0, 0, 70, 12, 0.7f, 220, -14, 1.0f},  /* SUNN GTR: sub-band wall (formant boost 70 / cut 220), wide beating, slow bloom */
+    {180,  3.40f, 0.50f, WV_SQUARE,   0.15f, 0.85f, 1.50f, 0, 5, 0.25f, 0, 0, 140, 8, 1.0f, 350, -14, 1.0f},  /* FUZZ GTR: FZ-2 grind pushed low (voice LP 180 + formant 140 up / 350 cut) */
     {750,  0.70f, 2.00f, WV_TRI,      2.20f, 0.05f, 0.90f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* SHO PAD: aitake breath, te-utsuri slow */
-    {850,  0.80f, 1.30f, WV_TRI,      1.60f, 0.20f, 0.95f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* ORG PAD: endless organ/mellotron chords */
-    {4200, 0.80f, 1.00f, WV_SAW,      0.04f, 0.85f, 1.05f, 0, 5, 0.35f, 0.32f, 11.0f, 1000, 0, 1, 1000, 0, 1},  /* BLACK ONE: bright driven amp (not squared), instant strike, 11 Hz tremolo AM */
-    {2800, 0.25f, 1.50f, WV_SAW,      0.55f, 0.35f, 1.00f, 0, 5, 0.15f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* LIFE METAL (2019): clean bright headroom stack, wide shimmer, swell bloom (vs EGTR crunch) */
+    {1600, 0.55f, 1.30f, WV_TRI,      1.60f, 0.20f, 0.95f, 0, 5, 0.00f, 0, 0, 800, 5, 1.0f, 1600, 5, 1.0f},  /* ORG PAD: organ harmonic formants 800/1600 */
+    {5000, 2.60f, 1.00f, WV_SAW,      0.04f, 0.85f, 1.05f, 0, 5, 0.35f, 0.32f, 11.0f, 300, -8, 1.0f, 4500, 12, 1.2f},  /* BLACK ONE: peak cut at 300 lifts relative highs (presence formant+drive), instant strike, 11 Hz tremolo AM */
+    {2800, 0.90f, 1.50f, WV_SAW,      0.55f, 0.35f, 1.00f, 0, 5, 0.15f, 0, 0, 500, 8, 1.0f, 2500, 0, 1.0f},  /* LIFE METAL (2019): clean bright headroom, swell bloom */
 };
 static const prof_t SOLO_PROF[DRONE_NSOLO_INST] = {
     {5000, 1.00f, 0.00f, WV_SAW, 0.05f, 0.92f, 1.00f, 0, 5.5f, 0.00f, 0.00f, 0, 900, 0, 1, 3200, 0, 1},   /* E.GUITAR: clean factory base */
@@ -395,7 +395,7 @@ static const float CHORD_POSTGAIN[DRONE_NCHORD_INST] = {
  * by the tanh ceiling at default gain, so guitar timbres are differentiated
  * after the final clip. E.BASS/PAD/SHO/ORG bypass (liked as-is). */
 static const float CHORD_POSTLP[DRONE_NCHORD_INST] = {
-    1900.0f, 0.0f, 0.0f, 900.0f, 1100.0f, 0.0f, 0.0f, 5200.0f, 4200.0f,
+    5000.0f, 0.0f, 0.0f, 300.0f, 220.0f, 0.0f, 0.0f, 6000.0f, 6000.0f,
 };
 typedef struct { float pos, rate, gain, prev, age, rt_fade, delay, tb, f_tb, f_peak, f_fade; int fam; uint8_t on; } atkplay_t;
 static atkplay_t atk_so, atk_ch[4];   /* solo player + one chord-strike player per chord voice */
@@ -578,6 +578,40 @@ static void form_set(const prof_t *p)
     form_bq[1] = bq_peak(p->f2_hz, p->f2_db, p->f2_q);
     for (s = 0; s < 2; s++)
         form_st[s][0] = form_st[s][1] = form_st[s][2] = form_st[s][3] = 0.0f;
+}
+
+/* chord formant stage: per-timbre peaking pair on the chord sum (the prof
+ * f1/f2 fields, unused until now for chords) - moves each timbre's spectral
+ * centre of mass apart, which LP/drive alone cannot do to a shared source */
+static biquad_t chf_bq[2];
+static float chf_st[2][4];
+static int chf_inst = -1;
+static void chf_set(const prof_t *p)
+{
+    int s;
+    for (s = 0; s < 2; s++) {
+        float hz = s ? p->f2_hz : p->f1_hz, db = s ? p->f2_db : p->f1_db, q = s ? p->f2_q : p->f1_q;
+        float A = fm_exp2f(db * 0.0830952f), w = 6.2831853f * hz / DRONE_SR;
+        float al = fm_sinf(w) / (2.0f * q), c = fm_cosf(w), a0 = 1.0f + al / A;
+        biquad_t b;
+        b.b0 = (1.0f + al * A) / a0; b.b1 = (-2.0f * c) / a0; b.b2 = (1.0f - al * A) / a0;
+        b.a1 = b.b1; b.a2 = (1.0f - al / A) / a0;
+        chf_bq[s] = b;
+        chf_st[s][0] = chf_st[s][1] = chf_st[s][2] = chf_st[s][3] = 0.0f;
+    }
+}
+static float chf_apply(float x)
+{
+    float y = x;
+    int s;
+    for (s = 0; s < 2; s++) {
+        float *st = chf_st[s];
+        float o = chf_bq[s].b0 * y + chf_bq[s].b1 * st[0] + chf_bq[s].b2 * st[1]
+                - chf_bq[s].a1 * st[2] - chf_bq[s].a2 * st[3];
+        st[1] = st[0]; st[0] = y; st[3] = st[2]; st[2] = o;
+        y = o;
+    }
+    return y;
 }
 
 /* --------------------------------------------------------- growl vowels --- */
@@ -1278,6 +1312,10 @@ void drone_render(float *lr, uint32_t n)
     c_solo_lp = lp_coeff(sp->lp_hz * atk_lp_jit * (1.0f + sa->bright * atk_hum_bright * atk_burst * atk_burst2));
     c_tail = tau_coeff(SOLO_TAIL_TAU[tail_inst]);
     c_chpost = CHORD_POSTLP[chord_inst] > 0.0f ? lp_coeff(CHORD_POSTLP[chord_inst]) : 1.0f;
+    if (chf_inst != chord_inst) {
+        chf_set(&CHORD_PROF[chord_inst]);
+        chf_inst = chord_inst;
+    }
     atkplay_block(&atk_so);
     atkplay_block(&atk_ch[0]); atkplay_block(&atk_ch[1]); atkplay_block(&atk_ch[2]); atkplay_block(&atk_ch[3]);
     c_hp = lp_coeff(20.0f);
@@ -1429,6 +1467,7 @@ void drone_render(float *lr, uint32_t n)
         for (v = 0; v < 4; v++)
             atk_samp_ch += atkplay_next(&atk_ch[v]) * CHORD_ATKW[v];
         atk_samp_ch *= par.chord_vol * fade_ch;   /* chord strike: per-voice transients, saturated with the drone (PRE) + reverb tap */
+        sum = chf_apply(sum);   /* per-timbre formant spectrum */
         gran_tap(&gran_ch, sum + atk_samp_ch, par.rev_wet);
 
         /* solo voice: detuned pair (no sub), vibrato bloom, AM growl, formants */

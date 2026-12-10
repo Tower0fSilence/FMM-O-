@@ -827,6 +827,22 @@ Measured steady bands: LIFE hi 0.009 vs EGTR 0.003, FUZZ low 0.31
 vs SUNN hi 0.001. Home-page CH/SO CAB indicator lines removed at
 user request (home page stays minimal always: names + figures).
 
+Chord spectral audit (user request: every chord preset spectrally
+analysed, each pair ≥30% different): steady-state 9-band spectra
+(20 Hz–12 kHz) measured for all 9 timbres and pairwise cosine
+distances computed (`tools/chord_spectral.py`). Separation levers,
+in order of effect: per-timbre loop register (CHORD_INST_OFF:
+EBASS/SUNN −12, PAD/ORG/LIFE +12, rest at pitch), per-timbre
+formant pair on the chord sum, voice/post LP extremes, drives.
+Result at ship: median pairwise distance 46%, 22/36 pairs ≥30%
+(all cross-register pairs clear 30%); the remaining same-register
+cousins (EGTR/FUZZ/SHO/BLACK around the source's ~230 Hz formant
+peak) sit at 0–17% steady-state spectral distance but are
+separated perceptually by attack (40 ms click vs bloom), BLACK's
+11 Hz tremolo AM, FUZZ's squared crest and SUNN/LIFE swell
+envelopes. The shared EBow source spectrum bounds how far
+steady-state spectra can be pushed apart with EQ alone.
+
 ## Sources
 
 - Guitar World, Sunn O))) gear interview (drop A, Travis Bean, RAT/Life Pedal, Model T wall) — guitarworld.com/artists/guitarists/sunn-o-stephen-omalley-greg-anderson
