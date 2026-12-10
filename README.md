@@ -1,5 +1,11 @@
 # FMM-O)))
 
+**[Install firmware](https://tower0fsilence.github.io/FMM-O-/install/) ·
+[Backup settings](https://tower0fsilence.github.io/FMM-O-/backup/) ·
+[Browser emulator](https://tower0fsilence.github.io/FMM-O-/emu/) ·
+[Cheat sheet](docs/CHEAT-SHEET.md) ·
+[Manual](https://tower0fsilence.github.io/FMM-O-/manual/)**
+
 A drone instrument for the M-VAVE FM-1, recreating the sound of **Sunn O)))**
 and its neighbouring worlds — Sleep, OM, Electric Wizard, Melvins and
 Crowbar doom/stoner/sludge, doom jazz, gagaku, fusion, prog, psych,
