@@ -1,0 +1,18 @@
+wait 600
+# unsaved change (solo vol 96 -> 100, dirty): a backup flushes it to flash first
+turn K1 2
+wait 30
+expect solovol 100
+backup out:rt.bak
+# change again, then restore brings the backed-up panel back
+turn K1 10
+wait 30
+expect solovol 120
+restore out:rt.bak
+wait 30
+expect solovol 100
+# a damaged backup is refused: panel unchanged
+backup_damage out:rt_bad.bak
+restore out:rt_bad.bak
+wait 30
+expect solovol 100

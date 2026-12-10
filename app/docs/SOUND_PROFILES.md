@@ -990,6 +990,24 @@ first-note band held ~5 dB higher through the repeat windows
 with delay on vs DLY LVL 0 (second repeat −0.7 vs −6.0 dB
 relative to pre-echo).
 
+Release bug hunt (formant identity bug): the solo `bq_peak`
+coefficients made numerator == denominator (b0 = 1, a1 = b1,
+a2 = b2), so the solo formant stage — and the GROWL vowel shaper,
+which shares the function — were exact identity filters: the
+FORMANT panel and vowel morphs did nothing in steady state.
+Fixed to true RBJ peaking (a0 uses α/A; the chord stage `chf_set`
+already had it right); `form_set` no longer zeroes filter states
+on every panel apply (that would click now that the filter is
+real). Measured pre/post host captures (EGTR control bit-identical):
+SCREAM high-band share 0.34→0.79 (the 2.6/3.4 kHz bank now real),
+BASSOON mid share 0.05→0.36 (nasal 600 Hz formant now real), SAX
+high 0.03→0.12, GROWL steady +1.3 dB and vowel A/B spectra now
+differ strongly (mid share 0.32 vs 0.76); steady levels and peaks
+unchanged (≤0.17) on every instrument. Factory formant panels were
+designed for the intended gains, so no retuning was needed beyond
+keeping them (all are user-adjustable on the FX page, and now
+actually work).
+
 ## Sources
 
 - Guitar World, Sunn O))) gear interview (drop A, Travis Bean, RAT/Life Pedal, Model T wall) — guitarworld.com/artists/guitarists/sunn-o-stephen-omalley-greg-anderson

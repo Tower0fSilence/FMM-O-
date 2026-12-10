@@ -38,10 +38,10 @@ typedef struct {
     uint8_t rev;                         /* granular reverb level: 0 off, 1 subtle (default), 2 more, 3 big */
     uint8_t ch_pan, so_pan, dly_time, dly_lvl;   /* space page: pans (64 = center) + solo delay */
     uint8_t glide_mode, duo_on;   /* space page: 0=hit/1=slide legato; duophonic second voice */
-    int8_t struct_idx;                   /* engaged chord structure (voicing) 0..27 */
+    int8_t struct_idx;                   /* engaged chord structure (voicing) 0..35 */
 } settings_t;
 static settings_t set;
-static uint8_t set_dirty;
+static uint8_t set_dirty, backup_held;   /* backup_held: a USB backup is streaming; SAVE waits (app_backup_hold) */
 static uint32_t anim_l_t, anim_r_t;   /* last chord (L) / solo (R) change, for strum animation */
 static uint8_t page_mode, fx_hi;
 static uint8_t coarse_turn;   /* SEL held while turning = coarse steps (felucca convention) */    /* 0 home, 1 FX page, 2 chord page; + highlighted row */
@@ -399,7 +399,7 @@ static void cycle_cab_solo(int32_t d)
     text_cat(n, drone_cab_name[set.cab_solo]);
     app_say("SOLO CAB", n);
 }
-static void cycle_structure(int32_t d)   /* OCT±: voicing only; fundamental and solo untouched */
+static void cycle_structure(int32_t d)   /* ALGO knob: voicing only; fundamental and solo untouched */
 {
     char n[24];
     set.struct_idx = (int8_t)(((set.struct_idx + d) % DRONE_NSTRUCT + DRONE_NSTRUCT) % DRONE_NSTRUCT);
@@ -434,7 +434,7 @@ static void chord_knob(int32_t k, int32_t e)   /* chord page: every encoder is a
         apply_panel();
         int_text(set.chord_vol, t);
         app_say("CHORD VOL", t);
-    } else if (k == EN_ALGO) {   /* structure, immediate (like OCT±) */
+    } else if (k == EN_ALGO) {   /* structure, immediate */
         cycle_structure(d);
     } else if (k == EN_PRESET) {   /* chord timbre */
         cycle_chord_inst(d);
@@ -496,7 +496,7 @@ static void space_knob(int32_t k, int32_t e)   /* SPACE page: per-section pan (m
     if (k == EN_SELECT || k == EN_ALGO)
         int_text((int32_t)*pp - 64, t);   /* -64..63 ~= -50%..+50% */
     else if (k == EN_PRESET)
-        int_text((int32_t)(30.0f + (float)*pp / 127.0f * 190.0f + 0.5f), t);   /* ms */
+        int_text((int32_t)(30.0f + (float)*pp / 127.0f * 410.0f + 0.5f), t);   /* ms (30..440) */
     else
         int_text(*pp, t);
     app_say(SP_ROW[k], t);
@@ -590,7 +590,9 @@ static void input(void)
             app_say("SOLO OCT", n);
         }
         else if (k == B_SAVE) {
-            if (plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0) {
+            if (backup_held) {
+                app_say("SAVE", "HELD");
+            } else if (plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0) {
                 set_dirty = 0;
                 app_say("SAVED", "");
             } else {
@@ -654,7 +656,7 @@ static void input(void)
             cycle_chord_inst(e > 0 ? 1 : -1);
             continue;
         }
-        if (k == EN_ALGO) {   /* structure, immediate (like OCT+-) - no hidden staging */
+        if (k == EN_ALGO) {   /* structure, immediate - no hidden staging */
             cycle_structure(e > 0 ? 1 : -1);
             continue;
         }
@@ -1197,6 +1199,25 @@ void app_frame(void)
         ui.redraw = 0;
         draw();
     }
+}
+
+/* --------------------------------------------------------------- backup --- */
+/* USB backup hooks (device/backup.c): a backup streams the saved settings
+ * while the drone plays on; a restore stops the frame itself, so playing()
+ * is always 0 here and the reload happens in app_backup_restored. */
+int app_backup_playing(void) { return 0; }
+void app_backup_flush(void)
+{
+    if (set_dirty && plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0)
+        set_dirty = 0;   /* a backup starts: flash must hold the current panel */
+}
+void app_backup_hold(int on) { backup_held = on ? 1u : 0u; }
+void app_backup_restored(void)
+{
+    settings_load();
+    apply_panel();
+    set_dirty = 0;
+    ui.redraw = 1;
 }
 
 /* ------------------------------------------------------------ companion --- */

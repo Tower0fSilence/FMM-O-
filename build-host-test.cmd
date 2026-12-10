@@ -23,4 +23,6 @@ set "X0X_FONTSET=terminus"
 if errorlevel 1 exit /b %errorlevel%
 
 "%ROOT%app\build\host\fmm-o_host.exe" "%ROOT%app\tests\basic.txt" "%ROOT%app\build\host"
+if errorlevel 1 exit /b %errorlevel%
+"%ROOT%app\build\host\fmm-o_host.exe" "%ROOT%app\tests\backup.txt" "%ROOT%app\build\host"
 exit /b %errorlevel%

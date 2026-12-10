@@ -3,7 +3,7 @@
  * separate instruments (the solo pitch never derives from the chord).
  * Timbres are parameterised profiles (waveform, lowpass, drive, detune scale,
  * attack, vibrato, noise, AM growl, two formant peaks for the solo voice) so
- * the seven solo instruments and three chord instruments share one voice code.
+ * the 15 solo instruments and 9 chord instruments share one voice code.
  * Cabinet: real measured IRs (Jester Dyne Brutal Pack, CC0) converted by
  * tools/convert_ir.py into cab_ir_data.h: 512 taps @22050 Hz, decimated
  * to 256 taps @11025 Hz at boot (pair-averaged), onset-trimmed,
@@ -564,9 +564,9 @@ static biquad_t bq_peak(float hz, float db, float q)
     float al = fm_sinf(w) / (2.0f * q);
     float c = fm_cosf(w);
     biquad_t b;
-    float a0 = 1.0f + al * a;
+    float a0 = 1.0f + al / a;   /* RBJ peaking: a0 uses alpha/A (a2 likewise) - the old al/a0 form made b==a, an identity filter */
     b.b0 = (1.0f + al * a) / a0; b.b1 = (-2.0f * c) / a0; b.b2 = (1.0f - al * a) / a0;
-    b.a1 = b.b1; b.a2 = b.b2;
+    b.a1 = b.b1; b.a2 = (1.0f - al / a) / a0;
     return b;
 }
 static float form_apply(float x)
@@ -585,12 +585,10 @@ static float form_apply(float x)
 
 static void form_set(const prof_t *p)
 {
-    int s;
     form_active = (p->f1_db != 0.0f || p->f2_db != 0.0f);
     form_bq[0] = bq_peak(p->f1_hz, p->f1_db, p->f1_q);
     form_bq[1] = bq_peak(p->f2_hz, p->f2_db, p->f2_q);
-    for (s = 0; s < 2; s++)
-        form_st[s][0] = form_st[s][1] = form_st[s][2] = form_st[s][3] = 0.0f;
+    /* states deliberately NOT zeroed: this runs on every FX-panel apply, and zeroing a now-real filter clicks */
 }
 
 /* chord formant stage: per-timbre peaking pair on the chord sum (the prof

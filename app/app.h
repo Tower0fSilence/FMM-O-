@@ -21,6 +21,17 @@
 enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_BLE, OBJ_NOBJ };
 #define APP_STORE_MAP {0xFC000u, 0xDC000u, 0xDE000u}
 
+/* USB backup/restore of the saved settings (fm1.toml backup = true):
+ * the backup page (site backup/) and tools/fm1_backup.py stream OBJ_SETTINGS. */
+#define APP_BACKUP_OBJS {OBJ_SETTINGS}
+#define APP_BACKUP_MAGIC 0x424F4D46u            /* "FMOB" */
+#define APP_BACKUP_VERSION 1u
+#define APP_BACKUP_WHAT "replaces all saved settings and panels"
+int app_backup_playing(void);
+void app_backup_flush(void);
+void app_backup_hold(int on);
+void app_backup_restored(void);
+
 /* the objects a computer may keep as files (fm1.toml companion = true) */
 #define APP_FILE_OBJS {{OBJ_SETTINGS, PLAT_FK_SETTINGS, PLAT_FF_READ | PLAT_FF_WRITE, "settings"}}
 int app_file_busy(void);

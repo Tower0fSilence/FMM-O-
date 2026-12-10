@@ -3,16 +3,17 @@
  *
  * Split keyboard, two sections, separate instrument palettes:
  *  - CHORD (left keys): the 12 keys select the FUNDAMENTAL (chromatic,
- *    E1 + key index). The chord STRUCTURE (voicing intervals) stays the
- *    same; OCT-/OCT+ cycle it through the 8 gagaku structures only
- *    (yo/in scale voicings and aitake clusters). Every chord note
+ *    E1 + key index). The chord STRUCTURE (voicing intervals, 36 in
+ *    DRONE_NSTRUCT across doom/gagaku/jazz/prog palettes) stays the
+ *    same; the ALGO knob cycles it immediately, OCT-/OCT+ shift the
+ *    SOLO octave (stock FM-1 semantics). Every chord note
  *    follows the fundamental, so a
  *    left-key press moves the whole stack and nothing else changes.
  *    9 profile timbres from 3 families (electric guitar, electric bass
  *    guitar, pad), plus a permanent sine sub-bass oscillator tracking the
  *    fundamental at f/2 or f/4 (switchable). Sustains until changed;
  *    changes morph slowly per voice.
- *  - SOLO (right keys): a sustaining lead in one of 20 preset timbres
+ *  - SOLO (right keys): a sustaining lead in one of 15 preset timbres
  *    (see docs/SOUND_PROFILES.md for the research behind each). It is a
  *    separate instrument with its own fixed pitch base (B3, MIDI 59):
  *        solo = 59 + key_index + 12*solo_oct        (solo_oct 0..2)

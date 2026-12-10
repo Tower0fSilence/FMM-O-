@@ -28,13 +28,14 @@ The 27 keys are divided in two, with a bright rule on screen:
 - **Left (keys 0–11) — fundamentals only.** Each key is one fundamental
   note (chromatic from E1: E, F, F♯, G, …). The chord **structure** stays
   exactly the same — only the fundamental changes, and every chord note
-  follows it (~0.5 s voice glide). OCT−/OCT+ cycle the structure instead
-  (palette below).
+  follows it (~0.5 s voice glide). The **ALGO knob** cycles the structure
+  instead (palette below); **OCT−/OCT+** shift the *solo* octave (stock
+  FM-1 semantics).
 - **Right (keys 12–26) — solo only.** A sustaining lead voice with its own
-  fixed base (`59 + key index + 12 × solo octave`, B3 upwards). The two
-  sections are **separate instruments**: changing the chord, its transpose
-  (PRESET) or its octave (OCT±) moves only the chord fundamental and its
-  voicing — the solo pitch never follows. The LFO button pushes the solo up
+  fixed base (`59 + key index + 12 × solo octave`, B3 upwards, plus a
+  per-instrument register offset). The two sections are **separate
+  instruments**: changing the fundamental, structure or chord timbre never
+  retunes or restarts the solo, and vice versa. The LFO button pushes the solo up
   by its own octaves (0–2). Also sustains until the next solo key. Its level
   is the K1 knob (home page).
 
@@ -81,30 +82,23 @@ slow AGC): feeding a 10–20 Hz sine through the fast sag follower made it
 pump the whole amp at the sub's frequency — measured AM up to 57% at f/4,
 the "motorboating" defect. Post-sag routing drops that to ~1–2%.
 
-### Chord structures (OCT−/OCT+, in order)
+### Chord structures (ALGO knob, in order)
 
 The structure is the voicing's interval set, applied to whichever
 fundamental the left keys select — e.g. structure `-In5` on fundamental F♯
-sounds as F#-In5. OCT+ steps up the list, OCT− steps down, wrapping around.
+sounds as F#-In5. The ALGO knob steps through all 36 structures
+(doom-metal usage first; categories in `drone_struct_cat`):
 
-| Step | Structure | Kind |
-| --- | --- | --- |
-| 0 | -Yo | gagaku — yō scale voicing (1, 2, 6, 8ve) |
-| 1 | -Clus1 | gagaku — aitake cluster (♭2 crunch) |
-| 2 | -Clus2 | gagaku — whole-step + tritone cluster |
-| 3 | -In | gagaku — in colour (1, 2, ♭3, ♭7) |
-| 4 | -Yo5 | gagaku — yō with fifth stack (1, 2, 5, 8ve) |
-| 5 | -Yo9 | gagaku — yō tetrad (1, 2, 3, 6) |
-| 6 | -In5 | gagaku — in-scale tetrad (1, ♭2, 5, ♭7) |
-| 7 | -Clus3 | gagaku — aitake cluster (1, ♭2, 2, 4) |
+`5, m, mpent, phr, blues, m7b5, mb5, 5b5, dor, sus4, sus2, -Yo5, -Yo,
+-In, dim, aug, m#5, 7b5, -Yo9, m9, m13, maj9, maj7#11, -Clus1, -In5,
+7#9, 7b9, maj#11, 7#5, maj9#11, quart, m11, -Clus2, -Clus3, wtone, clus`
 
 A sub sine always tracks the chord fundamental (f/2 or f/4, ENV button).
 The **PRESET knob** selects the chord timbre (electric guitar / electric
-bass / pad profiles, like the FX button). **OCT−/OCT+** cycle the chord
-structure at the same fundamental right away, and the **ALGO knob** cycles
-the structure immediately too (no staging). (The solo is untouched by all
-of this.) HOME goes to the home page and unmutes both sections; pressing
-HOME again resets structure and fundamental — back to E. There is no
+bass / pad profiles). The **ALGO knob** cycles the structure immediately
+(no staging); **OCT−/OCT+** shift the solo octave and never touch the
+chord. HOME goes to the home page and unmutes both sections; pressing
+HOME again resets structure and fundamental — back to E5. There is no
 semitone-transpose knob: the left keys give every fundamental.
 
 ### Generative evolution (chords held for minutes)
@@ -116,8 +110,7 @@ a few cents; every ~18–50 s an extension voice steps ±1–2 semitones and
 glides there (the chord's colour evolves, its identity doesn't); and the
 room-air feedback **fades slowly in and out** over the hold (triangle
 cycle: in over the fade time, back out over the same time, repeating) —
-the fade-in time is adjustable on the **SPACE page (K4)** (30–480 s, log scale, default **30 s**) (**30 s** / 60 / 120 /
-240 / 480 s, default 30 s, shown as `FB 30S` on screen). On top of that, a **slow swelling layer** keeps
+the fade-in time is adjustable on the **SPACE page (K4)** (30–480 s, log scale, default **30 s**, shown as `FB 30S` on screen). On top of that, a **slow swelling layer** keeps
 the sound breathing like a bow/feedback actually does: per-voice bow
 pressure (11–37 s periods, coherently shared) swells amplitude *and*
 brightness together with bow-noise riding the pressure, pitch wobbles a
@@ -174,7 +167,7 @@ through the companion services); swapping the embedded set is a
 | Left keys 0–11 | pick the fundamental, chromatic from E1 (structure unchanged, sustains) |
 | Right keys 12–26 | pick a solo note from its fixed base B3 (sustains) |
 | FX button | cycle pages home → FX page → chord page → space page → reverb page (FX knobs edit the current solo instrument: LP/DRIVE/DETUNE/VIBRATO/AM/NOISE/FORMANT, stored per instrument; chord-page knobs: CH.VOL/STRUCTURE/CH.INST/FUNDAMENTAL/SUB LVL/SUB DIV/SATURATION; space-page knobs: CH PAN/SO PAN/DLY TIME/DLY LVL/GLIDE (hit↔slide)/DUO/FB TIME; reverb-page knobs: CH.WET/SO.WET/SIZE/DENSITY/PITCH/SPREAD/DAMP) |
-| SEL button | cycle solo instrument (14 timbres, pitch-continuous) |
+| SEL button | cycle solo instrument (15 timbres, pitch-continuous) |
 | ENV button | sub-bass oscillator f/2 ↔ f/4 |
 | LFO button | solo octave up (0→1→2→0) |
 | GLO button | growl vowel cycle (AH→EH→EE→OH→OO) |
@@ -183,9 +176,9 @@ through the companion services); swapping the embedded set is a
 | SEQ button | solo-section cabinet IR (6 IRs, independent of chord) |
 | K1 / K2 / K3 / K4 | SOLO VOL · solo octave (0–2, like LFO button) · FB DENSITY (room-feedback amount) · solo instrument (like SEL); on the FX page they edit the solo instrument's timbre; FB TIME is on the SPACE page (K4) |
 | SELECT knob | chord volume |
-| ALGO knob | chord structure down/up, immediate (like OCT±) |
+| ALGO knob | chord structure down/up, immediate |
 | PRESET knob | chord timbre (guitar/bass/pad profiles) |
-| OCT− / OCT+ | cycle chord structure down/up (fundamental and solo unaffected) |
+| OCT− / OCT+ | solo octave down/up (stock FM-1 semantics; structure is ALGO) |
 | HOME | go to home page + unmute both sections; press again (on home page) to reset structure+fundamental to E |
 | SAVE | store the panel (lit while unsaved) |
 | MASTER | volume |
@@ -197,6 +190,10 @@ release the solo voice (duophonic second voice releases; in slide mode the
 pitch glides back to a still-held key). Two solo keys held at once sound
 together (duophonic, hit mode); releasing one returns to the other.
 
+One-page summary: [`docs/CHEAT-SHEET.md`](docs/CHEAT-SHEET.md). Full
+manual: [`app/docs/MANUAL.md`](app/docs/MANUAL.md). Settings back up and
+restore over USB from the site's backup page (or `fm1_backup.py`).
+
 ## Layout
 
 ```text
@@ -204,7 +201,7 @@ fmm-o/
   app/
     app.c app.h      panel, screen, settings (fm1-base template contract)
     engine/          the drone engine (drone.c compiled -O2, pure DSP)
-    fm1.toml         build settings (ble = false, companion = true)
+    fm1.toml         build settings (ble = false, companion = true, backup = true)
     tests/           host-simulator scripts
   tools/drone_harness.c   host render of the engine (emcc + node)
   build-web.cmd      browser emulator build (Windows, pinned emsdk)
@@ -235,13 +232,15 @@ emcc -O2 -I ../fm1-base/include -I app/engine app/engine/drone.c tools/drone_har
 
 ## Known gates / TODO
 
-- Hardware CPU peak and glitch-free audio are **unverified**: the 1024-tap
-  FIR is the main cost (512 taps at 22050 Hz decimated, ~11M MAC/s,
-  doubled briefly on cab change; clean at 240 MHz in fm1-emu, ~36% load
-  there). Measure on a
+- Hardware CPU peak and glitch-free audio are **unverified**: the
+  quarter-rate cabinet FIR (256 taps @11025 Hz per section, doubled
+  briefly on cab change) is the main cost; clean at 240 MHz in fm1-emu
+  (~47–66% load there depending on stress). Measure on a
   real FM-1 before calling a release glitch-free.
-- `fm1.toml` still needs `install` and `screenshot` for a release build; the
-  `repo` URL assumes `Tower0fSilence/FMM-O`, which must be created.
+- The `repo` URL assumes `Tower0fSilence/FMM-O`, which must be created
+  (and the site published to its gh-pages branch) for the install page
+  URL in `fm1.toml` to resolve. Release metadata (`install`,
+  `screenshot`, backup) is otherwise complete.
 - Tremolo depth and chord swell are fixed (rate and attack are chosen, not
   knobbed); user WAV IR loading is not implemented.
 - Instrument profiles are first-pass parameterisations (the growl/vocal and

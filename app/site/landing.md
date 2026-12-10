@@ -12,6 +12,7 @@ This is version {{VERSION}}. You install it at your own risk, and the installer 
 - [Try it in the browser](emu/). Play it right here, with sound. It runs the same code as the FM-1, so you don't
   need one.
 - [Install](install/) it from Chrome or Edge, with the FM-1 connected by USB.
+- [Back up](backup/) your saved settings over USB (and restore them later).
 - The [Manual](manual/) explains the screen, the controls, saving and MIDI.
 - [Download {{PKG}}](firmware/{{PKG}}) to use the command-line installer: `python3 tools/fm1_install.py {{PKG}}`.
 - The [Source](https://github.com/Tower0fSilence/FMM-O) is under MPL-2.0. It's built on fm1-base and
