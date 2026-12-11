@@ -219,7 +219,7 @@ static const float SOLO_KS_DAMP[DRONE_NSOLO_INST] = {
  * (spread was 11 dB: TREM/MDB/EGTR quiet, FUZZ/SCREAM hot). Removed
  * instruments (1,4,5) keep unity (unreachable). */
 static const float SOLO_POSTGAIN[DRONE_NSOLO_INST] = {
-    2.63f, 1.0f, 0.53f, 0.98f, 1.0f, 1.0f, 0.73f, 3.75f, 0.45f, 1.05f, 1.32f, 0.65f, 1.44f, 0.76f, 2.93f,   /* re-normalised after cubic clipper */
+    3.51f, 1.0f, 0.52f, 0.94f, 1.0f, 1.0f, 0.74f, 3.79f, 0.44f, 1.05f, 1.32f, 0.77f, 1.47f, 0.75f, 2.90f,   /* re-normalised to solo median (host-measured) */
 };
 /* KS delay lines stored int16: frees RAM vs float lines. Air ring keeps the
  * old scale-6000 sat16; KS buffers use sat16ks at scale 20000 (finer-grained:
@@ -581,7 +581,7 @@ static const float CHORD_ATK_PRE[DRONE_NCHORD_INST] = {
  * timbre sits at the same steady RMS at default settings (measured on host;
  * hardware report: every preset at a different volume) */
 static const float CHORD_POSTGAIN[DRONE_NCHORD_INST] = {
-    2.58f, 4.80f, 9.32f, 4.00f, 0.14f, 2.55f, 2.93f, 3.90f, 2.24f, 1.60f, 2.00f,   /* re-normalised after cubic clipper + air cuts (host-measured to median); FUZZ/STONER trimmed after interstage boosts */
+    1.26f, 2.52f, 5.82f, 4.00f, 0.55f, 2.55f, 1.61f, 2.27f, 1.16f, 0.78f, 0.97f,   /* FUZZ raised after clean-parallel cut (measured); chord pulled to solo median + flattened, host-measured */
 };
 /* per-timbre post-clip lowpass (Hz, 0 = bypass): pre-clip shaping is erased
  * by the tanh ceiling at default gain, so guitar timbres are differentiated
@@ -595,7 +595,7 @@ static const float CHORD_PRES[DRONE_NCHORD_INST] = {0.50f, 0, 0, 0, 0.80f, 0, 0,
  * OCT: rectified octave-up term gain (FZ-2 differential-pair octaving; Life Pedal octave fuzz) */
 static const float CHORD_REVWET[DRONE_NCHORD_INST] = {0.90f, 0.50f, 1.0f, 1.0f, 1.00f, 1.0f, 0.90f, 0.70f, 0.90f, 0.85f, 1.20f};   /* E.BASS send halved (air dominance), LIFE/FUNERAL trimmed */
 static const float CHORD_SAG[DRONE_NCHORD_INST] = {1.25f, 0.90f, 0.85f, 0.85f, 1.15f, 0.85f, 0.70f, 0.50f, 1.00f, 1.20f, 0.80f};
-static const float CHORD_OCT[DRONE_NCHORD_INST] = {0, 0, 0, 0, 0.28f, 0, 0, 0, 0.10f, 0, 0};   /* SLUDGE EBASS PAD SUNN FUZZ SHO ORG BLACK LIFE STONER FUNERAL */
+static const float CHORD_OCT[DRONE_NCHORD_INST] = {0, 0, 0, 0, 0.34f, 0, 0, 0, 0.10f, 0, 0};   /* FUZZ octave up */   /* SLUDGE EBASS PAD SUNN FUZZ SHO ORG BLACK LIFE STONER FUNERAL */
 /* inter-stage tone-stack peaking between clipper1 and clipper2 (reference rigs:
  * Randall bass/mid/presence stack, FZ-2 100 Hz bass gyrator, Emperor mid scoop) */
 static const float CHORD_ISTG_F[DRONE_NCHORD_INST] = {250, 100, 0, 0, 100, 0, 400, 500, 900, 200, 600};
@@ -1606,7 +1606,7 @@ static PLAT_RAM_CODE void chord_job(uint32_t n_arg)   /* RAM-resident job (dispa
                       + par.chord_vol * fade_ch * cp->noise * 0.20f * pick_env * rng_noise_ch()
                       + par.chord_vol * fade_ch * job_bow_noise * chord_env * rng_noise_ch()) * pre;
             xc *= STRUCT_GAIN[struct_idx];   /* per-structure drive (clusters backed off) */
-            if (chord_inst == 4) xc *= 2.2f;   /* FUZZ drive trimmed with gentler tanh1 */   /* FUZZ GTR: dedicated fuzz drive into tanh1 (profile drive alone never reached the ceiling) */
+            if (chord_inst == 4) xc *= 2.8f;   /* FUZZ drive restored (cubic clipper guards fizz) */   /* FUZZ GTR: dedicated fuzz drive into tanh1 (profile drive alone never reached the ceiling) */
             clip_lp_ch += (xc - clip_lp_ch) * job_c_clip;
             clip_lp_ch2 += (clip_lp_ch - clip_lp_ch2) * job_c_clip;   /* 2-pole pre-clip darkening: tanh harmonics fold back as alias crackle at high SAT, esp. LF-heavy sums */
             float yc = soft_clip(clip_lp_ch2 * 0.60f);   /* gentler tanh1 drive (was 0.85: hard squaring = fizz) */
@@ -1630,12 +1630,12 @@ static PLAT_RAM_CODE void chord_job(uint32_t n_arg)   /* RAM-resident job (dispa
                 yc = soft_clip(yc * 1.25f + 0.045f * yc * yc);   /* gentler tanh2 (was 1.6) */
             yc *= STRUCT_MAKE[struct_idx];   /* cluster makeup (loudness held while clipper input backed off) */
             yc += sub * job_sub_post * 1.6f;   /* sub joins AFTER tanh2 (was through it: LF pumping the mids read as crackle at high LF); x1.6 keeps the small-signal level */
+            if (chord_inst == 4)   /* FUZZ GTR: Melvins dual-amp blend - clean parallel under the fuzz wall (BEFORE postgain so loudness normalisation applies) */
+                yc += sum * cp->drive * job_gen_drv * 0.12f * par.chord_vol;   /* clean parallel cut to a trace (was 0.45: read as clean, user verdict) */
             yc *= 0.92f * CHORD_POSTGAIN[chord_inst] * par.chord_vol;
             ch_pres_lp += (yc - ch_pres_lp) * job_c_pres;
             ch_pres_lp2 += (ch_pres_lp - ch_pres_lp2) * job_c_pres;
             yc += (yc - ch_pres_lp2) * CHORD_PRES[chord_inst];   /* post-clip presence shelf, 2-pole smoothed (BLACK brightest) */
-            if (chord_inst == 4)   /* FUZZ GTR: Melvins dual-amp blend - clean parallel under the fuzz wall (pick/low clarity) */
-                yc += sum * cp->drive * job_gen_drv * 0.45f * par.chord_vol;
             if (chord_inst == 1)
                 yc += atks * cp->drive * job_gen_drv * 1.2f;   /* E.BASS: liked linear post path, untouched */
             yc += rng_noise_ch() * 0.006f * (0.25f + par.gain) * par.chord_vol * fade_ch;   /* idle hiss on the chord path */
@@ -1974,7 +1974,7 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
                 }
                 else if (solo_inst == DRONE_FUZZDOOM_INST) {
                     float a = ssum < 0.0f ? -ssum : ssum;
-                    ssum = fm_tanhf(ssum * 2.5f) * 0.75f + fm_tanhf(a * 3.0f) * 0.20f;   /* fuzz stage (Melvins ref: Blue-Box-style sub grind under squared body, hot rectified octave crackle removed) */
+                    ssum = fm_tanhf(ssum * 3.5f) * 0.80f + fm_tanhf(a * 4.0f) * 0.28f;   /* fuzz stage hotter (was 2.5/0.75 + 3.0/0.20: read clean) */
                 }
                 if (form_active)
                     ssum = form_apply(ssum);
