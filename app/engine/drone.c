@@ -733,6 +733,9 @@ static PLAT_RAM_CODE float tail_next(float lp_c, float gain_c)   /* previous sol
             s0 = (float)tks_buf[v][i0] * (1.0f / 20000.0f);
             s1 = (float)tks_buf[v][i0 + 1 >= SOLO_KS_N ? 0 : i0 + 1] * (1.0f / 20000.0f);
             s = (s0 + (s1 - s0) * fr) * 1.3f;
+            tail_phase[v] += tail_dt[v];
+            if (tail_phase[v] >= 1.0f) tail_phase[v] -= 1.0f;
+            s += SOLO_DRONE_BLD[tail_inst] * wave_at(SOLO_PROF[tail_inst].wave, tail_phase[v], tail_dt[v]);   /* duophonic tail: drone body too (was KS-only: decayed pluck snapshot ~14 dB under) */
             tks_buf[v][(int)tks_wr[v]] = sat16ks(SOLO_KS_DAMP[tail_inst] * 0.5f * (s0 + s1));
             tks_wr[v] += 1.0f;
             if (tks_wr[v] >= (float)SOLO_KS_N) tks_wr[v] -= (float)SOLO_KS_N;
