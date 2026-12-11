@@ -219,7 +219,7 @@ static const float SOLO_KS_DAMP[DRONE_NSOLO_INST] = {
  * (spread was 11 dB: TREM/MDB/EGTR quiet, FUZZ/SCREAM hot). Removed
  * instruments (1,4,5) keep unity (unreachable). */
 static const float SOLO_POSTGAIN[DRONE_NSOLO_INST] = {
-    3.51f, 1.0f, 0.52f, 0.94f, 1.0f, 1.0f, 0.74f, 3.79f, 0.44f, 1.05f, 1.32f, 0.77f, 1.47f, 0.75f, 2.90f,   /* re-normalised to solo median (host-measured) */
+    3.51f, 1.0f, 0.60f, 0.92f, 1.0f, 1.0f, 0.75f, 3.64f, 0.39f, 1.19f, 1.38f, 0.72f, 1.55f, 0.72f, 2.90f,   /* flattened on phase-averaged long windows (host) */
 };
 /* KS delay lines stored int16: frees RAM vs float lines. Air ring keeps the
  * old scale-6000 sat16; KS buffers use sat16ks at scale 20000 (finer-grained:
@@ -581,7 +581,7 @@ static const float CHORD_ATK_PRE[DRONE_NCHORD_INST] = {
  * timbre sits at the same steady RMS at default settings (measured on host;
  * hardware report: every preset at a different volume) */
 static const float CHORD_POSTGAIN[DRONE_NCHORD_INST] = {
-    1.26f, 2.52f, 5.82f, 4.00f, 0.55f, 2.55f, 1.61f, 2.27f, 1.16f, 0.78f, 0.97f,   /* FUZZ raised after clean-parallel cut (measured); chord pulled to solo median + flattened, host-measured */
+    4.56f, 6.36f, 10.82f, 8.80f, 2.06f, 5.62f, 4.48f, 6.48f, 4.10f, 2.14f, 3.32f,   /* flattened on phase-averaged long windows (host, vol95) + global raise: chord must not sit under solo at equal knobs (HW-verified complaint) */
 };
 /* per-timbre post-clip lowpass (Hz, 0 = bypass): pre-clip shaping is erased
  * by the tanh ceiling at default gain, so guitar timbres are differentiated
