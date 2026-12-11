@@ -303,7 +303,7 @@ static const prof_t CHORD_PROF[DRONE_NCHORD_INST] = {
     {1500, 1.80f, 0.90f, WV_SQUARE,   0.15f, 0.85f, 1.50f, 0, 5, 0.25f, 0, 0, 140, 10, 1.0f, 1600, 9, 1.0f},  /* FUZZ GTR (Electric Wizard + Melvins ref): EW sagging fuzz wall with Buzz Osborne pick articulation/bite */
     {750,  1.00f, 2.00f, WV_TRI,      2.20f, 0.05f, 0.90f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* SHO PAD: aitake breath, te-utsuri slow; drive up slightly */
     {1600, 1.30f, 1.60f, WV_TRI,      0.50f, 0.35f, 0.95f, 0, 5, 0.00f, 0.28f, 6.2f, 800, 8, 1.0f, 1600, 8, 1.0f},  /* ORG PAD (Hammond rock ref): driven, Leslie-pulse AM 6.2 Hz, percussive swell */
-    {7500, 1.30f, 1.30f, WV_SAW,      0.04f, 0.85f, 0.15f, 0, 5, 0.35f, 0.45f, 12.5f, 500, -10, 1.0f, 5200, 18, 1.4f},  /* BLACK ONE (Emperor ref): bass thinned again (sub 0.15, drive down) */
+    {7500, 1.30f, 1.30f, WV_SAW,      0.04f, 0.85f, 0.15f, 0, 5, 0.35f, 0.32f, 12.5f, 500, -10, 1.0f, 5200, 18, 1.4f},  /* BLACK ONE (Emperor ref): bass thinned again (sub 0.15, drive down) */
     {3000, 0.65f, 0.90f, WV_SAW,      1.10f, 0.18f, 1.60f, 0, 5, 0.15f, 0, 0, 500, 8, 1.0f, 2600, 9, 1.0f},  /* LIFE METAL (SUNN-O))) ref): cleaner/heavier/focused drone, soft strike */
     {1500, 1.20f, 1.20f, WV_SAW,      0.45f, 0.50f, 1.30f, 0, 5, 0.18f, 0, 0, 180, 12, 1.0f, 900, 6, 1.0f},   /* STONER (Sleep ref): huge low body, warm edge-of-breakup, slow bloom */
     {2600, 0.85f, 1.80f, WV_SAW,      1.20f, 0.25f, 0.80f, 0, 5, 0.10f, 0, 0, 500, 10, 1.0f, 1600, 4, 1.0f},  /* FUNERAL (Funeral band ref): midrange lament, darker/less sub than LIFE, wide detune */
@@ -407,7 +407,7 @@ static float spk_hp_l, spk_hp_r;   /* stereo speaker highpass (per-section pan) 
 static float vib_phase_g, am_phase_g;
 static float ch_am_phase;   /* chord tremolo AM (BLACK ONE) */
 static float ch_post_lp;    /* per-timbre post-clip lowpass state */
-static float clip_lp_ch, clip_lp_ch2, post_lp_ch, post_lp_ch2, ch_hp_lp, ch_mid_lp;    /* chord pre-clip 2-pole LP + post-tanh anti-alias states (core 2) */
+static float clip_lp_ch, clip_lp_ch2, post_lp_ch, post_lp_ch2, ch_hp_lp, ch_mid_lp, oct_dc;    /* chord pre-clip 2-pole LP + post-tanh anti-alias states (core 2) */
 static float ch_pres_lp, ch_pres_lp2;    /* chord post-clip presence-shelf LP states (core 2) */
 static float clip_lp_so, clip_lp_so2, post_lp_so, post_lp_so2, so_mid_lp;    /* solo pre-clip 2-pole LP + post-tanh anti-alias states (core 1) */
 static float air_lp_l, air_lp_r, level_env;
@@ -512,13 +512,13 @@ static PLAT_RAM_CODE float wave_at(int code, float phase, float dt)
 
 static PLAT_RAM_CODE float soft_clip(float x)
 {
-    /* cubic soft clipper (redesigned): degree-3 polynomial saturation generates
-     * only up to 3rd-order intermodulation, so almost nothing aliases back into
-     * band at 44.1 kHz - tanh's infinite series was the audible fizz (user report).
-     * Knee at |x|=1.6, small-signal gain ~0.94 (matches old tanh staging roughly). */
+    /* cubic core + asymptotic exponential tail: degree-3 polynomial keeps
+     * intermodulation to 3rd order (no tanh alias fizz), and the tail keeps
+     * rising smoothly past the knee instead of flatlining on a plateau
+     * (plateau read as digital clipping/breaking-apart on FUZZ/BLACK). */
     float u = x * 0.625f;
-    if (u >= 1.0f) return 1.0f;
-    if (u <= -1.0f) return -1.0f;
+    if (u >= 1.0f) return 1.12f - 0.12f * fm_exp2f(-3.606f * (u - 1.0f));
+    if (u <= -1.0f) return -(1.12f - 0.12f * fm_exp2f(-3.606f * (-u - 1.0f)));
     return u * (1.5f - 0.5f * u * u);
 }
 
@@ -582,14 +582,14 @@ static const float CHORD_ATK_PRE[DRONE_NCHORD_INST] = {
  * timbre sits at the same steady RMS at default settings (measured on host;
  * hardware report: every preset at a different volume) */
 static const float CHORD_POSTGAIN[DRONE_NCHORD_INST] = {
-    1.70f, 3.21f, 8.24f, 8.80f, 0.76f, 5.62f, 2.19f, 3.13f, 1.65f, 0.93f, 1.36f,   /* re-normalised after 3-stage saturation (host: chord = solo median +3.2 dB, spread flattened) */
+    1.51f, 3.02f, 8.16f, 8.80f, 0.65f, 5.62f, 2.10f, 3.04f, 1.52f, 0.83f, 1.28f,   /* re-normalised after asymptotic-tail clipper (host: chord = solo median +3.2 dB) */
 };
 /* per-timbre post-clip lowpass (Hz, 0 = bypass): pre-clip shaping is erased
  * by the tanh ceiling at default gain, so guitar timbres are differentiated
  * after the final clip. E.BASS/PAD/SHO/ORG bypass (liked as-is). */
 /* post-clip presence shelf gains (high-frequency emphasis after tanh2;
  * pre-clip EQ is erased by the ceiling, so BLACK's top-end lives here) */
-static const float CHORD_PRES[DRONE_NCHORD_INST] = {0.50f, 0, 0, 0, 0.80f, 0, 0, 3.20f, 0.50f, 0.40f, 0.20f};   /* reference-targeted shelves (cubic clipper guards fizz) */
+static const float CHORD_PRES[DRONE_NCHORD_INST] = {0.50f, 0, 0, 0, 0.80f, 0, 0, 2.20f, 0.50f, 0.40f, 0.20f};   /* BLACK shelf 3.2 -> 2.2 (was re-fizzing spikes) */
 /* reference-derived per-timbre amp/space behaviour:
  * REVwet: granular reverb send multiplier (OM spacious, FUNERAL church-space, BLACK dry-tight)
  * SAG: amp sag depth (SLUDGE/FUZZ/STONER saggy valve amps; BLACK tight)
@@ -597,6 +597,7 @@ static const float CHORD_PRES[DRONE_NCHORD_INST] = {0.50f, 0, 0, 0, 0.80f, 0, 0,
 static const float CHORD_REVWET[DRONE_NCHORD_INST] = {0.90f, 0.50f, 1.0f, 1.0f, 1.00f, 1.0f, 0.90f, 0.70f, 0.90f, 0.85f, 1.20f};   /* E.BASS send halved (air dominance), LIFE/FUNERAL trimmed */
 static const float CHORD_SAG[DRONE_NCHORD_INST] = {1.25f, 0.90f, 0.85f, 0.85f, 1.15f, 0.85f, 0.70f, 0.50f, 1.00f, 1.20f, 0.80f};
 static const float CHORD_OCT[DRONE_NCHORD_INST] = {0, 0, 0, 0, 0.34f, 0, 0, 0, 0.10f, 0, 0};   /* FUZZ octave up */   /* SLUDGE EBASS PAD SUNN FUZZ SHO ORG BLACK LIFE STONER FUNERAL */
+static const float CHORD_CDRIVE[DRONE_NCHORD_INST] = {1.0f, 1.0f, 1.0f, 1.0f, 0.85f, 1.0f, 1.0f, 0.90f, 1.0f, 1.0f, 1.0f};   /* final-stage drive trim (FUZZ/BLACK plateau relief) */
 /* inter-stage tone-stack peaking between clipper1 and clipper2 (reference rigs:
  * Randall bass/mid/presence stack, FZ-2 100 Hz bass gyrator, Emperor mid scoop) */
 static const float CHORD_ISTG_F[DRONE_NCHORD_INST] = {250, 100, 0, 0, 100, 0, 400, 500, 900, 200, 600};
@@ -1458,7 +1459,7 @@ static PLAT_RAM_CODE void fdn_step(float in, float fb, float damp_c, float diff_
 static float job_sum[256];   /* chord amp+cabinet output per sample (core 2 -> core 1 mix) */
 static float job_send[256];   /* chord reverb send per sample (core 2 -> core 1 tank) */
 static float job_det_now, job_gen_det, job_gen_g34, job_gen_sub, job_c_morph, job_chord_pre, job_dt_sub;
-static float job_gen_drv, job_bow_noise, job_sub_post, job_c_sag_a, job_c_sag_r, job_c_chpost, job_c_clip, job_c_pres, job_c_hp, job_c_mid;
+static float job_gen_drv, job_bow_noise, job_sub_post, job_c_sag_a, job_c_sag_r, job_c_chpost, job_c_clip, job_c_pres, job_c_hp, job_c_mid, job_c_octdc;
 static uint32_t rng_ch_state = 0x2545F491u ^ 0x51AB3C9Du;
 static __attribute__((always_inline)) inline float rng_noise_ch(void)   /* core-2-local RNG (job amp noise terms; no shared-state race with core 1; inlined into chord_job) */
 {
@@ -1473,7 +1474,7 @@ static PLAT_RAM_CODE void chord_job(uint32_t n_arg)   /* RAM-resident job (dispa
     uint32_t i;
     int v;
     const prof_t *cp = &CHORD_PROF[chord_inst];
-    ch_post_lp = ram_flushf(ch_post_lp); sag = ram_flushf(sag); clip_lp_ch = ram_flushf(clip_lp_ch); clip_lp_ch2 = ram_flushf(clip_lp_ch2); post_lp_ch = ram_flushf(post_lp_ch); post_lp_ch2 = ram_flushf(post_lp_ch2); ch_hp_lp = ram_flushf(ch_hp_lp); ch_mid_lp = ram_flushf(ch_mid_lp); ch_pres_lp = ram_flushf(ch_pres_lp); ch_pres_lp2 = ram_flushf(ch_pres_lp2);
+    ch_post_lp = ram_flushf(ch_post_lp); sag = ram_flushf(sag); clip_lp_ch = ram_flushf(clip_lp_ch); clip_lp_ch2 = ram_flushf(clip_lp_ch2); post_lp_ch = ram_flushf(post_lp_ch); post_lp_ch2 = ram_flushf(post_lp_ch2); ch_hp_lp = ram_flushf(ch_hp_lp); ch_mid_lp = ram_flushf(ch_mid_lp); oct_dc = ram_flushf(oct_dc); ch_pres_lp = ram_flushf(ch_pres_lp); ch_pres_lp2 = ram_flushf(ch_pres_lp2);
     for (v = 0; v < 5; v++) chord_v[v].lp = ram_flushf(chord_v[v].lp);   /* denormal guard (core-2 states) */
     for (i = 0; i < n_arg; i++) {
         float sum = 0.0f, sub = 0.0f, atks = 0.0f;
@@ -1560,7 +1561,7 @@ static PLAT_RAM_CODE void chord_job(uint32_t n_arg)   /* RAM-resident job (dispa
         job_send[i] = sum + atks;   /* chord reverb send (tank input on core 1) */
         if (chord_inst == 7) {   /* BLACK ONE: pre-amp HP shelf (thin the fundamental region: Emperor buzz sits above the lows) */
             ch_hp_lp += (sum - ch_hp_lp) * job_c_hp;
-            sum = sum * 0.08f + (sum - ch_hp_lp);   /* HP shelf shelf-level down (was 0.30, then 0.15: still bass-heavy) */
+            sum = sum * 0.18f + (sum - ch_hp_lp);   /* HP shelf softened (0.08 overshot pick transients) */
         }
         {   /* chord amp + cabinet on core 2 (owns sag/ch_post_lp/ch_am_phase state) */
             float pre = (0.15f + 0.9f * par.gain) * (0.35f + 2.6f * par.dist) * env_well;
@@ -1569,7 +1570,7 @@ static PLAT_RAM_CODE void chord_job(uint32_t n_arg)   /* RAM-resident job (dispa
                       + par.chord_vol * fade_ch * cp->noise * 0.20f * pick_env * rng_noise_ch()
                       + par.chord_vol * fade_ch * job_bow_noise * chord_env * rng_noise_ch()) * pre;
             xc *= STRUCT_GAIN[struct_idx];   /* per-structure drive (clusters backed off) */
-            if (chord_inst == 4) xc *= 2.8f;   /* FUZZ drive restored (cubic clipper guards fizz) */   /* FUZZ GTR: dedicated fuzz drive into tanh1 (profile drive alone never reached the ceiling) */
+            if (chord_inst == 4) xc *= 2.4f;   /* FUZZ drive trimmed (plateau relief; octave term carries the grind) */
             clip_lp_ch += (xc - clip_lp_ch) * job_c_clip;
             clip_lp_ch2 += (clip_lp_ch - clip_lp_ch2) * job_c_clip;   /* 2-pole pre-clip darkening: tanh harmonics fold back as alias crackle at high SAT, esp. LF-heavy sums */
             float yc = soft_clip(clip_lp_ch2 * 0.50f);   /* stage A (multistage saturation: gentle first clipper) */
@@ -1578,8 +1579,8 @@ static PLAT_RAM_CODE void chord_job(uint32_t n_arg)   /* RAM-resident job (dispa
             if (a > 1.2f) a = 1.2f;
             sag += (a - sag) * ((a > sag) ? job_c_sag_a : job_c_sag_r);
             yc *= 1.0f / (1.0f + CHORD_SAG[chord_inst] * sag);
-            { float octg = CHORD_OCT[chord_inst];   /* FZ-2-style rectified octave grind (added pre-tanh2: saturates together) */
-              if (octg > 0.0f) { float aa = yc < 0.0f ? -yc : yc; yc += octg * soft_clip(aa * 2.5f); } }
+            { float octg = CHORD_OCT[chord_inst];   /* FZ-2-style rectified octave grind, AC-coupled (DC removed: was bias-pumping following stages) */
+              if (octg > 0.0f) { float aa = yc < 0.0f ? -yc : yc; float rect = soft_clip(aa * 2.5f); oct_dc += (rect - oct_dc) * job_c_octdc; yc += octg * (rect - oct_dc); } }
             if (job_istg_on) {   /* inter-stage tone stack (reference amp voicing between gain stages) */
                 float o = job_istg_b0 * yc + job_istg_b1 * job_istg_st[0] + job_istg_b2 * job_istg_st[1]
                         - job_istg_a1 * job_istg_st[2] - job_istg_a2 * job_istg_st[3];
@@ -1593,7 +1594,7 @@ static PLAT_RAM_CODE void chord_job(uint32_t n_arg)   /* RAM-resident job (dispa
             if (chord_inst == 1)   /* E.BASS chord: asymmetric soft clip (strong even-term: tube-like grind on the bass drone) */
                 yc = soft_clip(yc * 1.9f + 0.60f * yc * yc);   /* asym clip strengthened (was 1.6/+0.30) */
             else
-                yc = soft_clip(yc * 1.25f + 0.045f * yc * yc);   /* gentler tanh2 (was 1.6) */
+                yc = soft_clip(yc * 1.25f * CHORD_CDRIVE[chord_inst] + 0.045f * yc * yc);   /* final stage (per-timbre drive trim) */
             yc *= STRUCT_MAKE[struct_idx];   /* cluster makeup (loudness held while clipper input backed off) */
             yc += sub * job_sub_post * 1.6f;   /* sub joins AFTER tanh2 (was through it: LF pumping the mids read as crackle at high LF); x1.6 keeps the small-signal level */
             if (chord_inst == 4)   /* FUZZ GTR: Melvins dual-amp blend - clean parallel under the fuzz wall (BEFORE postgain so loudness normalisation applies) */
@@ -1629,7 +1630,7 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
     float trem_hz, air_fb;
     float gen_lp_mult, gen_det_mult, gen_drv_mult, gen_sub_mult, gen_g34, air_wet;
     float c_voice_v[5], bow_gain_v[5], bow_wobble_v[5], bow_noise_gain, solo_swell, room_swell, sub_post, solo_lp_mult = 1.0f;
-    float c_solo_lp, c_hp, c_sag_a, c_sag_r, c_env, c_morph, c_solo_glide, c_airlp, c_tail, c_chpost, c_clip, c_pres, c_chhp, c_mid;
+    float c_solo_lp, c_hp, c_sag_a, c_sag_r, c_env, c_morph, c_solo_glide, c_airlp, c_tail, c_chpost, c_clip, c_pres, c_chhp, c_mid, c_octdc;
     float chorus_blk = 0.0f;
     float c_chord_atk, c_solo_atk, c_pick, c_vib, c_atk_burst, c_atk_scoop, c_atk_decay, c_symp, c_fade, c_atk_rise, c_strike, c_mainoff;
 
@@ -1715,6 +1716,7 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
     c_pres = lp_coeff(1600.0f);   /* presence shelf corner (chord post-clip) */
     c_chhp = lp_coeff(200.0f);   /* BLACK ONE pre-amp HP shelf corner (was 120: still bass-heavy) */
     c_mid = lp_coeff(6500.0f);   /* inter-stage LP between clipper stages B (multistage saturation) */
+    c_octdc = lp_coeff(8.0f);   /* octave-term DC tracker (AC coupling) */
     { int fv;   /* denormal flushes on core-1-owned LP states (block rate) */
       for (fv = 0; fv < 3; fv++) solo_v[fv].lp = ram_flushf(solo_v[fv].lp);
       air_lp_l = ram_flushf(air_lp_l); air_lp_r = ram_flushf(air_lp_r);
@@ -1842,7 +1844,7 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
     det_now = 12.0f * par.detune;
     job_det_now = det_now; job_gen_det = gen_det_mult; job_gen_g34 = gen_g34; job_gen_sub = gen_sub_mult;
     job_c_morph = c_morph; job_chord_pre = chord_pre; job_dt_sub = dt_sub;
-    job_gen_drv = gen_drv_mult; job_bow_noise = bow_noise_gain; job_sub_post = sub_post; job_c_sag_a = c_sag_a; job_c_sag_r = c_sag_r; job_c_chpost = c_chpost; job_c_clip = c_clip; job_c_pres = c_pres; job_c_hp = c_chhp; job_c_mid = c_mid;
+    job_gen_drv = gen_drv_mult; job_bow_noise = bow_noise_gain; job_sub_post = sub_post; job_c_sag_a = c_sag_a; job_c_sag_r = c_sag_r; job_c_chpost = c_chpost; job_c_clip = c_clip; job_c_pres = c_pres; job_c_hp = c_chhp; job_c_mid = c_mid; job_c_octdc = c_octdc;
     for (v = 0; v < 5; v++) { job_c_voice[v] = c_voice_v[v]; job_bow_gain[v] = bow_gain_v[v]; job_bow_wobble[v] = bow_wobble_v[v]; job_step[v] = step_chord[v]; }
     { int on2 = PLAT_FAR(plat_cpu2_on)() && PLAT_FAR(plat_cpu2_run)(chord_job, n);   /* chord section on core 2 (or inline fallback) */
       for (i = 0; i < n; i++) {
