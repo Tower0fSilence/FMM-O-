@@ -40,7 +40,7 @@
 #define DRONE_LEFT_KEYS 12u        /* keys 0..11 fundamentals, 12..26 solo */
 #define DRONE_NCAB 6
 #define DRONE_CAB_TAPS 64u   /* 5.8 ms @11025 Hz (quarter-rate conv): first 64 taps of the IR, RMS-matched; halved from 128 for core headroom (128-tap job could miss its 8 ms deadline when both sections sound -> core 2 barred -> inline starvation crackle) */
-#define DRONE_NCHORD_INST 9
+#define DRONE_NCHORD_INST 11   /* 9 original (2 hidden: SUNN/SHO) + STONER + FUNERAL */
 #define DRONE_NSOLO_INST 15
 #define DRONE_GROWL_INST 4         /* index of GROWL in drone_solo_inst_name */
 #define DRONE_SCREAM_INST 11       /* index of SCREAM in drone_solo_inst_name */

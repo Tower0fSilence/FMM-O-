@@ -171,7 +171,7 @@ const char *const drone_cab_name[DRONE_NCAB] = {
     "KAIJU TAMER", "WORLD COLLIDER", "BIG BUBBA",
 };
 const char *const drone_chord_inst_name[DRONE_NCHORD_INST] = {
-    "E.GUITAR", "E.BASS", "PAD", "SUNN GTR", "FUZZ GTR", "SHO PAD", "ORG PAD", "BLACK ONE", "LIFE METAL",
+    "SLUDGE", "E.BASS", "PAD", "SUNN GTR", "FUZZ GTR", "SHO PAD", "ORG PAD", "BLACK ONE", "LIFE METAL", "STONER", "FUNERAL",
 };
 const char *const drone_solo_inst_name[DRONE_NSOLO_INST] = {
     "HARP", "E.BASS", "CELLO", "BAR.SAX", "GROWL", "BASSOON", "SUNN BOW",
@@ -192,7 +192,7 @@ static const int8_t STRUCT_OFF[DRONE_NSTRUCT][4] = {
     {0, 2, 6, 12}, {0, 1, 2, 5}, {0, 2, 4, 6}, {0, 1, 2, 7},
 };   /* 36 voicings ordered by doom-metal usage (power/minor doom first, free-jazz clusters last) */   /* Yo5 Yo In Yo9 Clus1 In5 Clus2 Clus3 - doom usage order */
 /* per-chord-timbre playback offset on the shared sample (E.BASS plays it an octave down) */
-static const int8_t CHORD_INST_OFF[DRONE_NCHORD_INST] = {0, -12, 12, -12, 0, 0, 12, 0, 12};   /* per-timbre register: shifts the whole spectrum between timbres (EGTR/FUZZ/SHO/BLACK at pitch, EBASS/SUNN down, PAD/ORG/LIFE up) */
+static const int8_t CHORD_INST_OFF[DRONE_NCHORD_INST] = {0, -12, 12, -12, 0, 0, 12, 0, 12, 0, 0};   /* per-timbre register: shifts the whole spectrum between timbres (EGTR/FUZZ/SHO/BLACK at pitch, EBASS/SUNN down, PAD/ORG/LIFE up) */
 static const float CHORD_GAIN[5] = {0.75f, 0.55f, 0.55f, 0.42f, 0.34f};
 /* Each solo instrument plays in its own register: semitone offset on the
  * fixed B3 key base (bass family down an octave, hichiriki/ryuteki up one). */
@@ -296,15 +296,17 @@ typedef struct {
 
 static const prof_t CHORD_PROF[DRONE_NCHORD_INST] = {
     /* lp, drive, det, wave, atk_tau, atk_start, sub, vib_c, vib_hz, noise(pick), am_d, am_hz, formants... */
-    {4200, 1.65f, 1.00f, WV_SAW,      0.08f, 0.90f, 0.90f, 0, 5, 0.30f, 0, 0, 600, 12, 1.0f, 2500, 8, 1.2f},   /* E.GUITAR: RAT crunch restored (drive up, post-LP 3800 mid-forward; KS-led, less generic osc body) */
+    {3400, 1.65f, 1.00f, WV_SAW,      0.08f, 0.90f, 0.90f, 0, 5, 0.30f, 0, 0, 600, 12, 1.0f, 2500, 5, 1.2f},   /* E.GUITAR (Crowbar ref): dark sludge crunch, 600 Hz honk, top rolled vs BLACK/LIFE */
     {550,  1.50f, 0.45f, WV_SINE_SAW, 0.12f, 0.80f, 1.45f, 0, 5, 0.15f, 0, 0, 1000, 0, 1, 1000, 0, 1},   /* E.BASS: drive up (was clean even at full SAT after headroom cut) */
     {200,  0.85f, 2.20f, WV_TRI,      2.20f, 0.12f, 1.60f, 0, 5, 0.00f, 0, 0, 350, 10, 1.0f, 140, -6, 1.0f},   /* PAD: mid-low pad (formant 350 up / 140 down), sub-heavy; drive up */
     {120,  1.05f, 1.40f, WV_SAW,      1.30f, 0.30f, 1.00f, 0, 5, 0.18f, 0, 0, 70, 12, 0.7f, 220, -14, 1.0f},  /* SUNN GTR: sub-band wall (formant boost 70 / cut 220), wide beating, slow bloom; drive up */
-    {1400, 1.80f, 0.50f, WV_SQUARE,   0.15f, 0.85f, 1.35f, 0, 5, 0.25f, 0, 0, 140, 10, 1.0f, 1600, 6, 1.0f},  /* FUZZ GTR: real fuzz (voice LP 180->1400 + post-LP 220->2600 let saturation harmonics out; amp adds x2.4 drive below) */
+    {1500, 1.80f, 0.50f, WV_SQUARE,   0.15f, 0.85f, 1.50f, 0, 5, 0.25f, 0, 0, 140, 10, 1.0f, 1600, 9, 1.0f},  /* FUZZ GTR (Electric Wizard + Melvins ref): EW sagging fuzz wall with Buzz Osborne pick articulation/bite */
     {750,  1.00f, 2.00f, WV_TRI,      2.20f, 0.05f, 0.90f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* SHO PAD: aitake breath, te-utsuri slow; drive up slightly */
-    {1600, 0.85f, 1.30f, WV_TRI,      1.60f, 0.20f, 0.95f, 0, 5, 0.00f, 0, 0, 800, 5, 1.0f, 1600, 5, 1.0f},  /* ORG PAD: organ harmonic formants 800/1600; drive up slightly */
-    {7500, 1.70f, 1.00f, WV_SAW,      0.04f, 0.85f, 0.70f, 0, 5, 0.35f, 0.32f, 11.0f, 280, -10, 1.0f, 5200, 18, 1.4f},  /* BLACK ONE: high-end black-metal voicing restored (LP 7500, presence +18 @5.2k, sub scaled down so LF stops burying the top) */
-    {3000, 1.05f, 1.50f, WV_SAW,      0.55f, 0.35f, 0.85f, 0, 5, 0.15f, 0, 0, 500, 8, 1.0f, 2600, 6, 1.0f},  /* LIFE METAL: clean headroom (drive down = cleaner, more osc body, brighter post) */
+    {1600, 1.30f, 1.60f, WV_TRI,      0.50f, 0.35f, 0.95f, 0, 5, 0.00f, 0.28f, 6.2f, 800, 8, 1.0f, 1600, 8, 1.0f},  /* ORG PAD (Hammond rock ref): driven, Leslie-pulse AM 6.2 Hz, percussive swell */
+    {7500, 1.55f, 1.00f, WV_SAW,      0.04f, 0.85f, 0.55f, 0, 5, 0.35f, 0.32f, 11.0f, 280, -10, 1.0f, 5200, 18, 1.4f},  /* BLACK ONE (Emperor ref): thin bright buzz - lows thinned further, top shelf up */
+    {3000, 0.90f, 1.50f, WV_SAW,      0.55f, 0.35f, 1.00f, 0, 5, 0.15f, 0, 0, 500, 8, 1.0f, 2600, 6, 1.0f},  /* LIFE METAL (SUNN-O))) ref): clean amp drone - drive down, sub weight up, presence shimmer */
+    {900,  1.20f, 0.80f, WV_SAW,      0.45f, 0.50f, 1.30f, 0, 5, 0.18f, 0, 0, 180, 12, 1.0f, 900, 6, 1.0f},   /* STONER (Sleep ref): huge low body, warm edge-of-breakup, slow bloom */
+    {2200, 0.95f, 1.80f, WV_SAW,      1.20f, 0.25f, 1.10f, 0, 5, 0.10f, 0, 0, 400, 8, 1.0f, 1800, 6, 1.0f},  /* FUNERAL (Funeral band ref): spacious clean lament, wide detune, longest bloom */
 };
 static const prof_t SOLO_PROF[DRONE_NSOLO_INST] = {
     {5000, 1.00f, 0.00f, WV_SAW, 0.03f, 0.85f, 1.00f, 0, 5.5f, 0.00f, 0.00f, 0, 500, 0, 1, 2400, 0, 1},   /* HARP: bright pluck, resonant body (500/2400 formant anchors), fast nail attack */
@@ -358,6 +360,8 @@ static const atk_t CHORD_ATK[DRONE_NCHORD_INST] = {
     {0.06f, 0.600f, 0.08f, 0.0f, 0.05f, 1.00f, 0.20f, 0.250f},   /* ORG PAD */
     {0.80f, 0.020f, 1.0f, 0.0f, 0.05f, 1.00f, 0.20f, 0.004f},   /* BLACK ONE */
     {0.70f, 0.025f, 1.1f, 0.0f, 0.05f, 1.00f, 0.20f, 0.004f},   /* LIFE METAL */
+    {0.80f, 0.020f, 0.9f, 0.0f, 0.05f, 1.00f, 0.20f, 0.010f},   /* STONER */
+    {0.45f, 0.040f, 0.6f, 0.0f, 0.05f, 1.00f, 0.20f, 0.060f},   /* FUNERAL */
 };
 
 typedef struct {
@@ -539,10 +543,10 @@ static const float SOLO_ATKGAIN[DRONE_NSOLO_INST] = {
       the attack while the synth voice blooms from a low atk_start. */
 static const int8_t CHORD_ATKFAM[DRONE_NCHORD_INST] = {
     ATK_FAM_PICK, ATK_FAM_BASS, -1, ATK_FAM_BOW, ATK_FAM_PICK,
-    -1, -1, ATK_FAM_PICK, ATK_FAM_PICK,
+    -1, -1, ATK_FAM_PICK, ATK_FAM_PICK, ATK_FAM_PICK, ATK_FAM_PICK,
 };  /* E.GUITAR E.BASS PAD SUNN GTR FUZZ GTR / SHO PAD ORG PAD BLACK ONE LIFE METAL */
 static const float CHORD_ATKGAIN[DRONE_NCHORD_INST] = {
-    5.00f, 5.00f, 0.0f, 1.20f, 5.00f, 0.0f, 0.0f, 5.00f, 2.00f,
+    5.00f, 5.00f, 0.0f, 1.20f, 5.00f, 0.0f, 0.0f, 5.00f, 2.00f, 3.00f, 1.20f,
 };
 /* attack-sample routing per timbre: PRE saturates with the drone (timbre
  * character). Guitar timbres are PRE-only: ANY post-clip dry component
@@ -550,7 +554,7 @@ static const float CHORD_ATKGAIN[DRONE_NCHORD_INST] = {
  * place (user-verified). E.BASS keeps its liked linear post-clip path
  * (inline at the amp output, factor 1.2), pads have no attack sample. */
 static const float CHORD_ATK_PRE[DRONE_NCHORD_INST] = {
-    6.0f, 0.0f, 0.0f, 4.5f, 7.0f, 0.0f, 0.0f, 6.5f, 3.0f,
+    6.0f, 0.0f, 0.0f, 4.5f, 7.0f, 0.0f, 0.0f, 6.5f, 3.0f, 4.5f, 2.0f,
 };   /* strike drives the amp into momentary breakup (the crack), drone sits below the ceiling */
 /* guitar strike peak path: the transient gets its OWN saturation stage
  * through the amp, then post-LP + cabinet
@@ -561,16 +565,16 @@ static const float CHORD_ATK_PRE[DRONE_NCHORD_INST] = {
  * timbre sits at the same steady RMS at default settings (measured on host;
  * hardware report: every preset at a different volume) */
 static const float CHORD_POSTGAIN[DRONE_NCHORD_INST] = {
-    2.20f, 5.30f, 5.70f, 4.00f, 2.00f, 2.55f, 3.10f, 3.20f, 1.90f,   /* rebalanced after output-gain cut + FUZZ/BLACK voicing changes (host-measured spread) */
+    2.20f, 5.83f, 6.23f, 4.00f, 1.89f, 2.55f, 2.83f, 3.31f, 1.91f, 1.93f, 2.19f,   /* host-measured to median (9-preset set) */   /* rebalanced after output-gain cut + FUZZ/BLACK voicing changes (host-measured spread) */
 };
 /* per-timbre post-clip lowpass (Hz, 0 = bypass): pre-clip shaping is erased
  * by the tanh ceiling at default gain, so guitar timbres are differentiated
  * after the final clip. E.BASS/PAD/SHO/ORG bypass (liked as-is). */
 /* post-clip presence shelf gains (high-frequency emphasis after tanh2;
  * pre-clip EQ is erased by the ceiling, so BLACK's top-end lives here) */
-static const float CHORD_PRES[DRONE_NCHORD_INST] = {0.35f, 0, 0, 0, 0.50f, 0, 0, 1.20f, 0.25f};   /* EGTR EBASS PAD SUNN FUZZ SHO ORG BLACK LIFE */
+static const float CHORD_PRES[DRONE_NCHORD_INST] = {0.20f, 0, 0, 0, 0.50f, 0, 0, 1.50f, 0.45f, 0.15f, 0.30f};   /* Crowbar dark / Emperor brightest / SUNN shimmer */   /* EGTR EBASS PAD SUNN FUZZ SHO ORG BLACK LIFE */
 static const float CHORD_POSTLP[DRONE_NCHORD_INST] = {
-    3800.0f, 0.0f, 0.0f, 300.0f, 2600.0f, 0.0f, 0.0f, 0.0f, 8000.0f,   /* EGTR mid-crunch, FUZZ harmonics out, BLACK bypass (brightest), LIFE open */
+    3200.0f, 0.0f, 0.0f, 300.0f, 2800.0f, 0.0f, 0.0f, 0.0f, 8000.0f, 1800.0f, 4500.0f,   /* EGTR mid-crunch, FUZZ harmonics out, BLACK bypass (brightest), LIFE open */
 };
 typedef struct { float pos, rate, gain, prev, age, rt_fade, delay, tb, f_tb, f_peak, f_fade; int fam; uint8_t on; } atkplay_t;
 static atkplay_t atk_so, atk_ch[4];   /* solo player + one chord-strike player per chord voice */
@@ -956,16 +960,16 @@ void drone_init(void)
 void drone_params(const drone_params_t *p) { par_tgt = *p; }
 static __attribute__((always_inline)) inline int chord_ks_voice(int v)   /* picked-string (KS) voices for guitar/bass timbres; pads keep the EBow loop */
 {
-    return (chord_inst == 0 || chord_inst == 1 || chord_inst == 4 || chord_inst == 7 || chord_inst == 8)
+    return (chord_inst == 0 || chord_inst == 1 || chord_inst == 4 || chord_inst == 7 || chord_inst == 8 || chord_inst == 9 || chord_inst == 10)
         && !(v == 1 && CHORD_INST_OFF[chord_inst] < 0);   /* EBASS root period > buffer: stays on the loop */
 }
-static const float CHORD_KS_DAMP[DRONE_NCHORD_INST] = {0.9993f, 0.9990f, 0, 0, 0.9997f, 0, 0, 0.9995f, 0.9992f};   /* KS supplies picked attack; sustain comes from the loop blend below */
+static const float CHORD_KS_DAMP[DRONE_NCHORD_INST] = {0.9993f, 0.9990f, 0, 0, 0.9997f, 0, 0, 0.9995f, 0.9992f, 0.9994f, 0.9996f};   /* KS supplies picked attack; sustain comes from the loop blend below */
 /* sustained oscillator body under the KS chord voices (same principle as the
  * solo drone blend): pure KS decays to a sine fundamental = "long sustain, no
  * drone" (hardware verdict). Oscillator (not the loop) keeps core 2 off the
  * XIP sample data per-sample: both-sections held samples regressed with the
  * loop under KS voices. EGTR EBASS PAD SUNN FUZZ SHO ORG BLACK LIFE */
-static const float CHORD_OSC_BLEND[DRONE_NCHORD_INST] = {0.22f, 0.25f, 0, 0, 0.30f, 0, 0, 0.38f, 0.34f};   /* per-timbre body weight (was homogenising all guitar timbres toward one saw drone) */
+static const float CHORD_OSC_BLEND[DRONE_NCHORD_INST] = {0.22f, 0.25f, 0, 0, 0.38f, 0, 0, 0.38f, 0.34f, 0.42f, 0.30f};   /* per-timbre body weight (was homogenising all guitar timbres toward one saw drone) */
 static float job_osc_dt[5];
 static float chord_osc_phase[4];
 static int16_t ks_ch_buf[4][1536];
@@ -1543,7 +1547,7 @@ static PLAT_RAM_CODE void chord_job(uint32_t n_arg)   /* RAM-resident job (dispa
                       + atks * CHORD_ATK_PRE[chord_inst] * cp->drive * job_gen_drv
                       + par.chord_vol * fade_ch * cp->noise * 0.20f * pick_env * rng_noise_ch()
                       + par.chord_vol * fade_ch * job_bow_noise * chord_env * rng_noise_ch()) * pre;
-            if (chord_inst == 4) xc *= 2.4f;   /* FUZZ GTR: dedicated fuzz drive into tanh1 (profile drive alone never reached the ceiling) */
+            if (chord_inst == 4) xc *= 2.8f;   /* FUZZ GTR: dedicated fuzz drive into tanh1 (profile drive alone never reached the ceiling) */
             clip_lp_ch += (xc - clip_lp_ch) * job_c_clip;   /* pre-clip darkening (fm1-amb pad-bus lesson): tanh harmonics fold back as alias crackle at high SAT, esp. LF-heavy sums */
             float yc = soft_clip(clip_lp_ch * 0.85f);
             float a = sum_raw * (cp->drive * job_gen_drv * pre * 0.85f);

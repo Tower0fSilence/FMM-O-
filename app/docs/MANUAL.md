@@ -108,7 +108,7 @@ only in the duo/slide senses above; the last note always drones on.
 ## Instruments
 
 **Chord timbres** (PRESET knob; guitar/bass/pad families only):
-E.GUITAR, E.BASS, PAD, FUZZ GTR, ORG PAD, BLACK ONE, LIFE METAL (SUNN GTR
+SLUDGE, E.BASS, PAD, FUZZ GTR, ORG PAD, BLACK ONE, LIFE METAL, STONER, FUNERAL (SUNN GTR
 and SHO PAD removed). A sine sub-bass oscillator always tracks the fundamental at
 f/2 or f/4 (ENV), independent of timbre.
 

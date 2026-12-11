@@ -39,8 +39,8 @@ HOME home page+unmute (again = reset E5) · MASTER volume
 
 ## Presets at a glance
 
-- Chord (7): E.GUITAR · E.BASS · PAD · FUZZ GTR · ORG PAD · BLACK ONE ·
-  LIFE METAL (SUNN GTR and SHO PAD removed; sub sine always f/2 or f/4, ENV)
+- Chord (9): SLUDGE · E.BASS · PAD · FUZZ GTR · ORG PAD · BLACK ONE ·
+  LIFE METAL · STONER · FUNERAL (SUNN GTR and SHO PAD removed; sub sine always f/2 or f/4, ENV)
 - Solo (12, SEL cycles): HARP · CELLO · BAR.SAX · SUNN BOW ·
   TREM PICK · FUZZ DOOM · ORGAN · SITAR · SCREAM · ANGEL CHOIR ·
   ETHEREAL · MDB CLEAN (E.BASS, GROWL, BASSOON removed)
