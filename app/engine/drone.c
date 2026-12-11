@@ -391,6 +391,7 @@ static float gen_ph[3];                    /* long LFO phases, periods 47/83/131
 static float drift_det, drift_lp, drift_drv;         /* OU random walks, unit-ish */
 static float bow_ph[5];                              /* per-voice bow phases (slow swell) */
 static float org_ph;                                 /* ORG Leslie rotation phase */
+static uint32_t blk_retrig;                          /* BLACK ONE tremolo-pick retrigger clock */
 static float sax_hum_ph;                             /* BAR.SAX growl hum phase */
 static float scream_ph;                              /* SCREAM false-cord AM phase */
 static uint32_t bow_rng_state = 0x2545F491u ^ 0xB04Du;   /* core-1 bow-noise RNG (local, no FAR call) */
@@ -443,7 +444,7 @@ static uint8_t form_active;   /* both formant gains 0 dB -> identity, skip the b
 static float cab_ir[DRONE_NCAB][DRONE_CAB_TAPS];
 typedef struct {
     float hist[DRONE_CAB_TAPS];
-    float acc, out_prev, out_cur, fade;
+    float out_cur, fade;
     float d1a, d1b, d2a, d2b;   /* cascaded [1,2,1] halfband decimation shift states */
     float up1, up2, up_c;       /* reconstruction ZOH + 2-pole LP states/coeff */
     uint32_t pos, quiet;   /* decimated steps since last nonzero input (conv skip when flushed) */
@@ -600,13 +601,28 @@ static const float CHORD_OCT[DRONE_NCHORD_INST] = {0, 0, 0, 0, 0.28f, 0, 0, 0, 0
 static const float CHORD_ISTG_F[DRONE_NCHORD_INST] = {250, 100, 0, 0, 100, 0, 400, 500, 900, 200, 600};
 static const float CHORD_ISTG_DB[DRONE_NCHORD_INST] = {6, 4, 0, 0, 9, 0, 6, -9, 4, 8, 5};
 static const float CHORD_ISTG_Q[DRONE_NCHORD_INST] = {1.0f, 0.8f, 1.0f, 1.0f, 0.8f, 1.0f, 1.0f, 1.0f, 1.0f, 0.8f, 1.0f};   /* BLACK top up, FUNERAL shimmer down (vs LIFE) */   /* BLACK shelf up (smoothed), LIFE shimmer up, FUNERAL distinct-bright */   /* Crowbar dark / Emperor brightest / SUNN shimmer */   /* EGTR EBASS PAD SUNN FUZZ SHO ORG BLACK LIFE */
+/* per-structure clipper drive staging: cluster voicings (semitone/whole-tone
+ * stacks at indices 23/32/33/35) intermodulate heavily in the clipper -
+ * back their drive off, makeup after tanh2 holds loudness */
+static const float STRUCT_GAIN[36] = {
+    1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+    1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+    1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.55f, 1.0f, 1.0f, 1.0f,
+    1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.55f, 0.50f, 1.0f, 0.50f,
+};
+static const float STRUCT_MAKE[36] = {
+    1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+    1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f,
+    1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.95f, 1.0f, 1.0f, 1.0f,
+    1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.95f, 2.70f, 1.0f, 2.70f,   /* cluster makeup raised (measured RMS) */
+};
 static const float CHORD_POSTLP[DRONE_NCHORD_INST] = {
     4500.0f, 0.0f, 0.0f, 300.0f, 4200.0f, 0.0f, 0.0f, 9000.0f, 8000.0f, 3200.0f, 2600.0f,   /* SLUDGE open, FUZZ harmonics out, BLACK bright, LIFE open, STONER warmer-open */
 };
 typedef struct { float pos, rate, gain, prev, lp, age, rt_fade, delay, tb, f_tb, f_peak, f_fade; int fam; uint8_t on; } atkplay_t;
 static atkplay_t atk_so, atk_ch[4];   /* solo player + one chord-strike player per chord voice */
 static const float CHORD_ATKW[4] = {0.80f, 0.65f, 0.55f, 0.45f};   /* per-voice strike weights (root loudest) */
-static PLAT_RAM_CODE void atkplay_block(atkplay_t *p)   /* shaping factors once per render block, not per sample (CPU: exp/cos per sample on 4 chord players spiked chord presses out of time) */
+static void atkplay_block(atkplay_t *p)   /* XIP: once per render block (was RAM; FAR-called from drone_render) */
 {
     if (!p->on) {
         p->f_tb = p->f_peak = p->f_fade = 1.0f;
@@ -794,7 +810,7 @@ static biquad_t chf_bq[2];
 static float chf_st[2][4];
 static uint8_t chf_active;   /* both chord formant gains 0 dB -> identity, skip (CPU) */
 static int chf_inst = -1;
-static PLAT_RAM_CODE void chf_set(const prof_t *p)
+static void chf_set(const prof_t *p)   /* XIP: timbre-change rate only (RAM text headroom) */
 {
     int s;
     chf_active = (p->f1_db != 0.0f || p->f2_db != 0.0f);
@@ -812,7 +828,7 @@ static PLAT_RAM_CODE void chf_set(const prof_t *p)
 static float job_istg_b0, job_istg_b1, job_istg_b2, job_istg_a1, job_istg_a2;
 static float job_istg_st[4];
 static uint8_t job_istg_on;
-static PLAT_RAM_CODE void istg_set(int inst)   /* inter-stage peaking coeffs -> job snapshot (core 2 applies) */
+static void istg_set(int inst)   /* XIP: timbre-change rate only; coeffs -> job snapshot (core 2 applies) */
 {
     float db = CHORD_ISTG_DB[inst], hz = CHORD_ISTG_F[inst], q = CHORD_ISTG_Q[inst];
     float A, w, al, c, a0;
@@ -872,7 +888,6 @@ static PLAT_RAM_CODE float cab_process(cabst_t *s, float y)
             s->hist[s->pos] = yd;
             if (yd != 0.0f) s->quiet = 0;
             else if (s->quiet < 1000u) s->quiet++;
-            s->out_prev = s->out_cur;
             if (s->quiet >= 600u) {   /* history flushed silent: output is 0, skip the convolution */
                 s->out_cur = 0.0f;
                 s->up1 = s->up2 = 0.0f;
@@ -931,8 +946,8 @@ void drone_init(void)
     chord_inst = 0; solo_inst = 0; sub_down = 1;
     solo_key_idx = 0; solo_oct = 0;
     cab_ch.idx = cab_ch.prev = 0; cab_so.idx = cab_so.prev = 0; cab_ch.fade = cab_so.fade = 0.0f; cab_ch.pos = cab_so.pos = 0;
-    cab_ch.acc = cab_ch.out_prev = cab_ch.out_cur = 0.0f; cab_ch.phase = 0; cab_ch.quiet = 1000u;
-    cab_so.acc = cab_so.out_prev = cab_so.out_cur = 0.0f; cab_so.phase = 0; cab_so.quiet = 1000u;
+    cab_ch.out_cur = 0.0f; cab_ch.phase = 0; cab_ch.quiet = 1000u;
+    cab_so.out_cur = 0.0f; cab_so.phase = 0; cab_so.quiet = 1000u;
     cab_ch.up_c = cab_so.up_c = lp_coeff(5200.0f);   /* reconstruction LP coeff */
     for (i = 0; i < DRONE_CAB_TAPS; i++)
         cab_ch.hist[i] = cab_so.hist[i] = 0.0f;
@@ -1394,19 +1409,12 @@ void drone_set_sub_div(int down_oct)
 {
     sub_down = (down_oct == 2) ? 2 : 1;
 }
-int drone_cab(void) { return cab_ch.idx; }
-int drone_chord_inst(void) { return chord_inst; }
-int drone_sub_div(void) { return sub_down; }
 int drone_solo_oct(void) { return solo_oct; }
 int drone_solo_key(void) { return solo_key_idx; }
 float drone_solo_midi(void) { return solo_target(); }
 float drone_chord_root(void) { return root_eff(); }
 float drone_hold_sec(void) { return hold_sec; }
 float drone_air_eff(void) { return air_eff_cur; }
-int drone_gen_delta(int voice)
-{
-    return (voice >= 3 && voice <= 4) ? gen_delta[voice - 3] : 0;
-}
 float drone_level(void) { return level_env; }
 
 static __attribute__((always_inline)) inline float gran_rand01(gran_t *g)
@@ -1597,6 +1605,7 @@ static PLAT_RAM_CODE void chord_job(uint32_t n_arg)   /* RAM-resident job (dispa
                       + atks * CHORD_ATK_PRE[chord_inst] * cp->drive * job_gen_drv
                       + par.chord_vol * fade_ch * cp->noise * 0.20f * pick_env * rng_noise_ch()
                       + par.chord_vol * fade_ch * job_bow_noise * chord_env * rng_noise_ch()) * pre;
+            xc *= STRUCT_GAIN[struct_idx];   /* per-structure drive (clusters backed off) */
             if (chord_inst == 4) xc *= 2.2f;   /* FUZZ drive trimmed with gentler tanh1 */   /* FUZZ GTR: dedicated fuzz drive into tanh1 (profile drive alone never reached the ceiling) */
             clip_lp_ch += (xc - clip_lp_ch) * job_c_clip;
             clip_lp_ch2 += (clip_lp_ch - clip_lp_ch2) * job_c_clip;   /* 2-pole pre-clip darkening: tanh harmonics fold back as alias crackle at high SAT, esp. LF-heavy sums */
@@ -1619,6 +1628,7 @@ static PLAT_RAM_CODE void chord_job(uint32_t n_arg)   /* RAM-resident job (dispa
                 yc = soft_clip(yc * 1.9f + 0.60f * yc * yc);   /* asym clip strengthened (was 1.6/+0.30) */
             else
                 yc = soft_clip(yc * 1.25f + 0.045f * yc * yc);   /* gentler tanh2 (was 1.6) */
+            yc *= STRUCT_MAKE[struct_idx];   /* cluster makeup (loudness held while clipper input backed off) */
             yc += sub * job_sub_post * 1.6f;   /* sub joins AFTER tanh2 (was through it: LF pumping the mids read as crackle at high LF); x1.6 keeps the small-signal level */
             yc *= 0.92f * CHORD_POSTGAIN[chord_inst] * par.chord_vol;
             ch_pres_lp += (yc - ch_pres_lp) * job_c_pres;
@@ -1745,12 +1755,17 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
       gran_ch.lp_l = ram_flushf(gran_ch.lp_l); gran_ch.lp_r = ram_flushf(gran_ch.lp_r);
       gran_so.lp_l = ram_flushf(gran_so.lp_l); gran_so.lp_r = ram_flushf(gran_so.lp_r); }
     if (chf_inst != chord_inst) {
-        chf_set(&CHORD_PROF[chord_inst]);
-        istg_set(chord_inst);
+        PLAT_FAR(chf_set)(&CHORD_PROF[chord_inst]);
+        PLAT_FAR(istg_set)(chord_inst);
         chf_inst = chord_inst;
     }
-    atkplay_block(&atk_so);
-    atkplay_block(&atk_ch[0]); atkplay_block(&atk_ch[1]); atkplay_block(&atk_ch[2]); atkplay_block(&atk_ch[3]);
+    if (chord_inst == 7 && fade_ch > 0.5f) {   /* BLACK ONE: tremolo-pick retrigger (Emperor buzz texture: repeated pick attacks into the clipper, ~12.5 Hz) */
+        blk_retrig += n;
+        if (blk_retrig >= 3528u) { blk_retrig = 0; PLAT_FAR(chord_ks_fill)(); }
+    } else
+        blk_retrig = 0;
+    PLAT_FAR(atkplay_block)(&atk_so);
+    PLAT_FAR(atkplay_block)(&atk_ch[0]); PLAT_FAR(atkplay_block)(&atk_ch[1]); PLAT_FAR(atkplay_block)(&atk_ch[2]); PLAT_FAR(atkplay_block)(&atk_ch[3]);
     c_hp = lp_coeff(20.0f);
     c_sag_a = lp_coeff(0.3f);      /* very slow AGC attack (~0.3 Hz): no motorboating; deep slow breathing instead */
     c_sag_r = lp_coeff(1.2f);      /* slow sag release: the amp breathes */

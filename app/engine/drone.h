@@ -99,16 +99,12 @@ void drone_set_chord_mute(int on);        /* same-key fade-out toggle (app-owned
 void drone_set_solo_mute(int on);
 void drone_set_solo_params(const uint8_t ipar[7]);   /* per-instrument timbre panels (FX page) */
 void drone_set_sub_div(int down_oct);     /* 1 = f/2, 2 = f/4 */
-int drone_cab(void);
-int drone_chord_inst(void);
-int drone_sub_div(void);
 int drone_solo_oct(void);
 int drone_solo_key(void);
 float drone_solo_midi(void);              /* current solo target */
 float drone_chord_root(void);             /* current fundamental (MIDI) */
 float drone_hold_sec(void);               /* seconds the current chord has been held */
 float drone_air_eff(void);                /* current effective air feedback gain 0..0.82 */
-int drone_gen_delta(int voice);           /* generative semitone offset of chord voice 3/4 */
 float drone_level(void);
 /* render n stereo frames into interleaved float lr[2n], nominal range about -1..1 */
 void drone_render(float *lr, uint32_t n);
