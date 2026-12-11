@@ -214,6 +214,13 @@ static const float SOLO_DRONE_BLD[DRONE_NSOLO_INST] = {
 static const float SOLO_KS_DAMP[DRONE_NSOLO_INST] = {
     0.996f, 0.9975f, 0, 0, 0, 0, 0, 0.995f, 0.9985f, 0, 0.994f, 0, 0, 0, 0.9970f,   /* FUZZ DOOM (idx8): near-infinite sustain - fuzz compression wall, not a decaying pluck; MDB CLEAN (idx14): longer natural ring than E.GUITAR */
 };
+/* per-instrument loudness compensation (solo): measured RMS at the same key
+ * on host, factory panels; every solo instrument normalised to the median
+ * (spread was 11 dB: TREM/MDB/EGTR quiet, FUZZ/SCREAM hot). Removed
+ * instruments (1,4,5) keep unity (unreachable). */
+static const float SOLO_POSTGAIN[DRONE_NSOLO_INST] = {
+    1.70f, 1.0f, 0.81f, 0.97f, 1.0f, 1.0f, 0.83f, 2.61f, 0.73f, 1.05f, 1.16f, 0.75f, 1.03f, 0.79f, 1.98f,
+};
 /* KS delay lines stored int16: frees RAM vs float lines. Air ring keeps the
  * old scale-6000 sat16; KS buffers use sat16ks at scale 20000 (finer-grained:
  * the 1/6000 staircase through the saturating amp read as crackle/grit on
@@ -1905,7 +1912,7 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
              * inaudibility (isolation-test measured) - the recording must
              * reach the cabinet with its own character intact */
             ys += atk_samp_so * solo_pre * sp->drive * 2.0f;
-            ys = soft_clip(ys * 1.6f + 0.045f * ys * ys) * 0.92f * par.solo_vol * 4.0f;   /* post-clip volume = level, x4 make-up */
+            ys = soft_clip(ys * 1.6f + 0.045f * ys * ys) * 0.92f * par.solo_vol * 4.0f * SOLO_POSTGAIN[solo_inst];   /* post-clip volume = level, x4 make-up, per-instrument loudness normalisation */
             {
                 float ych = yc;   /* chord cabinet already applied in the core-2 job */
                 float yso = cab_process(&cab_so, ys);
