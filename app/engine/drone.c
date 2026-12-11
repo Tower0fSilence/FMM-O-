@@ -429,8 +429,9 @@ typedef struct {
     uint32_t wr, spawn_t, rng;   /* rng: per-engine spawn randomness (two cores tap grains concurrently) */
     float lp_l, lp_r;
     grain_t grains[GRAN_MAX];
+    uint8_t maxg, spawn_mul;   /* per-engine grain cap + spawn interval multiplier (master send: few/sparse) */
 } gran_t;
-static gran_t gran_ch, gran_so;   /* chord tap, solo tap */
+static gran_t gran_ch, gran_so, gran_mst;   /* chord tap, solo tap, master-output tap */
 
 /* solo formant biquads (state x1 x2 y1 y2 per section) */
 typedef struct { float b0, b1, b2, a1, a2; } biquad_t;
@@ -1010,11 +1011,14 @@ void drone_init(void)
     for (i = 0; i < AIR_N; i++)
         air_buf[0][i] = air_buf[1][i] = 0.0f;
     for (i = 0; i < GRAN_N; i++)
-        gran_ch.buf[i] = gran_so.buf[i] = 0;
+        gran_ch.buf[i] = gran_so.buf[i] = gran_mst.buf[i] = 0;
     for (i = 0; i < GRAN_MAX; i++)
-        gran_ch.grains[i].on = gran_so.grains[i].on = 0;
+        gran_ch.grains[i].on = gran_so.grains[i].on = gran_mst.grains[i].on = 0;
     gran_ch.wr = gran_ch.spawn_t = 0; gran_ch.lp_l = gran_ch.lp_r = 0.0f; gran_ch.rng = 0x2545F491u ^ 0xA5A5A5A5u;
     gran_so.wr = gran_so.spawn_t = 0; gran_so.lp_l = gran_so.lp_r = 0.0f; gran_so.rng = 0x2545F491u;
+    gran_mst.wr = gran_mst.spawn_t = 0; gran_mst.lp_l = gran_mst.lp_r = 0.0f; gran_mst.rng = 0x2545F491u ^ 0x4D5354u;
+    gran_ch.maxg = gran_so.maxg = GRAN_MAX; gran_ch.spawn_mul = gran_so.spawn_mul = 1;
+    gran_mst.maxg = 6; gran_mst.spawn_mul = 4;   /* master send: few grains, sparse spawns (core-1 headroom; third engine otherwise starved blocks) */
     for (i = 0; i < DLY_N; i++)
         dly_buf[i] = 0;
     dly_wr = 0; dly_lp = 0.0f; dly_in_acc = 0.0f; dly_phase = 0; dly_tap_cur = 0.0f;
@@ -1430,7 +1434,7 @@ static __attribute__((always_inline)) inline float gran_rand01(gran_t *g)
 static void gran_spawn(gran_t *g)   /* XIP: spawn-rate only, FAR-called from gran_tap (RAM text headroom) */
 {
     int i;
-    for (i = 0; i < GRAN_MAX; i++) {
+    for (i = 0; i < (g->maxg ? g->maxg : GRAN_MAX); i++) {
         grain_t *gr = &g->grains[i];
         float len, lag, pan;
         if (gr->on)
@@ -1457,7 +1461,7 @@ static PLAT_RAM_CODE void gran_tap(gran_t *g, float x, float wet)   /* write one
     qi = qi < -32768 ? -32768 : qi > 32767 ? 32767 : qi;
     g->buf[g->wr] = (int16_t)qi;
     g->wr = (g->wr + 1u) & (GRAN_N - 1u);
-    if (wet > 0.001f && ++g->spawn_t >= (uint32_t)par.gran_density) {
+    if (wet > 0.001f && ++g->spawn_t >= (uint32_t)par.gran_density * (g->spawn_mul ? (uint32_t)g->spawn_mul : 1u)) {
         g->spawn_t = 0;
         PLAT_FAR(gran_spawn)(g);
     }
@@ -1756,7 +1760,8 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
       air_lp_l = ram_flushf(air_lp_l); air_lp_r = ram_flushf(air_lp_r);
       clip_lp_so = ram_flushf(clip_lp_so); clip_lp_so2 = ram_flushf(clip_lp_so2); post_lp_so = ram_flushf(post_lp_so); post_lp_so2 = ram_flushf(post_lp_so2); sag_so = ram_flushf(sag_so);
       gran_ch.lp_l = ram_flushf(gran_ch.lp_l); gran_ch.lp_r = ram_flushf(gran_ch.lp_r);
-      gran_so.lp_l = ram_flushf(gran_so.lp_l); gran_so.lp_r = ram_flushf(gran_so.lp_r); }
+      gran_so.lp_l = ram_flushf(gran_so.lp_l); gran_so.lp_r = ram_flushf(gran_so.lp_r);
+      gran_mst.lp_l = ram_flushf(gran_mst.lp_l); gran_mst.lp_r = ram_flushf(gran_mst.lp_r); }
     if (chf_inst != chord_inst) {
         PLAT_FAR(chf_set)(&CHORD_PROF[chord_inst]);
         PLAT_FAR(istg_set)(chord_inst);
@@ -2053,10 +2058,12 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
         yr = (yr - spk_hp_r) * room_swell;   /* room feedback ebb and swell */
 
         float wet_l = 0.0f, wet_r = 0.0f;
+        gran_tap(&gran_mst, (yl + yr) * 0.5f, 0.5f);   /* master-output send: final mix into its own small room */
         gran_render(&gran_ch, par.rev_wet * fade_ch, &wet_l, &wet_r);   /* tails die with their section's fade */
         { float so_wet_r = par.solo_rev * (solo_inst == DRONE_MDB_CLEAN_INST ? 4.2f : 1.0f) * fade_so;
           if (so_wet_r > 0.40f) so_wet_r = 0.40f;
           gran_render(&gran_so, so_wet_r, &wet_l, &wet_r); }
+        gran_render(&gran_mst, 0.10f, &wet_l, &wet_r);   /* main-output reverb: small fixed amount (user request) */
 
         /* tremolo (stereo offset) + air */
         {
