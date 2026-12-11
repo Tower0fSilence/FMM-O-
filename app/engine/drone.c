@@ -219,7 +219,7 @@ static const float SOLO_KS_DAMP[DRONE_NSOLO_INST] = {
  * (spread was 11 dB: TREM/MDB/EGTR quiet, FUZZ/SCREAM hot). Removed
  * instruments (1,4,5) keep unity (unreachable). */
 static const float SOLO_POSTGAIN[DRONE_NSOLO_INST] = {
-    1.70f, 1.0f, 0.81f, 0.97f, 1.0f, 1.0f, 0.83f, 2.61f, 0.73f, 1.05f, 1.16f, 0.75f, 1.03f, 0.79f, 1.98f,
+    2.49f, 1.0f, 0.64f, 0.95f, 1.0f, 1.0f, 0.79f, 3.57f, 0.56f, 1.06f, 1.30f, 0.75f, 1.41f, 0.78f, 2.89f,   /* re-normalised after gentler saturation (less tanh compression) */
 };
 /* KS delay lines stored int16: frees RAM vs float lines. Air ring keeps the
  * old scale-6000 sat16; KS buffers use sat16ks at scale 20000 (finer-grained:
@@ -566,7 +566,7 @@ static const float CHORD_ATK_PRE[DRONE_NCHORD_INST] = {
  * timbre sits at the same steady RMS at default settings (measured on host;
  * hardware report: every preset at a different volume) */
 static const float CHORD_POSTGAIN[DRONE_NCHORD_INST] = {
-    2.20f, 5.83f, 6.23f, 4.00f, 1.22f, 2.55f, 2.83f, 2.82f, 1.91f, 1.93f, 2.19f,   /* host-measured to median (9-preset set); FUZZ/BLACK trimmed after clean-parallel/HP additions */
+    2.55f, 5.14f, 8.12f, 4.00f, 0.50f, 2.55f, 3.03f, 2.72f, 2.09f, 1.93f, 2.04f,   /* re-normalised after gentler saturation (host-measured to median); FUZZ trimmed (clean-parallel level) */
 };
 /* per-timbre post-clip lowpass (Hz, 0 = bypass): pre-clip shaping is erased
  * by the tanh ceiling at default gain, so guitar timbres are differentiated
@@ -1563,10 +1563,10 @@ static PLAT_RAM_CODE void chord_job(uint32_t n_arg)   /* RAM-resident job (dispa
                       + atks * CHORD_ATK_PRE[chord_inst] * cp->drive * job_gen_drv
                       + par.chord_vol * fade_ch * cp->noise * 0.20f * pick_env * rng_noise_ch()
                       + par.chord_vol * fade_ch * job_bow_noise * chord_env * rng_noise_ch()) * pre;
-            if (chord_inst == 4) xc *= 2.8f;   /* FUZZ GTR: dedicated fuzz drive into tanh1 (profile drive alone never reached the ceiling) */
+            if (chord_inst == 4) xc *= 2.2f;   /* FUZZ drive trimmed with gentler tanh1 */   /* FUZZ GTR: dedicated fuzz drive into tanh1 (profile drive alone never reached the ceiling) */
             clip_lp_ch += (xc - clip_lp_ch) * job_c_clip;
             clip_lp_ch2 += (clip_lp_ch - clip_lp_ch2) * job_c_clip;   /* 2-pole pre-clip darkening: tanh harmonics fold back as alias crackle at high SAT, esp. LF-heavy sums */
-            float yc = soft_clip(clip_lp_ch2 * 0.85f);
+            float yc = soft_clip(clip_lp_ch2 * 0.60f);   /* gentler tanh1 drive (was 0.85: hard squaring = fizz) */
             float a = sum_raw * (cp->drive * job_gen_drv * pre * 0.85f);
             a = a < 0.0f ? -a : a;
             if (a > 1.2f) a = 1.2f;
@@ -1577,7 +1577,7 @@ static PLAT_RAM_CODE void chord_job(uint32_t n_arg)   /* RAM-resident job (dispa
             if (chord_inst == 1)   /* E.BASS chord: asymmetric soft clip (strong even-term: tube-like grind on the bass drone) */
                 yc = soft_clip(yc * 1.9f + 0.60f * yc * yc);   /* asym clip strengthened (was 1.6/+0.30) */
             else
-                yc = soft_clip(yc * 1.6f + 0.045f * yc * yc);
+                yc = soft_clip(yc * 1.25f + 0.045f * yc * yc);   /* gentler tanh2 (was 1.6) */
             yc += sub * job_sub_post * 1.6f;   /* sub joins AFTER tanh2 (was through it: LF pumping the mids read as crackle at high LF); x1.6 keeps the small-signal level */
             yc *= 0.92f * CHORD_POSTGAIN[chord_inst] * par.chord_vol;
             ch_pres_lp += (yc - ch_pres_lp) * job_c_pres;
@@ -1933,7 +1933,7 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
             float xs = (solo_pre * ssum * sp->drive) * pre;   /* solo volume: pre-clip part of the split */
             clip_lp_so += (xs - clip_lp_so) * c_clip;
             clip_lp_so2 += (clip_lp_so - clip_lp_so2) * c_clip;   /* 2-pole pre-clip darkening (see chord amp) */
-            float ys = soft_clip(clip_lp_so2 * 0.85f);
+            float ys = soft_clip(clip_lp_so2 * 0.60f);   /* gentler solo tanh1 (fizz) */
             float a = ys < 0.0f ? -ys : ys;
             sag_so += (a - sag_so) * ((a > sag_so) ? c_sag_a : c_sag_r);
             ys *= 1.0f / (1.0f + 0.85f * sag_so);
@@ -1942,7 +1942,7 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
              * inaudibility (isolation-test measured) - the recording must
              * reach the cabinet with its own character intact */
             ys += atk_samp_so * solo_pre * sp->drive * 2.0f;
-            ys = soft_clip(ys * 1.6f + 0.045f * ys * ys) * 0.92f * par.solo_vol * 4.0f * SOLO_POSTGAIN[solo_inst];   /* post-clip volume = level, x4 make-up, per-instrument loudness normalisation */
+            ys = soft_clip(ys * 1.25f + 0.045f * ys * ys) * 0.92f * par.solo_vol * 4.0f * SOLO_POSTGAIN[solo_inst];   /* gentler solo tanh2 (was 1.6); post-clip volume = level, x4 make-up, per-instrument loudness normalisation */
             {
                 float ych = yc;   /* chord cabinet already applied in the core-2 job */
                 post_lp_so += (ys - post_lp_so) * c_clip;
