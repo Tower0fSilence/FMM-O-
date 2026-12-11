@@ -6,21 +6,48 @@
 [Cheat sheet](docs/CHEAT-SHEET.md) ·
 [Manual](https://tower0fsilence.github.io/FMM-O-/manual/)**
 
-A drone instrument for the M-VAVE FM-1, recreating the sound of **Sunn O)))**
-and its neighbouring worlds — Sleep, OM, Electric Wizard, Melvins and
-Crowbar doom/stoner/sludge, doom jazz, gagaku, fusion, prog, psych,
-spiritual and free jazz (see `app/docs/SOUND_PROFILES.md`):
-an ultra-low chord stack driven into a saturated, sagging amp, with slow
-tremolo, room feedback and switchable cabinet IRs. It boots silent — no
-chord or solo sounds until the first key press starts that side (the
-restored panel is shown and ready). **Nothing releases** — once started,
-chords and solo notes sustain until the next one is pressed.
+A drone/doom firmware instrument for the M-VAVE FM-1, recreated from the
+Felucca platform (fm1-base). Boot opens silent — nothing sounds until the
+first key press on each side.
 
-**Status: v2.** The split keyboard, chord palette with instrument timbres,
-solo voices, sub-bass divider and cabinet IRs are implemented and
-browser/host-verified; hardware CPU and audio gates remain (unmeasured
-locally — see below). This project is entirely separate from NIMB-101 and
-FMtron — no shared code, settings or presets.
+**Unique points**
+
+- **Real measured cabinet IRs — a core design point:** six real
+  guitar-cabinet impulse responses (Jester Dyne Brutal Pack, CC0 —
+  Celestion Vintage 30, Eminence DV-77, Rockdriver speakers with SM57/e606
+  mic positions) are built into the firmware, **one independent cabinet per
+  section** (chord and solo can run different IRs). Each IR is
+  onset-trimmed, tapered and RMS-matched across slots so switching
+  cabinets changes character, not volume. Convolution runs at quarter rate
+  with cascaded halfband decimation and zero-order-hold reconstruction —
+  the lightest alias-controlled method — and IR changes crossfade instead
+  of clicking.
+- **Split keyboard, two independent instruments:** left keys set chord
+  fundamentals across 36 structures that never retune the solo side; right
+  keys play sustaining solo notes (hit or slide, duophonic). Same-key
+  press fades that side out; any key on the side brings it back.
+- **Real recorded attacks:** Karplus–Strong string voices are excited by
+  pitch-matched CC0/public-domain attack recordings, with a sustained
+  drone body underneath so held notes drone indefinitely instead of
+  decaying.
+- **Designed saturation chain:** cubic soft-clipper (no tanh alias fizz)
+  with inter-stage tone-stack EQ per preset, pre/post anti-alias
+  filtering, and amp sag that breathes slowly.
+- **Generative behaviour:** a granular reverb engine with independent
+  wet/grain controls, a hold-built room-feedback loop, and slow
+  amplitude/brightness wander keep long drones evolving.
+- **Second-core rendering:** the chord section runs on core 2 at full rate
+  so both sections sound together without dropouts.
+- **Tested and tuned on real hardware:** every preset and level balance
+  was verified with USB captures from a physical FM-1 unit, not only in
+  simulation; the host simulator renders identical settings for
+  comparison.
+- Installs on both FM-1 flash parts and resumes safely if interrupted —
+  see the install page and manual.
+
+**Status:** implemented and hardware-verified (host suite + on-device
+tuning). This project is entirely separate from NIMB-101 and FMtron — no
+shared code, settings or presets.
 
 Built on [fm1-base](https://github.com/charlesvestal/fm1-base) (MPL-2.0) and
 felucca-bsp, the hardware layer of
