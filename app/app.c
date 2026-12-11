@@ -243,7 +243,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     }
     midi_in();
     PLAT_FAR(drone_render)(buf, n);   /* RAM-resident render path: far call from XIP */
-    gain = (float)master_q12 / 4096.0f * 1600000.0f;   /* output level: USB digital peaks measured clean (0.225 FS, no flat-top at unity MASTER) - the crackle at volume is the analog amp stage; 1.6e6 keeps DAC swing well under its clip point at pot max */
+    gain = (float)master_q12 / 4096.0f * 1250000.0f;   /* was 1.6e6: crackle persisted at high MASTER (analog stage swing); -2.1 dB headroom */   /* output level: USB digital peaks measured clean (0.225 FS, no flat-top at unity MASTER) - the crackle at volume is the analog amp stage; 1.6e6 keeps DAC swing well under its clip point at pot max */
     for (i = 0; i < n; i++) {
         lr[2 * i] = (int32_t)(buf[2 * i] * gain);
         lr[2 * i + 1] = (int32_t)(buf[2 * i + 1] * gain);

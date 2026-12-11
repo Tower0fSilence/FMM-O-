@@ -113,7 +113,7 @@ and SHO PAD removed). A sine sub-bass oscillator always tracks the fundamental a
 f/2 or f/4 (ENV), independent of timbre.
 
 **Solo instruments** (SEL/K4; each in its own register, switching keeps
-the sounding pitch): E.GUITAR, CELLO, BAR.SAX, SUNN BOW, TREM PICK,
+the sounding pitch): HARP, CELLO, BAR.SAX, SUNN BOW, TREM PICK,
 FUZZ DOOM, ORGAN, SITAR, SCREAM, ANGEL CHOIR,
 ETHEREAL, MDB CLEAN (My Dying Bride-reference clean guitar: fingerpicked
 attack, modulated chorus, long ring, patch delay/reverb — see
