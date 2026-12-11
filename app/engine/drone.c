@@ -391,7 +391,7 @@ static float gen_ph[3];                    /* long LFO phases, periods 47/83/131
 static float drift_det, drift_lp, drift_drv;         /* OU random walks, unit-ish */
 static float bow_ph[5];                              /* per-voice bow phases (slow swell) */
 static float org_ph;                                 /* ORG Leslie rotation phase */
-static uint32_t blk_retrig;                          /* BLACK ONE tremolo-pick retrigger clock */
+/* (BLACK tremolo-pick retrigger removed: buffer refills caused LF clicks - see commit history) */
 static float sax_hum_ph;                             /* BAR.SAX growl hum phase */
 static float scream_ph;                              /* SCREAM false-cord AM phase */
 static uint32_t bow_rng_state = 0x2545F491u ^ 0xB04Du;   /* core-1 bow-noise RNG (local, no FAR call) */
@@ -1762,11 +1762,6 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
         PLAT_FAR(istg_set)(chord_inst);
         chf_inst = chord_inst;
     }
-    if (chord_inst == 7 && fade_ch > 0.5f) {   /* BLACK ONE: tremolo-pick retrigger (Emperor buzz texture: repeated pick attacks into the clipper, ~12.5 Hz) */
-        blk_retrig += n;
-        if (blk_retrig >= 3528u) { blk_retrig = 0; PLAT_FAR(chord_ks_fill)(); }
-    } else
-        blk_retrig = 0;
     PLAT_FAR(atkplay_block)(&atk_so);
     PLAT_FAR(atkplay_block)(&atk_ch[0]); PLAT_FAR(atkplay_block)(&atk_ch[1]); PLAT_FAR(atkplay_block)(&atk_ch[2]); PLAT_FAR(atkplay_block)(&atk_ch[3]);
     c_hp = lp_coeff(20.0f);
