@@ -193,7 +193,7 @@ static const int8_t STRUCT_OFF[DRONE_NSTRUCT][4] = {
 };   /* 36 voicings ordered by doom-metal usage (power/minor doom first, free-jazz clusters last) */   /* Yo5 Yo In Yo9 Clus1 In5 Clus2 Clus3 - doom usage order */
 /* per-chord-timbre playback offset on the shared sample (E.BASS plays it an octave down) */
 static const int8_t CHORD_INST_OFF[DRONE_NCHORD_INST] = {0, -12, 12, -12, 0, 0, 12, 0, 12, 0, 12};   /* FUNERAL up an octave (separates register from SLUDGE) */   /* per-timbre register: shifts the whole spectrum between timbres (EGTR/FUZZ/SHO/BLACK at pitch, EBASS/SUNN down, PAD/ORG/LIFE up) */
-static const float CHORD_GAIN[5] = {0.75f, 0.55f, 0.55f, 0.42f, 0.34f};
+static const float CHORD_GAIN[5] = {0.58f, 0.55f, 0.60f, 0.52f, 0.46f};   /* sub down, upper voices up: note separation (was single-note blur) */
 /* Each solo instrument plays in its own register: semitone offset on the
  * fixed B3 key base (bass family down an octave, hichiriki/ryuteki up one). */
 static const int8_t SOLO_SEMI_OFF[DRONE_NSOLO_INST] = {
@@ -219,7 +219,7 @@ static const float SOLO_KS_DAMP[DRONE_NSOLO_INST] = {
  * (spread was 11 dB: TREM/MDB/EGTR quiet, FUZZ/SCREAM hot). Removed
  * instruments (1,4,5) keep unity (unreachable). */
 static const float SOLO_POSTGAIN[DRONE_NSOLO_INST] = {
-    2.49f, 1.0f, 0.64f, 0.95f, 1.0f, 1.0f, 0.79f, 3.57f, 0.56f, 1.06f, 1.30f, 0.75f, 1.41f, 0.78f, 2.89f,   /* re-normalised after gentler saturation (less tanh compression) */
+    2.63f, 1.0f, 0.53f, 0.98f, 1.0f, 1.0f, 0.73f, 3.75f, 0.45f, 1.05f, 1.32f, 0.65f, 1.44f, 0.76f, 2.93f,   /* re-normalised after cubic clipper */
 };
 /* KS delay lines stored int16: frees RAM vs float lines. Air ring keeps the
  * old scale-6000 sat16; KS buffers use sat16ks at scale 20000 (finer-grained:
@@ -296,16 +296,16 @@ typedef struct {
 
 static const prof_t CHORD_PROF[DRONE_NCHORD_INST] = {
     /* lp, drive, det, wave, atk_tau, atk_start, sub, vib_c, vib_hz, noise(pick), am_d, am_hz, formants... */
-    {3400, 1.65f, 1.00f, WV_SAW,      0.08f, 0.90f, 0.90f, 0, 5, 0.30f, 0, 0, 600, 12, 1.0f, 2500, 5, 1.2f},   /* E.GUITAR (Crowbar ref): dark sludge crunch, 600 Hz honk, top rolled vs BLACK/LIFE */
+    {3400, 1.65f, 1.40f, WV_SAW,      0.08f, 0.90f, 0.90f, 0, 5, 0.30f, 0, 0, 600, 12, 1.0f, 2500, 5, 1.2f},   /* E.GUITAR (Crowbar ref): dark sludge crunch, 600 Hz honk, top rolled vs BLACK/LIFE */
     {550,  1.50f, 0.45f, WV_SINE_SAW, 0.12f, 0.80f, 1.45f, 0, 5, 0.15f, 0, 0, 1000, 0, 1, 1000, 0, 1},   /* E.BASS: drive up (was clean even at full SAT after headroom cut) */
     {200,  0.85f, 2.20f, WV_TRI,      2.20f, 0.12f, 1.60f, 0, 5, 0.00f, 0, 0, 350, 10, 1.0f, 140, -6, 1.0f},   /* PAD: mid-low pad (formant 350 up / 140 down), sub-heavy; drive up */
     {120,  1.05f, 1.40f, WV_SAW,      1.30f, 0.30f, 1.00f, 0, 5, 0.18f, 0, 0, 70, 12, 0.7f, 220, -14, 1.0f},  /* SUNN GTR: sub-band wall (formant boost 70 / cut 220), wide beating, slow bloom; drive up */
-    {1500, 1.80f, 0.50f, WV_SQUARE,   0.15f, 0.85f, 1.50f, 0, 5, 0.25f, 0, 0, 140, 10, 1.0f, 1600, 9, 1.0f},  /* FUZZ GTR (Electric Wizard + Melvins ref): EW sagging fuzz wall with Buzz Osborne pick articulation/bite */
+    {1500, 1.80f, 0.90f, WV_SQUARE,   0.15f, 0.85f, 1.50f, 0, 5, 0.25f, 0, 0, 140, 10, 1.0f, 1600, 9, 1.0f},  /* FUZZ GTR (Electric Wizard + Melvins ref): EW sagging fuzz wall with Buzz Osborne pick articulation/bite */
     {750,  1.00f, 2.00f, WV_TRI,      2.20f, 0.05f, 0.90f, 0, 5, 0.00f, 0, 0, 1000, 0, 1, 1000, 0, 1},  /* SHO PAD: aitake breath, te-utsuri slow; drive up slightly */
     {1600, 1.30f, 1.60f, WV_TRI,      0.50f, 0.35f, 0.95f, 0, 5, 0.00f, 0.28f, 6.2f, 800, 8, 1.0f, 1600, 8, 1.0f},  /* ORG PAD (Hammond rock ref): driven, Leslie-pulse AM 6.2 Hz, percussive swell */
-    {7500, 1.15f, 1.00f, WV_SAW,      0.04f, 0.85f, 0.22f, 0, 5, 0.35f, 0.45f, 12.5f, 500, -10, 1.0f, 5200, 18, 1.4f},  /* BLACK ONE (Emperor ref): HP-shelf lows out, mid scoop @500, presence up, tremolo-pick AM deeper/faster */
+    {7500, 1.05f, 1.30f, WV_SAW,      0.04f, 0.85f, 0.15f, 0, 5, 0.35f, 0.45f, 12.5f, 500, -10, 1.0f, 5200, 18, 1.4f},  /* BLACK ONE (Emperor ref): bass thinned again (sub 0.15, drive down) */
     {3000, 0.65f, 0.90f, WV_SAW,      1.10f, 0.18f, 1.45f, 0, 5, 0.15f, 0, 0, 500, 8, 1.0f, 2600, 9, 1.0f},  /* LIFE METAL (SUNN-O))) ref): cleaner/heavier/focused drone, soft strike */
-    {900,  1.20f, 0.80f, WV_SAW,      0.45f, 0.50f, 1.30f, 0, 5, 0.18f, 0, 0, 180, 12, 1.0f, 900, 6, 1.0f},   /* STONER (Sleep ref): huge low body, warm edge-of-breakup, slow bloom */
+    {900,  1.20f, 1.20f, WV_SAW,      0.45f, 0.50f, 1.30f, 0, 5, 0.18f, 0, 0, 180, 12, 1.0f, 900, 6, 1.0f},   /* STONER (Sleep ref): huge low body, warm edge-of-breakup, slow bloom */
     {2600, 0.85f, 1.80f, WV_SAW,      1.20f, 0.25f, 0.80f, 0, 5, 0.10f, 0, 0, 500, 10, 1.0f, 1600, 4, 1.0f},  /* FUNERAL (Funeral band ref): midrange lament, darker/less sub than LIFE, wide detune */
 };
 static const prof_t SOLO_PROF[DRONE_NSOLO_INST] = {
@@ -407,7 +407,7 @@ static float clip_lp_ch, clip_lp_ch2, post_lp_ch, post_lp_ch2, ch_hp_lp;    /* c
 static float ch_pres_lp, ch_pres_lp2;    /* chord post-clip presence-shelf LP states (core 2) */
 static float clip_lp_so, clip_lp_so2, post_lp_so, post_lp_so2;    /* solo pre-clip 2-pole LP + post-tanh anti-alias states (core 1) */
 static float air_lp_l, air_lp_r, level_env;
-#define AIR_FIXED 0.30f   /* internal room-air amount (K3 density scales it): hold-built feedback; was inaudible at 0.20 (hardware report: no feedback sound anywhere) */
+#define AIR_FIXED 0.22f   /* internal room-air amount (K3 density scales it); reduced: air wash dominated the E.BASS drone (user report) */
 static uint32_t rng_state = 0x2545F491u;
 #define AIR_N 4096u
 static int16_t air_buf[2][AIR_N];   /* int16 via sat16 scale 6000 (was float: 16 KB RAM freed for core-2 job buffers) */
@@ -504,7 +504,17 @@ static PLAT_RAM_CODE float wave_at(int code, float phase, float dt)
     }
 }
 
-static PLAT_RAM_CODE float soft_clip(float x) { return fm_tanhf(x); }
+static PLAT_RAM_CODE float soft_clip(float x)
+{
+    /* cubic soft clipper (redesigned): degree-3 polynomial saturation generates
+     * only up to 3rd-order intermodulation, so almost nothing aliases back into
+     * band at 44.1 kHz - tanh's infinite series was the audible fizz (user report).
+     * Knee at |x|=1.6, small-signal gain ~0.94 (matches old tanh staging roughly). */
+    float u = x * 0.625f;
+    if (u >= 1.0f) return 1.0f;
+    if (u <= -1.0f) return -1.0f;
+    return u * (1.5f - 0.5f * u * u);
+}
 
 /* generative evolution: slow random walks steps + voicing steps */
 static PLAT_RAM_CODE float ou_step(float x, float theta, float sigma, float dt)
@@ -566,7 +576,7 @@ static const float CHORD_ATK_PRE[DRONE_NCHORD_INST] = {
  * timbre sits at the same steady RMS at default settings (measured on host;
  * hardware report: every preset at a different volume) */
 static const float CHORD_POSTGAIN[DRONE_NCHORD_INST] = {
-    2.55f, 5.14f, 8.12f, 4.00f, 0.50f, 2.55f, 3.03f, 2.72f, 2.09f, 1.93f, 2.04f,   /* re-normalised after gentler saturation (host-measured to median); FUZZ trimmed (clean-parallel level) */
+    2.58f, 4.80f, 9.32f, 4.00f, 0.20f, 2.55f, 2.93f, 3.90f, 2.24f, 1.93f, 2.00f,   /* re-normalised after cubic clipper + air cuts (host-measured to median); FUZZ trimmed for clean-parallel level */
 };
 /* per-timbre post-clip lowpass (Hz, 0 = bypass): pre-clip shaping is erased
  * by the tanh ceiling at default gain, so guitar timbres are differentiated
@@ -578,7 +588,7 @@ static const float CHORD_PRES[DRONE_NCHORD_INST] = {0.20f, 0, 0, 0, 0.50f, 0, 0,
  * REVwet: granular reverb send multiplier (OM spacious, FUNERAL church-space, BLACK dry-tight)
  * SAG: amp sag depth (SLUDGE/FUZZ/STONER saggy valve amps; BLACK tight)
  * OCT: rectified octave-up term gain (FZ-2 differential-pair octaving; Life Pedal octave fuzz) */
-static const float CHORD_REVWET[DRONE_NCHORD_INST] = {0.90f, 1.30f, 1.0f, 1.0f, 1.00f, 1.0f, 1.20f, 0.70f, 1.30f, 0.85f, 1.80f};
+static const float CHORD_REVWET[DRONE_NCHORD_INST] = {0.90f, 0.50f, 1.0f, 1.0f, 1.00f, 1.0f, 0.90f, 0.70f, 0.90f, 0.85f, 1.20f};   /* E.BASS send halved (air dominance), LIFE/FUNERAL trimmed */
 static const float CHORD_SAG[DRONE_NCHORD_INST] = {1.25f, 0.90f, 0.85f, 0.85f, 1.15f, 0.85f, 0.70f, 0.50f, 1.00f, 1.20f, 0.80f};
 static const float CHORD_OCT[DRONE_NCHORD_INST] = {0, 0, 0, 0, 0.20f, 0, 0, 0, 0.10f, 0, 0};   /* SLUDGE EBASS PAD SUNN FUZZ SHO ORG BLACK LIFE STONER FUNERAL */   /* BLACK top up, FUNERAL shimmer down (vs LIFE) */   /* BLACK shelf up (smoothed), LIFE shimmer up, FUNERAL distinct-bright */   /* Crowbar dark / Emperor brightest / SUNN shimmer */   /* EGTR EBASS PAD SUNN FUZZ SHO ORG BLACK LIFE */
 static const float CHORD_POSTLP[DRONE_NCHORD_INST] = {
@@ -1555,7 +1565,7 @@ static PLAT_RAM_CODE void chord_job(uint32_t n_arg)   /* RAM-resident job (dispa
         gran_tap(&gran_ch, sum + atks, par.rev_wet * CHORD_REVWET[chord_inst]);   /* per-timbre reverb send */
         if (chord_inst == 7) {   /* BLACK ONE: pre-amp HP shelf (thin the fundamental region: Emperor buzz sits above the lows) */
             ch_hp_lp += (sum - ch_hp_lp) * job_c_hp;
-            sum = sum * 0.30f + (sum - ch_hp_lp);
+            sum = sum * 0.08f + (sum - ch_hp_lp);   /* HP shelf shelf-level down (was 0.30, then 0.15: still bass-heavy) */
         }
         {   /* chord amp + cabinet on core 2 (owns sag/ch_post_lp/ch_am_phase state) */
             float pre = (0.15f + 0.9f * par.gain) * (0.35f + 2.6f * par.dist) * env_well;
@@ -1643,8 +1653,8 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
         fb_phase += dt / par.fb_time;                /* fade in over fb_time, out over fb_time */
         if (fb_phase >= 2.0f) fb_phase -= 2.0f;
         holdf = 0.45f + 0.55f * (fb_phase < 1.0f ? fb_phase : 2.0f - fb_phase);
-        air_eff_cur = 1.35f * AIR_FIXED * par.fb_density * holdf;   /* room ring gain (was 0.82: feedback inaudible on hardware at sane panels) */
-        air_fb = air_eff_cur * (chord_inst == 8 ? 1.35f : (chord_inst == 10 ? 1.15f : 1.0f));   /* per-timbre feedback gain */
+        air_eff_cur = 1.00f * AIR_FIXED * par.fb_density * holdf;   /* room ring gain (trimmed with AIR_FIXED) */
+        air_fb = air_eff_cur * (chord_inst == 8 ? 1.15f : (chord_inst == 10 ? 1.05f : 1.0f));   /* per-timbre feedback gain (trimmed) */
         s1 = fm_sinf(gen_ph[0] * 6.2831853f);
         s2 = fm_sinf(gen_ph[1] * 6.2831853f);
         s3 = fm_sinf(gen_ph[2] * 6.2831853f);
@@ -1688,7 +1698,7 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
         chorus_blk = (solo_inst == DRONE_MDB_CLEAN_INST) ? fm_sinf(chorus_phase * 6.2831853f) * 3.5f * sp->det_scale : 0.0f;   /* cents swing, scales with the DETUNE panel (panel 0 = no chorus) */
         gen_sub_mult = 0.92f + 0.16f * (0.5f + 0.5f * s2);
         gen_g34 = 0.85f + 0.30f * (0.5f + 0.5f * s1);
-        air_wet = 1.60f * AIR_FIXED * par.fb_density * holdf;   /* room return level (was 0.55, then 1.05: still judged absent on hardware) */
+        air_wet = 1.10f * AIR_FIXED * par.fb_density * holdf;   /* room return level (trimmed: wash reduction) */
         sub_post = ((sub_down == 2) ? 0.13f : 0.19f) * par.sub_vol * 2.0f;  /* default 0.5 = half of before */
     }
     c_solo_lp = lp_coeff(sp->lp_hz * solo_lp_mult * atk_lp_jit * (1.0f + sa->bright * atk_hum_bright * atk_burst * atk_burst2));
@@ -1696,7 +1706,7 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
     c_chpost = CHORD_POSTLP[chord_inst] > 0.0f ? lp_coeff(CHORD_POSTLP[chord_inst]) : 1.0f;
     c_clip = lp_coeff(4200.0f);   /* pre/post-clip 2-pole lowpass (both amps; corner down: less fizz into tanh) */
     c_pres = lp_coeff(1600.0f);   /* presence shelf corner (chord post-clip) */
-    c_chhp = lp_coeff(120.0f);   /* BLACK ONE pre-amp HP shelf corner */
+    c_chhp = lp_coeff(200.0f);   /* BLACK ONE pre-amp HP shelf corner (was 120: still bass-heavy) */
     { int fv;   /* denormal flushes on core-1-owned LP states (block rate) */
       for (fv = 0; fv < 3; fv++) solo_v[fv].lp = ram_flushf(solo_v[fv].lp);
       air_lp_l = ram_flushf(air_lp_l); air_lp_r = ram_flushf(air_lp_r);
@@ -1713,7 +1723,7 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
     c_sag_a = lp_coeff(0.3f);      /* very slow AGC attack (~0.3 Hz): no motorboating; deep slow breathing instead */
     c_sag_r = lp_coeff(1.2f);      /* slow sag release: the amp breathes */
     c_env = tau_coeff(0.08f);   /* fast well-in: chord changes hit the amp instantly (chug); swell = wow+AM in the bow layer */
-    c_morph = lp_coeff(3.5f);   /* chord pitch settle ~150 ms: a strike, not a 1 s glissando between two chords */
+    c_morph = lp_coeff(7.0f);   /* chord pitch settle ~70 ms (was 150 ms: transitions blurred into one note) */
     c_solo_glide = lp_coeff(SOLO_GLIDE[solo_inst]);
     c_airlp = lp_coeff(1800.0f);
     c_chord_atk = tau_coeff(cp->atk_tau);
