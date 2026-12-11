@@ -1684,7 +1684,7 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
                 if (bow_ph[jj] >= 1.0f) bow_ph[jj] -= 1.0f;
                 bp = 0.5f + 0.5f * fm_sinf(bow_ph[jj] * 6.2831853f + (float)jj * 1.7f);
                 drift_amp[jj] = ou_step(drift_amp[jj], 0.08f, 0.18f, dt);
-                bow_gain_v[jj] = (0.45f + 1.05f * bp)   /* deeper chord AM breathing (swell) */ * fm_exp2f(drift_amp[jj] * 0.25f)
+                bow_gain_v[jj] = (0.68f + 0.62f * bp)   /* chord AM breathing (floor raised: troughs made held chords nearly vanish, HW-verified) */ * fm_exp2f(drift_amp[jj] * 0.25f)
                                * (0.78f + 0.44f * (0.5f + 0.5f * fm_sinf(gen_ph_slow[0] * 6.2831853f)));
                 c_voice_v[jj] = lp_coeff(cp->lp_hz * gen_lp_mult * (0.60f + 0.80f * bp) * (1.0f + CHORD_ATK[chord_inst].bright * pick_env));
                 bow_wobble_v[jj] = 0.10f * fm_sinf(bow_ph[jj] * 6.2831853f);   /* ±10 cents wow on the sustained body */
@@ -1698,9 +1698,9 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
                 for (jj2 = 0; jj2 < 5; jj2++) bow_wobble_v[jj2] += ow;
             }
             bow_noise_gain = 0.020f + 0.050f * (0.5f + 0.5f * fm_sinf(gen_ph_slow[0] * 6.2831853f + 1.57f));
-            solo_swell = 0.70f + 0.40f * fm_sinf(gen_ph_slow[1] * 6.2831853f) + 0.20f * fm_sinf(gen_ph_slow[2] * 6.2831853f + 0.7f);   /* solo volume breathing over 23 s + 37 s cycles (deeper) */
+            solo_swell = 0.82f + 0.34f * fm_sinf(gen_ph_slow[1] * 6.2831853f) + 0.14f * fm_sinf(gen_ph_slow[2] * 6.2831853f + 0.7f);   /* solo volume breathing (floor raised: was 0.10 min = near-silence troughs) */
             solo_lp_mult = 0.82f + 0.36f * (0.5f + 0.5f * fm_sinf(gen_ph_slow[2] * 6.2831853f + 1.3f));   /* solo brightness wander (generative element) */
-            room_swell = 0.76f + 0.48f * (0.5f + 0.5f * fm_sinf(gen_ph_slow[1] * 6.2831853f));
+            room_swell = 0.85f + 0.30f * (0.5f + 0.5f * fm_sinf(gen_ph_slow[1] * 6.2831853f));   /* floor raised */
         }
         chorus_phase += dt * 0.85f;   /* chorus rate ~0.85 Hz (90s clean-guitar chorus unit character) */
         if (chorus_phase >= 1.0f) chorus_phase -= 1.0f;
