@@ -209,7 +209,7 @@ static const uint8_t SOLO_KS[DRONE_NSOLO_INST] = {1, 1, 0, 0, 0, 0, 0, 1, 1, 0, 
  * while the key is held (EBow/sustainiac guitar practice). Hardware verdict:
  * pure KS reads as "really long sustain, no drone" - this is the drone layer. */
 static const float SOLO_DRONE_BLD[DRONE_NSOLO_INST] = {
-    0.20f, 0.20f, 0, 0, 0, 0, 0, 0.20f, 0.30f, 0, 0.06f, 0, 0, 0, 0.22f,   /* HARP EBASS .. TREM FUZZ .. SITAR(drone body nearly off: natural decay) .. MDB */
+    0.08f, 0.20f, 0, 0, 0, 0, 0, 0.20f, 0.30f, 0, 0.06f, 0, 0, 0, 0.22f,   /* HARP drone body down (natural decay) */   /* HARP EBASS .. TREM FUZZ .. SITAR(drone body nearly off: natural decay) .. MDB */
 };
 static const float SOLO_KS_DAMP[DRONE_NSOLO_INST] = {
     0.9975f, 0.9975f, 0, 0, 0, 0, 0, 0.995f, 0.9985f, 0, 0.992f, 0, 0, 0, 0.9970f,   /* FUZZ DOOM (idx8): near-infinite sustain - fuzz compression wall, not a decaying pluck; MDB CLEAN (idx14): longer natural ring than E.GUITAR */
@@ -391,6 +391,9 @@ static float gen_ph[3];                    /* long LFO phases, periods 47/83/131
 static float drift_det, drift_lp, drift_drv;         /* OU random walks, unit-ish */
 static float bow_ph[5];                              /* per-voice bow phases (slow swell) */
 static float org_ph;                                 /* ORG Leslie rotation phase */
+static float sax_hum_ph;                             /* BAR.SAX growl hum phase */
+static float scream_ph;                              /* SCREAM false-cord AM phase */
+static uint32_t bow_rng_state = 0x2545F491u ^ 0xB04Du;   /* core-1 bow-noise RNG (local, no FAR call) */
 static float drift_amp[5];                           /* per-voice amplitude wander */
 static float gen_ph_slow[3];                         /* 13/23/37 s swell LFO phases */
 static float drift_cents[5];               /* per-voice tuning drift, cents */
@@ -441,9 +444,10 @@ static float cab_ir[DRONE_NCAB][DRONE_CAB_TAPS];
 typedef struct {
     float hist[DRONE_CAB_TAPS];
     float acc, out_prev, out_cur, fade;
-    float o_hist[2];   /* cubic interpolation history (previous decimated outputs) */
+    float d1a, d1b, d2a, d2b;   /* cascaded [1,2,1] halfband decimation shift states */
+    float up1, up2, up_c;       /* reconstruction ZOH + 2-pole LP states/coeff */
     uint32_t pos, quiet;   /* decimated steps since last nonzero input (conv skip when flushed) */
-    uint8_t phase;
+    uint8_t phase, phase2;
     int idx, prev;
 } cabst_t;
 static cabst_t cab_ch, cab_so;   /* per-section cabinet state: chord IR, solo IR */
@@ -849,46 +853,45 @@ static PLAT_RAM_CODE float cab_conv(const cabst_t *s, const float *ir)
     }
     return (s0 + s1) + (s2 + s3);
 }
-/* mono cabinet at quarter rate: decimate by 4 (averaging), convolve
- * 64 taps @11025 Hz (5.8 ms span, RMS-matched truncation), cubic-interpolate
- * back up; crossfades IR changes over ~512 decimated steps.
- * (Two convolutions on one core starved blocks with both sections
- * sounding; with the chord section on core 2 the convolutions stay
- * on core 1 and quarter rate fits again.) */
+/* mono cabinet at quarter rate, lightest correct resampling (researched):
+ * decimate by 2 twice with cascaded [1,2,1] halfband stages (computed at the
+ * lower rates), convolve 64 taps @11025 Hz, reconstruct by zero-order hold
+ * (sinc null exactly at the 11025 Hz image) + 2-pole LP. Replaces boxcar
+ * decimation + Catmull-Rom cubic interpolation, whose images/aliasing read
+ * as saturation fizz in headphones. Crossfades IR changes over ~512 steps. */
 static PLAT_RAM_CODE float cab_process(cabst_t *s, float y)
 {
-    s->acc += y;
-    if (++s->phase >= 4u) {
-        float yd = s->acc * 0.25f;
-        s->acc = 0.0f;
+    float s1 = (y + 2.0f * s->d1a + s->d1b) * 0.25f;   /* decimation stage 1: [1,2,1]/4 @44100 */
+    s->d1b = s->d1a; s->d1a = y;
+    if (++s->phase >= 2u) {
+        float yd = (s1 + 2.0f * s->d2a + s->d2b) * 0.25f;   /* stage 2: [1,2,1]/4 @22050 -> 11025 */
+        s->d2b = s->d2a; s->d2a = s1;
         s->phase = 0;
-        s->hist[s->pos] = yd;
-        if (yd != 0.0f) s->quiet = 0;
-        else if (s->quiet < 1000u) s->quiet++;
-        s->o_hist[1] = s->o_hist[0]; s->o_hist[0] = s->out_prev;   /* cubic interp history (P0) */
-        s->out_prev = s->out_cur;
-        if (s->quiet >= 600u) {   /* history flushed silent: output is 0, skip the convolution */
-            s->out_cur = 0.0f;
-        } else if (s->fade > 0.0f) {
-            float a = cab_conv(s, cab_ir[s->prev]);
-            float b = cab_conv(s, cab_ir[s->idx]);
-            s->out_cur = a * s->fade + b * (1.0f - s->fade);
-            s->fade -= 1.0f / 512.0f;
-            if (s->fade < 0.0f) s->fade = 0.0f;
-        } else {
-            s->out_cur = cab_conv(s, cab_ir[s->idx]);
+        if (++s->phase2 >= 2u) {
+            s->phase2 = 0;
+            s->hist[s->pos] = yd;
+            if (yd != 0.0f) s->quiet = 0;
+            else if (s->quiet < 1000u) s->quiet++;
+            s->out_prev = s->out_cur;
+            if (s->quiet >= 600u) {   /* history flushed silent: output is 0, skip the convolution */
+                s->out_cur = 0.0f;
+                s->up1 = s->up2 = 0.0f;
+            } else if (s->fade > 0.0f) {
+                float a = cab_conv(s, cab_ir[s->prev]);
+                float b = cab_conv(s, cab_ir[s->idx]);
+                s->out_cur = a * s->fade + b * (1.0f - s->fade);
+                s->fade -= 1.0f / 512.0f;
+                if (s->fade < 0.0f) s->fade = 0.0f;
+            } else {
+                s->out_cur = cab_conv(s, cab_ir[s->idx]);
+            }
+            s->pos = (s->pos + 1u) & (DRONE_CAB_TAPS - 1u);
         }
-        s->pos = (s->pos + 1u) & (DRONE_CAB_TAPS - 1u);
     }
-    if (s->phase == 0u)
-        return s->out_cur;
-    {   /* Catmull-Rom cubic between out_prev (P1) and out_cur (P2), P0 = o_hist[0], P3 = P2 (causal) */
-        float t = (float)s->phase * 0.25f, t2 = t * t, t3 = t2 * t;
-        float p0 = s->o_hist[0], p1 = s->out_prev, p2 = s->out_cur;
-        float y = 0.5f * ((2.0f * p1) + (-p0 + p2) * t + (2.0f * p0 - 5.0f * p1 + 3.0f * p2) * t2 + (-p0 + 3.0f * p1 - 2.0f * p2) * t3);
-        float lo = p1 < p2 ? p1 : p2, hi = p1 > p2 ? p1 : p2;   /* clamp Catmull-Rom overshoot (interp ringing read as crackle) */
-        return y < lo ? lo : (y > hi ? hi : y);
-    }
+    /* reconstruction: zero-order hold (sinc null at the 11025 Hz image) + 2-pole LP */
+    s->up1 += (s->out_cur - s->up1) * s->up_c;
+    s->up2 += (s->up1 - s->up2) * s->up_c;
+    return s->up2;
 }
 
 /* ---------------------------------------------------------------- pitches --- */
@@ -930,6 +933,7 @@ void drone_init(void)
     cab_ch.idx = cab_ch.prev = 0; cab_so.idx = cab_so.prev = 0; cab_ch.fade = cab_so.fade = 0.0f; cab_ch.pos = cab_so.pos = 0;
     cab_ch.acc = cab_ch.out_prev = cab_ch.out_cur = 0.0f; cab_ch.phase = 0; cab_ch.quiet = 1000u;
     cab_so.acc = cab_so.out_prev = cab_so.out_cur = 0.0f; cab_so.phase = 0; cab_so.quiet = 1000u;
+    cab_ch.up_c = cab_so.up_c = lp_coeff(5200.0f);   /* reconstruction LP coeff */
     for (i = 0; i < DRONE_CAB_TAPS; i++)
         cab_ch.hist[i] = cab_so.hist[i] = 0.0f;
     {
@@ -1412,7 +1416,7 @@ static __attribute__((always_inline)) inline float gran_rand01(gran_t *g)
     g->rng = x;
     return (float)((int32_t)(x >> 1)) * (1.0f / 2147483648.0f);
 }
-static PLAT_RAM_CODE void gran_spawn(gran_t *g)
+static void gran_spawn(gran_t *g)   /* XIP: spawn-rate only, FAR-called from gran_tap (RAM text headroom) */
 {
     int i;
     for (i = 0; i < GRAN_MAX; i++) {
@@ -1444,7 +1448,7 @@ static PLAT_RAM_CODE void gran_tap(gran_t *g, float x, float wet)   /* write one
     g->wr = (g->wr + 1u) & (GRAN_N - 1u);
     if (wet > 0.001f && ++g->spawn_t >= (uint32_t)par.gran_density) {
         g->spawn_t = 0;
-        gran_spawn(g);
+        PLAT_FAR(gran_spawn)(g);
     }
 }
 static PLAT_RAM_CODE void gran_render(gran_t *g, float wet, float *wl, float *wr)
@@ -1933,12 +1937,26 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
             if (SOLO_ATKFAM[solo_inst] < 0)   /* sampled instruments: no synth burst at all (and no wasted FAR rng call), the recording is the transient */
                 ssum += sa->burst * atk_hum_burst * atk_burst * atk_burst2 * rng_noise();
             {   /* (GROWL instrument + vowel shaper removed) */
+                if (solo_inst == 10)   /* SITAR: jawari buzz (AM at 2*f0 from the curved bridge contact) */
+                    { float ph2 = solo_v[1].phase * 2.0f; float fr2 = ph2 >= 1.0f ? ph2 - 1.0f : ph2; ssum *= 1.0f + 0.15f * (1.0f - 4.0f * (fr2 > 0.5f ? fr2 - 0.5f : 0.5f - fr2)); }   /* jawari buzz AM at 2*f0 (triangle) */
+                if (solo_inst == 2 || solo_inst == 6) {   /* CELLO / SUNN BOW: bow-hair friction noise */
+                    uint32_t bx = bow_rng_state;
+                    bx ^= bx << 13; bx ^= bx >> 17; bx ^= bx << 5;
+                    bow_rng_state = bx;
+                    ssum += (float)((int32_t)(bx >> 1)) * (1.0f / 1073741824.0f) * 0.035f * solo_env;
+                }
                 if (sp->noise > 0.0f)
                     ssum += sp->noise * 0.15f * solo_env * rng_noise();
-                if (solo_inst == DRONE_SCREAM_INST)
+                if (solo_inst == DRONE_SCREAM_INST) {
                     ssum = fm_tanhf(ssum * 1.8f) * 0.9f;   /* shriek grit before the formant bank */
-                else if (solo_inst == 3)
-                    ssum = fm_tanhf(ssum * 1.6f) * 0.9f;   /* sax growl grit into the formant bank */
+                    { scream_ph += dt_solo[1] * 0.5f; if (scream_ph >= 1.0f) scream_ph -= 1.0f; ssum *= 1.0f + 0.35f * (1.0f - 4.0f * (scream_ph > 0.5f ? scream_ph - 0.5f : 0.5f - scream_ph)); }   /* false-cord AM at f0/2 (periodic distortion body) */
+                }
+                else if (solo_inst == 3) {
+                    ssum = fm_tanhf(ssum * 1.6f) * 0.9f;   /* sax grit into the formant bank */
+                    sax_hum_ph += dt_solo[1] * 0.5f;   /* hum-interference growl: sub-octave hum through the formants */
+                    if (sax_hum_ph >= 1.0f) sax_hum_ph -= 1.0f;
+                    ssum += (1.0f - 4.0f * (sax_hum_ph > 0.5f ? sax_hum_ph - 0.5f : 0.5f - sax_hum_ph)) * 0.22f;   /* triangle hum (AM shape immaterial) */
+                }
                 else if (solo_inst == DRONE_FUZZDOOM_INST) {
                     float a = ssum < 0.0f ? -ssum : ssum;
                     ssum = fm_tanhf(ssum * 2.5f) * 0.75f + fm_tanhf(a * 3.0f) * 0.20f;   /* fuzz stage (Melvins ref: Blue-Box-style sub grind under squared body, hot rectified octave crackle removed) */
