@@ -311,18 +311,18 @@ static const prof_t CHORD_PROF[DRONE_NCHORD_INST] = {
 static const prof_t SOLO_PROF[DRONE_NSOLO_INST] = {
     {5000, 1.00f, 0.00f, WV_SAW, 0.03f, 0.85f, 1.00f, 0, 5.5f, 0.00f, 0.00f, 0, 500, 0, 1, 2400, 0, 1},   /* HARP: bright pluck, resonant body (500/2400 formant anchors), fast nail attack */
     {5000, 1.00f, 0.00f, WV_SINE_SAW, 0.10f, 0.85f, 1.20f, 0, 4.5f, 0.00f, 0.00f, 0, 250, 0, 1, 900, 0, 1},   /* E.BASS: clean factory base */
-    {5000, 1.00f, 0.00f, WV_SAW, 0.35f, 0.08f, 0.90f, 0, 5.0f, 0.00f, 0.00f, 0, 450, 0, 1, 2400, 0, 1},   /* CELLO: clean factory base (atk_start low: bow sample carries the attack) */
-    {5000, 1.00f, 0.00f, WV_SINE_SAW, 0.28f, 0.08f, 0.80f, 0, 5.0f, 0.00f, 0.00f, 85.0f, 1000, 0, 1, 2100, 0, 1},   /* BAR.SAX: sine-saw reed; AM rate overridden by supraglottic roar in render */
+    {5000, 1.00f, 0.00f, WV_SAW, 0.35f, 0.20f, 0.90f, 0, 5.0f, 0.00f, 0.00f, 0, 450, 0, 1, 2400, 0, 1},   /* CELLO (atk_start up: attack nearer sustain) */
+    {5000, 1.00f, 0.00f, WV_SINE_SAW, 0.10f, 0.30f, 0.80f, 0, 5.0f, 0.00f, 0.00f, 85.0f, 1000, 0, 1, 2100, 0, 1},   /* BAR.SAX (atk_tau sped: attack was -10 dB under sustain) */
     {5000, 1.00f, 0.00f, WV_SAW_SQUARE, 0.10f, 0.40f, 0.70f, 0, 6.0f, 0.00f, 0.00f, 27, 700, 0, 1, 1150, 0, 1},   /* GROWL: clean factory base */
     {5000, 1.00f, 0.00f, WV_SAW, 0.22f, 0.12f, 0.80f, 0, 4.8f, 0.00f, 0.00f, 5.0f, 600, 0, 1, 1400, 0, 1},   /* BASSOON: saw reed through nasal formants (factory panels), slow breath AM */
-    {5000, 1.00f, 0.00f, WV_SAW, 0.80f, 0.08f, 0.90f, 0, 4.5f, 0.00f, 0.00f, 0, 1200, 0, 1, 1000, 0, 1},   /* SUNN BOW: clean factory base */
+    {5000, 1.00f, 0.00f, WV_SAW, 0.80f, 0.22f, 0.90f, 0, 4.5f, 0.00f, 0.00f, 0, 1200, 0, 1, 1000, 0, 1},   /* SUNN BOW (atk_start up) */
     {5000, 1.00f, 0.00f, WV_SAW, 0.06f, 0.90f, 1.00f, 0, 5.5f, 0.00f, 0.00f, 11, 1000, 0, 1, 1000, 0, 1},   /* TREM PICK: clean factory base */
     {5000, 1.00f, 0.00f, WV_SQUARE, 0.08f, 0.85f, 1.10f, 0, 5.0f, 0.00f, 0.00f, 19, 350, 0, 1, 1800, 0, 1},   /* FUZZ DOOM: low formant 350 (factory panels: dark LP, wide detune) */
     {5000, 1.00f, 0.00f, WV_SINE_SAW, 0.30f, 0.15f, 0.85f, 0, 4.0f, 0.00f, 0.00f, 0, 500, 0, 1, 2800, 0, 1},   /* ORGAN: clean factory base */
     {5000, 1.00f, 0.00f, WV_SAW, 0.04f, 0.90f, 0.70f, 0, 5.0f, 0.00f, 0.00f, 9, 2800, 0, 1, 4200, 0, 1},   /* SITAR: clean factory base */
-    {5000, 1.00f, 0.00f, WV_SAW_SQUARE, 0.30f, 0.25f, 0.70f, 0, 6.5f, 0.00f, 0.00f, 53, 2600, 0, 1, 3400, 0, 1},   /* SCREAM: clean factory base (formant/noise voiced) */
-    {3400, 0.70f, 0.80f, WV_SINE_SAW, 0.85f, 0.06f, 0.80f, 20, 5.0f, 0.02f, 0.30f, 0.2f, 730, 0, 1, 1090, 0, 1},   /* ANGEL CHOIR: slow vowel swell, detuned pair blooms under formants */
-    {1600, 0.65f, 1.20f, WV_TRI,      1.40f, 0.05f, 0.90f, 8, 4.5f, 0.03f, 0.25f, 0.13f, 500, 0, 1, 1400, 0, 1},   /* ETHEREAL: slow-blooming airy pad */
+    {5000, 1.00f, 0.00f, WV_SAW_SQUARE, 0.30f, 0.40f, 0.70f, 0, 6.5f, 0.00f, 0.00f, 53, 2600, 0, 1, 3400, 0, 1},   /* SCREAM (atk_start up) */
+    {3400, 0.70f, 0.80f, WV_SINE_SAW, 0.85f, 0.18f, 0.80f, 20, 5.0f, 0.02f, 0.30f, 0.2f, 730, 0, 1, 1090, 0, 1},   /* ANGEL CHOIR (atk_start up a touch) */
+    {1600, 0.65f, 1.20f, WV_TRI,      1.40f, 0.15f, 0.90f, 8, 4.5f, 0.03f, 0.25f, 0.13f, 500, 0, 1, 1400, 0, 1},   /* ETHEREAL (atk_start up a touch) */
     {5000, 1.00f, 0.00f, WV_SAW, 0.18f, 0.35f, 1.00f, 0, 4.8f, 0.00f, 0.00f, 0, 750, 0, 1, 2400, 0, 1},   /* MDB CLEAN: clean factory base (neck formants 750/2400; slow bloom onset, fingerpicked Cry of Mankind ref) */
 };
 
@@ -336,16 +336,16 @@ static uint8_t solo_ipar[7];
 static const atk_t SOLO_ATK[DRONE_NSOLO_INST] = {
     {0.25f, 0.025f, 0.7f, 0.0f, 0.05f, 0.85f, 0.90f, 0.004f},   /* HARP: soft nail transient, long natural ring */
     {0.40f, 0.030f, 0.6f, -4.0f, 0.08f, 0.80f, 0.35f, 0.010f},   /* E.BASS */
-    {0.35f, 0.060f, 0.5f, -10.0f, 0.12f, 1.00f, 0.20f, 0.030f},   /* CELLO */
-    {0.30f, 0.025f, 0.4f, -14.0f, 0.09f, 1.00f, 0.20f, 0.012f},   /* BAR.SAX */
+    {0.80f, 0.060f, 0.5f, -10.0f, 0.12f, 1.00f, 0.20f, 0.030f},   /* CELLO (burst up: attack was under sustain) */
+    {0.90f, 0.025f, 0.4f, -14.0f, 0.09f, 1.00f, 0.20f, 0.012f},   /* BAR.SAX (burst up: attack was -12 dB under sustain) */
     {0.80f, 0.080f, 0.3f, 50.0f, 0.45f, 1.00f, 0.20f, 0.020f},   /* GROWL: grunt onset, pitch falls +50c and locks (supraglottic ~77 Hz under perceived pitch) */
     {0.25f, 0.025f, 0.3f, -12.0f, 0.10f, 1.00f, 0.20f, 0.015f},   /* BASSOON */
-    {0.02f, 0.300f, 0.1f, -8.0f, 0.40f, 1.00f, 0.20f, 0.150f},   /* SUNN BOW */
+    {0.25f, 0.300f, 0.1f, -8.0f, 0.40f, 1.00f, 0.20f, 0.150f},   /* SUNN BOW (burst up a touch) */
     {0.45f, 0.020f, 1.0f, -6.0f, 0.05f, 0.80f, 0.25f, 0.004f},   /* TREM PICK */
     {0.50f, 0.025f, 0.4f, -5.0f, 0.08f, 0.97f, 0.25f, 0.008f},   /* FUZZ DOOM: settle to sustaining wall (decay_to 0.97) */
     {0.05f, 0.030f, 0.1f, 0.0f, 0.05f, 1.00f, 0.20f, 0.020f},   /* ORGAN */
     {0.70f, 0.050f, 1.4f, -4.0f, 0.05f, 0.62f, 0.70f, 0.006f},   /* SITAR */
-    {0.60f, 0.050f, 0.5f, 25.0f, 0.18f, 1.00f, 0.20f, 0.015f},   /* SCREAM: harsh onset, pitch drops in from above (scoop reduced: was siren-like) */
+    {1.00f, 0.050f, 0.5f, 25.0f, 0.18f, 1.00f, 0.20f, 0.015f},   /* SCREAM (burst up: attack under sustain) */
     {0.06f, 0.300f, 0.2f, 0.0f, 0.10f, 1.00f, 0.20f, 0.250f},   /* ANGEL CHOIR: breathy swell, no transient */
     {0.04f, 0.400f, 0.1f, 0.0f, 0.10f, 1.00f, 0.20f, 0.400f},   /* ETHEREAL: slow bloom */
     {0.16f, 0.035f, 0.15f, -10.0f, 0.10f, 0.80f, 1.40f, 0.012f},   /* MDB CLEAN: finger-soft attack (Cry of Mankind ref: low burst, bright ~off so LP stays rolled, slow onset) */
@@ -432,6 +432,7 @@ static uint8_t fdn_ph;
 static float fdn_acc, fdn_out_l, fdn_out_r;
 static float rev_up_l1, rev_up_l2, rev_up_r1, rev_up_r2;
 static float rev_gate;
+static uint8_t fdn_cleared;
 
 /* solo formant biquads (state x1 x2 y1 y2 per section) */
 typedef struct { float b0, b1, b2, a1, a2; } biquad_t;
@@ -552,9 +553,9 @@ static const int8_t SOLO_ATKFAM[DRONE_NSOLO_INST] = {
     -1, -1, ATK_FAM_PICK,
 };  /* E.GUITAR E.BASS CELLO BAR.SAX GROWL BASSOON / SUNN BOW TREM PICK FUZZ DOOM ORGAN SITAR SCREAM / ANGEL CHOIR ETHEREAL MDB CLEAN */
 static const float SOLO_ATKGAIN[DRONE_NSOLO_INST] = {
-    0.55f, 0.80f, 0.0f, 0.0f, 0.0f, 1.80f,
-    0.45f, 0.50f, 0.55f, 0.0f, 1.00f, 0.0f,   /* SITAR attack layer up (real pluck transient; drone body down) */
-    0.0f, 0.0f, 0.08f,
+    0.35f, 0.80f, 0.0f, 0.0f, 0.0f, 1.80f,
+    0.45f, 0.30f, 0.45f, 0.0f, 0.55f, 0.0f,   /* attack-layer gains -> sustain-peak parity (host-measured) */
+    0.0f, 0.0f, 0.30f,
 };   /* attack-sample layer gains tamed (was up to 2.2 x2 into the amp: scratchy wrong transients, worse after per-instrument postgain) */  /* KS voices: the recording is now the excitation, this layer only adds
       click emphasis. Oscillator voices (cello/reeds/bow): sample carries
       the attack while the synth voice blooms from a low atk_start. */
@@ -1016,7 +1017,7 @@ void drone_init(void)
       for (li = 0; li < 53u; li++) fdn_ap1x[li] = fdn_ap1y[li] = 0.0f;
       for (li = 0; li < 29u; li++) fdn_ap2x[li] = fdn_ap2y[li] = 0.0f; }
     fdn_wr = 0; fdn_ph = 0; fdn_acc = 0.0f; fdn_out_l = fdn_out_r = 0.0f;
-    rev_up_l1 = rev_up_l2 = rev_up_r1 = rev_up_r2 = 0.0f; rev_gate = 0.0f;
+    rev_up_l1 = rev_up_l2 = rev_up_r1 = rev_up_r2 = 0.0f; rev_gate = 0.0f; fdn_cleared = 1;
     for (i = 0; i < DLY_N; i++)
         dly_buf[i] = 0;
     dly_wr = 0; dly_lp = 0.0f; dly_in_acc = 0.0f; dly_phase = 0; dly_tap_cur = 0.0f;
@@ -2036,10 +2037,12 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
                 fdn_ph = 0;
             }
             rev_gate += (((fade_ch + fade_so) > 0.02f ? 1.0f : 0.0f) - rev_gate) * 0.002f;
-            if (rev_gate < 0.001f && (fade_ch + fade_so) <= 0.02f) {
+            if (rev_gate > 0.5f) fdn_cleared = 0;
+            if (!fdn_cleared && rev_gate < 0.001f && (fade_ch + fade_so) <= 0.02f) {
                 int li, lj;
                 for (li = 0; li < 4; li++) for (lj = 0; lj < 256; lj++) fdn_line[li][lj] = 0.0f;
                 fdn_out_l = fdn_out_r = 0.0f;
+                fdn_cleared = 1;   /* clear once (was: full wipe every sample while muted) */
             }
             rev_up_l1 += (fdn_out_l - rev_up_l1) * c_clip; rev_up_l2 += (rev_up_l1 - rev_up_l2) * c_clip;
             rev_up_r1 += (fdn_out_r - rev_up_r1) * c_clip; rev_up_r2 += (rev_up_r1 - rev_up_r2) * c_clip;
