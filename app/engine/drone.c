@@ -417,21 +417,21 @@ static uint32_t rng_state = 0x2545F491u;
 static int16_t air_buf[2][AIR_N];   /* int16 via sat16 scale 6000 (was float: 16 KB RAM freed for core-2 job buffers) */
 static uint32_t air_w;
 
-/* minimal granular reverb: one engine (a short ring buffer clouded back
- * as tiny detuned Hann grains panned at random, wet lowpassed, no
- * recognisable tail) with two taps - chord and solo - each wet level
- * adjusted separately. */
-#define GRAN_N 2048u
-#define GRAN_MAX 16   /* was 24: gran_render scans every slot per sample x2 sections on core 1; 16 grains + wet compensation below */
-typedef struct { float pos, len, age, rate, gl, gr, inv_len; uint8_t on; } grain_t;
-typedef struct {
-    int16_t buf[GRAN_N];
-    uint32_t wr, spawn_t, rng;   /* rng: per-engine spawn randomness (two cores tap grains concurrently) */
-    float lp_l, lp_r;
-    grain_t grains[GRAN_MAX];
-    uint8_t maxg, spawn_mul;   /* per-engine grain cap + spawn interval multiplier (master send: few/sparse) */
-} gran_t;
-static gran_t gran_ch, gran_so, gran_mst;   /* chord tap, solo tap, master-output tap */
+/* feedback-delay-network reverb (replaces granular, lighter on core 1 and
+ * in RAM): one tank at quarter rate (11025 Hz) - 4 delay lines (197/211/233/
+ * 251 samples) with per-line damping, Hadamard mixing, 2 series-allpass
+ * input diffuser, stereo taps. Three sends feed it: chord (job buffer),
+ * solo (pass temps), master mix (small fixed send). Panel knobs remapped:
+ * SIZE -> feedback decay, DAMP -> line damping, DENSITY -> diffuser amount,
+ * PITCH/SPREAD unused by the tank (fields kept for panel compatibility). */
+static float fdn_line[4][256];
+static float fdn_damp[4];
+static float fdn_ap1x[53], fdn_ap1y[53], fdn_ap2x[29], fdn_ap2y[29];
+static uint32_t fdn_wr;
+static uint8_t fdn_ph;
+static float fdn_acc, fdn_out_l, fdn_out_r;
+static float rev_up_l1, rev_up_l2, rev_up_r1, rev_up_r2;
+static float rev_gate;
 
 /* solo formant biquads (state x1 x2 y1 y2 per section) */
 typedef struct { float b0, b1, b2, a1, a2; } biquad_t;
@@ -1010,15 +1010,12 @@ void drone_init(void)
     level_env = 0.0f;
     for (i = 0; i < AIR_N; i++)
         air_buf[0][i] = air_buf[1][i] = 0.0f;
-    for (i = 0; i < GRAN_N; i++)
-        gran_ch.buf[i] = gran_so.buf[i] = gran_mst.buf[i] = 0;
-    for (i = 0; i < GRAN_MAX; i++)
-        gran_ch.grains[i].on = gran_so.grains[i].on = gran_mst.grains[i].on = 0;
-    gran_ch.wr = gran_ch.spawn_t = 0; gran_ch.lp_l = gran_ch.lp_r = 0.0f; gran_ch.rng = 0x2545F491u ^ 0xA5A5A5A5u;
-    gran_so.wr = gran_so.spawn_t = 0; gran_so.lp_l = gran_so.lp_r = 0.0f; gran_so.rng = 0x2545F491u;
-    gran_mst.wr = gran_mst.spawn_t = 0; gran_mst.lp_l = gran_mst.lp_r = 0.0f; gran_mst.rng = 0x2545F491u ^ 0x4D5354u;
-    gran_ch.maxg = gran_so.maxg = GRAN_MAX; gran_ch.spawn_mul = gran_so.spawn_mul = 1;
-    gran_mst.maxg = 6; gran_mst.spawn_mul = 4;   /* master send: few grains, sparse spawns (core-1 headroom; third engine otherwise starved blocks) */
+    { uint32_t li, lj;
+      for (li = 0; li < 4u; li++) { fdn_damp[li] = 0.0f; for (lj = 0; lj < 256u; lj++) fdn_line[li][lj] = 0.0f; }
+      for (li = 0; li < 53u; li++) fdn_ap1x[li] = fdn_ap1y[li] = 0.0f;
+      for (li = 0; li < 29u; li++) fdn_ap2x[li] = fdn_ap2y[li] = 0.0f; }
+    fdn_wr = 0; fdn_ph = 0; fdn_acc = 0.0f; fdn_out_l = fdn_out_r = 0.0f;
+    rev_up_l1 = rev_up_l2 = rev_up_r1 = rev_up_r2 = 0.0f; rev_gate = 0.0f;
     for (i = 0; i < DLY_N; i++)
         dly_buf[i] = 0;
     dly_wr = 0; dly_lp = 0.0f; dly_in_acc = 0.0f; dly_phase = 0; dly_tap_cur = 0.0f;
@@ -1305,11 +1302,7 @@ void drone_set_duo(int on)
 void drone_set_chord_mute(int on)   /* same fundamental key again: fade the chord out/in */
 {
     chord_muted = on ? 1 : 0;
-    if (chord_muted) {   /* mute means mute: no reverb tail outliving the fade (hardware report: locked whistle) */
-        int gi;
-        for (gi = 0; gi < GRAN_MAX; gi++) gran_ch.grains[gi].on = 0;
-        gran_ch.lp_l = gran_ch.lp_r = 0.0f;
-    }
+    /* chord reverb send is gated by fade_ch at the tank input; tail decays via rev_gate when both sides are faded */
     if (!chord_muted) {
         fade_ch = 1.0f;   /* strike from silence: drone at full level with the pick, no fade-in swell after it */
         chord_retarget();
@@ -1318,11 +1311,8 @@ void drone_set_chord_mute(int on)   /* same fundamental key again: fade the chor
 void drone_set_solo_mute(int on)   /* same solo key again: fade the solo out/in */
 {
     solo_muted = on ? 1 : 0;
-    if (solo_muted) {   /* mute means mute: flush reverb grains and the delay loop (hardware report: locked whistle) */
-        int gi;
+    if (solo_muted) {   /* mute means mute: flush the delay loop (hardware report: locked whistle); tank gate closes when both sides faded */
         uint32_t di;
-        for (gi = 0; gi < GRAN_MAX; gi++) gran_so.grains[gi].on = 0;
-        gran_so.lp_l = gran_so.lp_r = 0.0f;
         for (di = 0; di < DLY_N; di++) dly_buf[di] = 0;
         dly_lp = 0.0f; dly_in_acc = 0.0f;
     }
@@ -1424,83 +1414,49 @@ float drone_hold_sec(void) { return hold_sec; }
 float drone_air_eff(void) { return air_eff_cur; }
 float drone_level(void) { return level_env; }
 
-static __attribute__((always_inline)) inline float gran_rand01(gran_t *g)
+static PLAT_RAM_CODE float fdn_ap(float x, float *xb, float *yb, int n)   /* series allpass g=0.5, shift-register form */
 {
-    uint32_t x = g->rng;
-    x ^= x << 13; x ^= x >> 17; x ^= x << 5;
-    g->rng = x;
-    return (float)((int32_t)(x >> 1)) * (1.0f / 2147483648.0f);
-}
-static void gran_spawn(gran_t *g)   /* XIP: spawn-rate only, FAR-called from gran_tap (RAM text headroom) */
-{
+    float xd = xb[n - 1], yd = yb[n - 1];
+    float y = -0.5f * x + xd + 0.5f * yd;
     int i;
-    for (i = 0; i < (g->maxg ? g->maxg : GRAN_MAX); i++) {
-        grain_t *gr = &g->grains[i];
-        float len, lag, pan;
-        if (gr->on)
-            continue;
-        len = (500.0f + 900.0f * gran_rand01(g)) * par.gran_size;
-        lag = len + 150.0f + 400.0f * rand01();
-        if (lag > 1900.0f) { lag = 1900.0f; len = lag - 150.0f; }
-        if (len < 32.0f) len = 32.0f;
-        pan = (gran_rand01(g) * 2.0f - 1.0f) * par.gran_spread;
-        gr->pos = (float)(((int32_t)g->wr - (int32_t)lag) & (int32_t)(GRAN_N - 1u));
-        gr->len = len;
-        gr->inv_len = 1.0f / len;   /* per-sample ph = age*inv_len: no division in the render loop (pi32 div is slow) */
-        gr->age = 0.0f;
-        gr->rate = par.gran_pitch * (0.98f + 0.04f * gran_rand01(g));
-        gr->gl = (1.0f - pan) * 0.7f;
-        gr->gr = (1.0f + pan) * 0.7f;
-        gr->on = 1;
-        return;
-    }
+    for (i = n - 1; i >= 1; i--) { xb[i] = xb[i - 1]; yb[i] = yb[i - 1]; }
+    xb[0] = x; yb[0] = y;
+    return y;
 }
-static PLAT_RAM_CODE void gran_tap(gran_t *g, float x, float wet)   /* write one sample; spawn grains while wet > 0 */
+static PLAT_RAM_CODE void fdn_step(float in, float fb, float damp_c, float diff_g)
 {
-    int32_t qi = (int32_t)(x * 0.25f * 32767.0f);
-    qi = qi < -32768 ? -32768 : qi > 32767 ? 32767 : qi;
-    g->buf[g->wr] = (int16_t)qi;
-    g->wr = (g->wr + 1u) & (GRAN_N - 1u);
-    if (wet > 0.001f && ++g->spawn_t >= (uint32_t)par.gran_density * (g->spawn_mul ? (uint32_t)g->spawn_mul : 1u)) {
-        g->spawn_t = 0;
-        PLAT_FAR(gran_spawn)(g);
-    }
-}
-static PLAT_RAM_CODE void gran_render(gran_t *g, float wet, float *wl, float *wr)
-{
-    float l = 0.0f, r = 0.0f;
-    int gi;
-    for (gi = 0; gi < GRAN_MAX; gi++) {
-        grain_t *gr = &g->grains[gi];
-        float ph, env, s0, s1, smp, frac;
-        uint32_t i0;
-        if (!gr->on)
-            continue;
-        ph = gr->age * gr->inv_len;
-        env = 1.0f - (2.0f * ph - 1.0f) * (2.0f * ph - 1.0f);
-        env *= env;
-        i0 = (uint32_t)gr->pos;
-        frac = gr->pos - (float)i0;
-        s0 = (float)g->buf[i0 & (GRAN_N - 1u)];
-        s1 = (float)g->buf[(i0 + 1u) & (GRAN_N - 1u)];
-        smp = (s0 + (s1 - s0) * frac) * (1.0f / 32768.0f) * env * wet * (24.0f / (float)GRAN_MAX);   /* wet compensation for the 24->16 grain cap */
-        l += smp * gr->gl;
-        r += smp * gr->gr;
-        gr->pos += gr->rate;
-        gr->age += 1.0f;
-        if (gr->age >= gr->len)
-            gr->on = 0;
-    }
-    g->lp_l += (l - g->lp_l) * par.gran_damp;
-    g->lp_r += (r - g->lp_r) * par.gran_damp;
-    *wl += g->lp_l;
-    *wr += g->lp_r;
+    static const uint32_t FLEN[4] = {197u, 211u, 233u, 251u};
+    float d0, d1, d2, d3, m0, m1, m2, m3, x;
+    uint32_t wr = fdn_wr;
+    { float a1 = fdn_ap(in, fdn_ap1x, fdn_ap1y, 53);
+      x = in * (1.0f - diff_g) + fdn_ap(a1, fdn_ap2x, fdn_ap2y, 29) * diff_g; }
+    d0 = fdn_line[0][(wr + 256u - FLEN[0]) & 255u];
+    d1 = fdn_line[1][(wr + 256u - FLEN[1]) & 255u];
+    d2 = fdn_line[2][(wr + 256u - FLEN[2]) & 255u];
+    d3 = fdn_line[3][(wr + 256u - FLEN[3]) & 255u];
+    fdn_damp[0] += (d0 - fdn_damp[0]) * damp_c;
+    fdn_damp[1] += (d1 - fdn_damp[1]) * damp_c;
+    fdn_damp[2] += (d2 - fdn_damp[2]) * damp_c;
+    fdn_damp[3] += (d3 - fdn_damp[3]) * damp_c;
+    d0 = fdn_damp[0]; d1 = fdn_damp[1]; d2 = fdn_damp[2]; d3 = fdn_damp[3];
+    m0 = 0.5f * (d0 + d1 + d2 + d3);
+    m1 = 0.5f * (d0 - d1 + d2 - d3);
+    m2 = 0.5f * (d0 + d1 - d2 - d3);
+    m3 = 0.5f * (d0 - d1 - d2 + d3);
+    fdn_line[0][wr] = m0 * fb + x * 0.5f;
+    fdn_line[1][wr] = m1 * fb + x * 0.5f;
+    fdn_line[2][wr] = m2 * fb + x * 0.5f;
+    fdn_line[3][wr] = m3 * fb + x * 0.5f;
+    fdn_out_l = (d0 + d2) * 0.5f;
+    fdn_out_r = (d1 + d3) * 0.5f;
+    fdn_wr = (wr + 1u) & 255u;
 }
 
 /* ----------------------------------------------------------------- render --- */
 
 /* ---- chord-section job for core 2 (full-rate voices; buffers joined on core 1) ---- */
 static float job_sum[256];   /* chord amp+cabinet output per sample (core 2 -> core 1 mix) */
+static float job_send[256];   /* chord reverb send per sample (core 2 -> core 1 tank) */
 static float job_det_now, job_gen_det, job_gen_g34, job_gen_sub, job_c_morph, job_chord_pre, job_dt_sub;
 static float job_gen_drv, job_bow_noise, job_sub_post, job_c_sag_a, job_c_sag_r, job_c_chpost, job_c_clip, job_c_pres, job_c_hp;
 static uint32_t rng_ch_state = 0x2545F491u ^ 0x51AB3C9Du;
@@ -1601,7 +1557,7 @@ static PLAT_RAM_CODE void chord_job(uint32_t n_arg)   /* RAM-resident job (dispa
         atks *= job_chord_pre * fade_ch;
         if (chf_active)
             sum = chf_apply(sum);   /* RAM->RAM direct */
-        gran_tap(&gran_ch, sum + atks, par.rev_wet * CHORD_REVWET[chord_inst]);   /* per-timbre reverb send */
+        job_send[i] = sum + atks;   /* chord reverb send (tank input on core 1) */
         if (chord_inst == 7) {   /* BLACK ONE: pre-amp HP shelf (thin the fundamental region: Emperor buzz sits above the lows) */
             ch_hp_lp += (sum - ch_hp_lp) * job_c_hp;
             sum = sum * 0.08f + (sum - ch_hp_lp);   /* HP shelf shelf-level down (was 0.30, then 0.15: still bass-heavy) */
@@ -1759,9 +1715,8 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
       for (fv = 0; fv < 3; fv++) solo_v[fv].lp = ram_flushf(solo_v[fv].lp);
       air_lp_l = ram_flushf(air_lp_l); air_lp_r = ram_flushf(air_lp_r);
       clip_lp_so = ram_flushf(clip_lp_so); clip_lp_so2 = ram_flushf(clip_lp_so2); post_lp_so = ram_flushf(post_lp_so); post_lp_so2 = ram_flushf(post_lp_so2); sag_so = ram_flushf(sag_so);
-      gran_ch.lp_l = ram_flushf(gran_ch.lp_l); gran_ch.lp_r = ram_flushf(gran_ch.lp_r);
-      gran_so.lp_l = ram_flushf(gran_so.lp_l); gran_so.lp_r = ram_flushf(gran_so.lp_r);
-      gran_mst.lp_l = ram_flushf(gran_mst.lp_l); gran_mst.lp_r = ram_flushf(gran_mst.lp_r); }
+      rev_up_l1 = ram_flushf(rev_up_l1); rev_up_l2 = ram_flushf(rev_up_l2);
+      rev_up_r1 = ram_flushf(rev_up_r1); rev_up_r2 = ram_flushf(rev_up_r2); }
     if (chf_inst != chord_inst) {
         PLAT_FAR(chf_set)(&CHORD_PROF[chord_inst]);
         PLAT_FAR(istg_set)(chord_inst);
@@ -1988,9 +1943,7 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
             ssum += tail_next(c_solo_lp, c_tail) * solo_swell * fade_so;   /* previous note ringing under the new one */
         }
 
-        { float so_wet = par.solo_rev * (solo_inst == DRONE_MDB_CLEAN_INST ? 4.2f : 1.0f);   /* MDB CLEAN swims in reverb (Cry of Mankind): patch-level boost of the shared engine's solo tap */
-          if (so_wet > 0.40f) so_wet = 0.40f;
-          gran_tap(&gran_so, (ssum + atk_samp_so) * par.solo_vol, so_wet); }   /* same reverb engine, solo tap */
+        /* solo reverb send computed in pass 2 from the lr temps */
           lr[2 * i] = ssum; lr[2 * i + 1] = atk_samp_so;   /* solo pass temps (joined in the amp pass) */
       }
       if (!on2 || PLAT_FAR(plat_cpu2_wait)() != 0)
@@ -2058,12 +2011,32 @@ PLAT_RAM_CODE void drone_render(float *lr, uint32_t n)   /* RAM-resident audio p
         yr = (yr - spk_hp_r) * room_swell;   /* room feedback ebb and swell */
 
         float wet_l = 0.0f, wet_r = 0.0f;
-        gran_tap(&gran_mst, (yl + yr) * 0.5f, 0.5f);   /* master-output send: final mix into its own small room */
-        gran_render(&gran_ch, par.rev_wet * fade_ch, &wet_l, &wet_r);   /* tails die with their section's fade */
-        { float so_wet_r = par.solo_rev * (solo_inst == DRONE_MDB_CLEAN_INST ? 4.2f : 1.0f) * fade_so;
-          if (so_wet_r > 0.40f) so_wet_r = 0.40f;
-          gran_render(&gran_so, so_wet_r, &wet_l, &wet_r); }
-        gran_render(&gran_mst, 0.10f, &wet_l, &wet_r);   /* main-output reverb: small fixed amount (user request) */
+        {   /* FDN tank (quarter rate): chord job send + solo temps + master mix, gated tails when both sides faded */
+            float so_wet_r = par.solo_rev * (solo_inst == DRONE_MDB_CLEAN_INST ? 4.2f : 1.0f) * fade_so;
+            if (so_wet_r > 0.40f) so_wet_r = 0.40f;
+            fdn_acc += job_send[i] * par.rev_wet * CHORD_REVWET[chord_inst] * fade_ch
+                     + (ssum + atk_samp_so) * par.solo_vol * so_wet_r
+                     + (yl + yr) * 0.5f * 0.10f;   /* master send: small fixed amount */
+            if (++fdn_ph >= 4u) {
+                float fb = 0.55f + 0.15f * par.gran_size;
+                float dg = 0.3f + 0.7f * (1.0f - (par.gran_density - 40.0f) / 560.0f);
+                if (fb > 0.93f) fb = 0.93f;
+                if (dg < 0.3f) dg = 0.3f; else if (dg > 1.0f) dg = 1.0f;
+                fdn_step(fdn_acc * 0.25f, fb, par.gran_damp, dg);
+                fdn_acc = 0.0f;
+                fdn_ph = 0;
+            }
+            rev_gate += (((fade_ch + fade_so) > 0.02f ? 1.0f : 0.0f) - rev_gate) * 0.002f;
+            if (rev_gate < 0.001f && (fade_ch + fade_so) <= 0.02f) {
+                int li, lj;
+                for (li = 0; li < 4; li++) for (lj = 0; lj < 256; lj++) fdn_line[li][lj] = 0.0f;
+                fdn_out_l = fdn_out_r = 0.0f;
+            }
+            rev_up_l1 += (fdn_out_l - rev_up_l1) * c_clip; rev_up_l2 += (rev_up_l1 - rev_up_l2) * c_clip;
+            rev_up_r1 += (fdn_out_r - rev_up_r1) * c_clip; rev_up_r2 += (rev_up_r1 - rev_up_r2) * c_clip;
+            wet_l += rev_up_l2 * rev_gate;
+            wet_r += rev_up_r2 * rev_gate;
+        }
 
         /* tremolo (stereo offset) + air */
         {
