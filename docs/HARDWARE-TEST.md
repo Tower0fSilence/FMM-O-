@@ -38,8 +38,8 @@ host simulator; this pass covers what only hardware can prove.
 - All 7 home knobs turn both ways, no dead zones, SEL-held = coarse.
 - FX button cycles home→FX→chord→SPACE→reverb; every page's knobs
   match the cheat sheet; ann/self-test: each change announces.
-- Buttons: SEL (15 solo insts), ENV (f/2↔f/4 audible sub change),
-  LFO/OCT±/K2 (solo octave), GLO (vowel morph audible on GROWL),
+- Buttons: SEL (12 solo insts), ENV (f/2↔f/4 audible sub change),
+  LFO/OCT±/K2 (solo octave), GLO (retired),
   EDIT/SEQ (chord/solo cabs differ), ARP (reverb steps), SAVE
   (LED lit when dirty, off after save, survives power cycle).
 - Keys: duo (hold 2 right keys, release one → legato return),
@@ -52,7 +52,8 @@ host simulator; this pass covers what only hardware can prove.
 - Each solo instrument once: attack character, register, sustain;
   FX-page panels audibly change that instrument only.
 - FUZZ DOOM (Melvins ref), MDB CLEAN (Your River intro: chorus,
-  328 ms delay repeats, wash), GROWL vowels differ, SCREAM shriek.
+  328 ms delay repeats, wash), SCREAM shriek. E.BASS chord: asymmetric
+  clip grind; high SAT + LF-heavy chords: no crackle.
 - Master volume: no clipping crackle at max; idle hiss gated
   (mute chord+solo → silence, incl. reverb tail dying out).
 

@@ -20,7 +20,7 @@ K1 solo vol · K2 solo octave · K3 FB density · K4 solo instrument
 ## Buttons
 
 FX page cycle (home→FX→chord→SPACE→reverb) · SEL solo inst+1 ·
-ENV sub f/2↔f/4 · LFO solo octave cycle · GLO growl vowel ·
+ENV sub f/2↔f/4 · LFO solo octave cycle · GLO retired ·
 EDIT chord cab · SEQ solo cab · ARP reverb OFF/SUBTLE/MORE/BIG ·
 OCT−/+ solo octave · SAVE store panel (lit = unsaved) ·
 HOME home page+unmute (again = reset E5) · MASTER volume
@@ -39,11 +39,11 @@ HOME home page+unmute (again = reset E5) · MASTER volume
 
 ## Presets at a glance
 
-- Chord (9): E.GUITAR · E.BASS · PAD · SUNN GTR · FUZZ GTR · SHO PAD ·
-  ORG PAD · BLACK ONE · LIFE METAL (sub sine always f/2 or f/4, ENV)
-- Solo (15, SEL cycles): E.GUITAR · E.BASS · CELLO · BAR.SAX · GROWL ·
-  BASSOON · SUNN BOW · TREM PICK · FUZZ DOOM · ORGAN · SITAR · SCREAM ·
-  ANGEL CHOIR · ETHEREAL · MDB CLEAN
+- Chord (7): E.GUITAR · E.BASS · PAD · FUZZ GTR · ORG PAD · BLACK ONE ·
+  LIFE METAL (SUNN GTR and SHO PAD removed; sub sine always f/2 or f/4, ENV)
+- Solo (12, SEL cycles): E.GUITAR · CELLO · BAR.SAX · SUNN BOW ·
+  TREM PICK · FUZZ DOOM · ORGAN · SITAR · SCREAM · ANGEL CHOIR ·
+  ETHEREAL · MDB CLEAN (E.BASS, GROWL, BASSOON removed)
 - Structures (36, ALGO): 5, m, mpent, phr, blues, m7b5, mb5, 5b5, dor,
   sus4, sus2, -Yo5, -Yo, -In, dim, aug, m#5, 7b5, -Yo9, m9, m13, maj9,
   maj7#11, -Clus1, -In5, 7#9, 7b9, maj#11, 7#5, maj9#11, quart, m11,
@@ -53,7 +53,7 @@ HOME home page+unmute (again = reset E5) · MASTER volume
 
 ## Quick recipes
 
-- **Pure drone**: left key + `5` structure + SUNN GTR + sub f/4, leave it.
+- **Pure drone**: left key + `5` structure + FUZZ GTR or LIFE METAL + sub f/4, leave it.
 - **MDB clean** (Your River intro): solo inst MDB CLEAN, slow low-mid
   arpeggios in HIT mode — chorus, 328 ms delay and wash are patched in.
 - **Feedback swell**: hold a chord, raise FB DENSITY (home K3); it

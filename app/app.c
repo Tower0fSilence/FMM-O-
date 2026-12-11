@@ -80,6 +80,26 @@ static float fb_time_of(uint8_t knob)   /* K2: 0..127 -> 30..480 s feedback fade
 static int32_t clampi(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 /* ------------------------------------------------------------------ drone --- */
+/* removed instruments stay in the engine tables (indices stable for saved
+ * panels) but are skipped by cycling and normalised away on load */
+static int chord_inst_hidden(int i) { return i == 3 || i == 5; }          /* SUNN GTR, SHO PAD */
+static int solo_inst_hidden(int i) { return i == 1 || i == 4 || i == 5; } /* E.BASS, GROWL, BASSOON */
+static uint8_t chord_inst_allowed(int i) { while (chord_inst_hidden(i)) i = (i + 1) % DRONE_NCHORD_INST; return (uint8_t)i; }
+static uint8_t solo_inst_allowed(int i) { while (solo_inst_hidden(i)) i = (i + 1) % DRONE_NSOLO_INST; return (uint8_t)i; }
+static uint8_t cycle_chord_skip(int cur, int32_t d)
+{
+    int step = d < 0 ? -1 : 1, count = d < 0 ? -(int)d : (int)d, i = chord_inst_allowed(cur);
+    if (count > 64) count = 64;
+    while (count-- > 0) { do { i += step; i %= DRONE_NCHORD_INST; if (i < 0) i += DRONE_NCHORD_INST; } while (chord_inst_hidden(i)); }
+    return (uint8_t)i;
+}
+static uint8_t cycle_solo_skip(int cur, int32_t d)
+{
+    int step = d < 0 ? -1 : 1, count = d < 0 ? -(int)d : (int)d, i = solo_inst_allowed(cur);
+    if (count > 64) count = 64;
+    while (count-- > 0) { do { i += step; i %= DRONE_NSOLO_INST; if (i < 0) i += DRONE_NSOLO_INST; } while (solo_inst_hidden(i)); }
+    return (uint8_t)i;
+}
 static void apply_panel(void)
 {
     drone_params_t p;
@@ -111,10 +131,11 @@ static void apply_panel(void)
     drone_set_fundamental(set.fund);
     drone_solo_restore_key(set.solo_key);   /* restore: no held/duo state from knob turns */
     drone_set_solo_oct(set.solo_oct);
+    set.chord_inst = chord_inst_allowed(set.chord_inst);   /* removed timbres (SUNN/SHO) normalise forward */
+    set.solo_inst = solo_inst_allowed(set.solo_inst);       /* removed solos (E.BASS/GROWL/BASSOON) likewise */
     drone_set_chord_inst(set.chord_inst);
     drone_set_solo_inst(set.solo_inst);
     drone_set_solo_params(set.ipar[set.solo_inst]);
-    drone_set_growl_vowel(set.growl_vowel);   /* after solo key: restore, don't advance */
     drone_set_sub_div(set.sub_down);
     drone_set_structure(set.struct_idx);
     drone_set_cab(set.cab);
@@ -128,8 +149,7 @@ static void settings_defaults(void)
     set.rev_knob = 38; set.sat = 88; set.srev_knob = 38; set.gr_size = 59; set.gr_density = 59; set.gr_pitch = 64; set.gr_spread = 127; set.gr_damp = 42; set.sub_vol = 64;
     { int j; for (j = 0; j < DRONE_NSOLO_INST; j++) { set.ipar[j][0] = 120; set.ipar[j][1] = 52; set.ipar[j][2] = set.ipar[j][3] = set.ipar[j][4] = set.ipar[j][5] = set.ipar[j][6] = 0; } }
     { uint8_t *p11 = set.ipar[DRONE_SCREAM_INST]; p11[0] = 100; p11[1] = 70; p11[2] = 20; p11[3] = 30; p11[4] = 100; p11[5] = 118; p11[6] = 127; }   /* SCREAM: voiced factory panels (rough AM + breath up) */
-    { uint8_t *p4 = set.ipar[DRONE_GROWL_INST]; p4[0] = 120; p4[1] = 70; p4[2] = 20; p4[3] = 20; p4[4] = 115; p4[5] = 75; p4[6] = 60; }   /* GROWL: roar-voiced factory panels (roughness AM + noise up) */
-    { uint8_t *p12 = set.ipar[12]; p12[0] = 100; p12[1] = 45; p12[2] = 90; p12[3] = 70; p12[4] = 60; p12[5] = 25; p12[6] = 90; }   /* ANGEL CHOIR: detuned, vibrato, formant-voiced */
+    { uint8_t *p12 = set.ipar[12]; p12[0] = 68; p12[1] = 38; p12[2] = 62; p12[3] = 55; p12[4] = 45; p12[5] = 8; p12[6] = 45; }   /* ANGEL CHOIR: darkened (hardware: previous panels read as shriek - LP ~1300, gentle formant, less detune/noise) */
     { uint8_t *p13 = set.ipar[13]; p13[0] = 85; p13[1] = 40; p13[2] = 110; p13[3] = 35; p13[4] = 55; p13[5] = 40; p13[6] = 45; }   /* ETHEREAL: wide detune, breathy */
     { uint8_t *p3 = set.ipar[3]; p3[0] = 64; p3[1] = 38; p3[2] = 12; p3[3] = 25; p3[4] = 127; p3[5] = 70; p3[6] = 90; }   /* BAR.SAX: dark-jazz factory (LP ~1100, breath noise, formant, growl flutter AM max) */
     { uint8_t *p5 = set.ipar[5]; p5[0] = 70; p5[1] = 45; p5[2] = 8; p5[3] = 20; p5[4] = 25; p5[5] = 55; p5[6] = 80; }   /* BASSOON: nasal formant factory (LP ~1300, breath) */
@@ -151,7 +171,7 @@ static void settings_load(void)
         || set.solo_vol > 127u || set.chord_vol > 127u || set.fb_knob > 127u || set.fb_den > 127u || set.sat > 127u || set.sub_vol > 127u || set.rev_knob > 127u || set.srev_knob > 127u || set.gr_size > 127u || set.gr_density > 127u || set.gr_pitch > 127u || set.gr_spread > 127u || set.gr_damp > 127u || set.ch_pan > 127u || set.so_pan > 127u || set.dly_time > 127u || set.dly_lvl > 127u || set.glide_mode > 1u || set.duo_on > 1u
         || set.cab >= DRONE_NCAB || set.cab_solo >= DRONE_NCAB || set.fund >= DRONE_NFUND
         || set.solo_key > 28u || set.chord_inst >= DRONE_NCHORD_INST || set.solo_inst >= DRONE_NSOLO_INST
-        || set.sub_down < 1u || set.sub_down > 2u || set.solo_oct > 2u || set.growl_vowel >= DRONE_NVOWEL || set.rev > 3u
+        || set.sub_down < 1u || set.sub_down > 2u || set.solo_oct > 2u || set.growl_vowel > 4u || set.rev > 3u
         || set.struct_idx < 0 || set.struct_idx >= DRONE_NSTRUCT)
         settings_defaults();
     { int j, bad = 0; for (j = 0; j < DRONE_NSOLO_INST * 7; j++) if (((uint8_t *)set.ipar)[j] > 127u) bad = 1; if (bad) settings_defaults(); }
@@ -223,7 +243,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     }
     midi_in();
     PLAT_FAR(drone_render)(buf, n);   /* RAM-resident render path: far call from XIP */
-    gain = (float)master_q12 / 4096.0f * 2600000.0f;   /* output level: device ceiling pins peaks ~0.449 FS (measured); 2.6e6 keeps steady peaks ~0.17 FS with strike headroom (1.05e6 was compounded with the preamp cuts and ran ~25 dB under the ceiling - everything felt silent) */
+    gain = (float)master_q12 / 4096.0f * 1600000.0f;   /* output level: USB digital peaks measured clean (0.225 FS, no flat-top at unity MASTER) - the crackle at volume is the analog amp stage; 1.6e6 keeps DAC swing well under its clip point at pot max */
     for (i = 0; i < n; i++) {
         lr[2 * i] = (int32_t)(buf[2 * i] * gain);
         lr[2 * i + 1] = (int32_t)(buf[2 * i + 1] * gain);
@@ -312,10 +332,6 @@ static void speak(void)
         { char fb[12]; int_text((int32_t)(fb_time_of(set.fb_knob) + 0.5f), fb); text_cat(t, fb); text_cat(t, "S"); }
         text_cat(t, ". SOLO ");
         text_cat(t, drone_solo_inst_name[set.solo_inst]);
-        if (set.solo_inst == DRONE_GROWL_INST) {
-            text_cat(t, " ");
-            text_cat(t, drone_vowel_name[set.growl_vowel]);
-        }
         text_cat(t, " ");
         text_cat(t, n);
         ann_say(t, 0, ANN_NOW);
@@ -359,24 +375,20 @@ static void pick_solo(int32_t key_idx)
     solo_muted = 0;
     drone_set_solo_mute(0);
     drone_set_solo_key(set.solo_key);
-    if (set.solo_inst == DRONE_GROWL_INST) {   /* each new sung note moves the vowel */
-        drone_cycle_growl_vowel();
-        set.growl_vowel = (uint8_t)drone_growl_vowel();
-    }
     set_dirty = 1;
     solo_text(n);
     app_say("SOLO", n);
 }
 static void cycle_chord_inst(int32_t d)
 {
-    set.chord_inst = (uint8_t)(((set.chord_inst + d) % DRONE_NCHORD_INST + DRONE_NCHORD_INST) % DRONE_NCHORD_INST);
+    set.chord_inst = cycle_chord_skip(set.chord_inst, d);   /* SUNN/SHO skipped */
     set_dirty = 1;
     drone_set_chord_inst(set.chord_inst);
     app_say("CHORD INST", drone_chord_inst_name[set.chord_inst]);
 }
 static void cycle_solo_inst(int32_t d)
 {
-    set.solo_inst = (uint8_t)(((set.solo_inst + d) % DRONE_NSOLO_INST + DRONE_NSOLO_INST) % DRONE_NSOLO_INST);
+    set.solo_inst = cycle_solo_skip(set.solo_inst, d);   /* E.BASS/GROWL/BASSOON skipped */
     set_dirty = 1;
     drone_set_solo_inst(set.solo_inst);
     set.solo_key = (uint8_t)drone_solo_key();   /* engine compensated key/octave for pitch continuity */
@@ -601,11 +613,7 @@ static void input(void)
             toggle_sub_div();
         else if (k == B_LFO)
             cycle_solo_oct();
-        else if (k == B_GLO) {
-            set.growl_vowel = (uint8_t)((set.growl_vowel + 1) % DRONE_NVOWEL);
-            set_dirty = 1;
-            drone_set_growl_vowel(set.growl_vowel);
-            app_say("VOWEL", drone_vowel_name[set.growl_vowel]);
+        else if (k == B_GLO) {   /* vowel shaper removed with GROWL: button retired */
         }
         else if (k == B_EDIT)
             cycle_cab(1);

@@ -62,6 +62,8 @@ def process(p: pathlib.Path):
         f = 0.5 + 0.5 * math.cos(math.pi * (i - (TAPS - 256)) / 256)
         seg[i] *= f
     seg = [0.5 * (seg[2 * i] + seg[2 * i + 1]) for i in range(TAPS // 2)]  # -> 512 @ 22050 Hz
+    seg = [0.5 * (seg[2 * i] + seg[2 * i + 1]) for i in range(len(seg) // 2)]  # -> 256 @ 11025 Hz
+    seg = seg[:64]  # DRONE_CAB_TAPS: first 5.8 ms (CPU headroom; RMS-normalised below, then xsqrt2 energy-match vs the old 128-tap truncation in the committed header)
     rms = math.sqrt(sum(v * v for v in seg) / len(seg))
     scale = TARGET_RMS / rms
     seg = [v * scale for v in seg]
@@ -87,7 +89,7 @@ def main():
         "#pragma once",
         "#include <stdint.h>",
         "",
-        "static const int16_t cab_ir_data[DRONE_NCAB][DRONE_CAB_TAPS] = {",
+        "static const int16_t cab_ir_data[DRONE_NCAB][DRONE_CAB_TAPS] = {",  # DRONE_CAB_TAPS = 64 @11025 Hz
     ]
     for (fname, spk, mic), slot in zip(SELECTION, SLOT_NAMES):
         p = src / fname

@@ -39,10 +39,9 @@
 #define DRONE_NSTRUCT 36         /* chord structures by genre, doom-usage order */
 #define DRONE_LEFT_KEYS 12u        /* keys 0..11 fundamentals, 12..26 solo */
 #define DRONE_NCAB 6
-#define DRONE_CAB_TAPS 128u   /* 23 ms @5512 Hz (eighth-rate conv): >=98% of each IR's energy in the first 128 taps */
+#define DRONE_CAB_TAPS 64u   /* 5.8 ms @11025 Hz (quarter-rate conv): first 64 taps of the IR, RMS-matched; halved from 128 for core headroom (128-tap job could miss its 8 ms deadline when both sections sound -> core 2 barred -> inline starvation crackle) */
 #define DRONE_NCHORD_INST 9
 #define DRONE_NSOLO_INST 15
-#define DRONE_NVOWEL 5
 #define DRONE_GROWL_INST 4         /* index of GROWL in drone_solo_inst_name */
 #define DRONE_SCREAM_INST 11       /* index of SCREAM in drone_solo_inst_name */
 #define DRONE_FUZZDOOM_INST 8      /* index of FUZZ DOOM in drone_solo_inst_name */
@@ -54,7 +53,6 @@ extern const char *const drone_struct_cat[DRONE_NSTRUCT];
 extern const char *const drone_cab_name[DRONE_NCAB];
 extern const char *const drone_chord_inst_name[DRONE_NCHORD_INST];
 extern const char *const drone_solo_inst_name[DRONE_NSOLO_INST];
-extern const char *const drone_vowel_name[DRONE_NVOWEL];
 
 typedef struct {
     float gain;        /* 0..1 amp drive */
@@ -106,9 +104,6 @@ int drone_chord_inst(void);
 int drone_sub_div(void);
 int drone_solo_oct(void);
 int drone_solo_key(void);
-void drone_set_growl_vowel(int idx);      /* 0..DRONE_NVOWEL-1, morphs */
-void drone_cycle_growl_vowel(void);       /* next vowel, morphs */
-int drone_growl_vowel(void);
 float drone_solo_midi(void);              /* current solo target */
 float drone_chord_root(void);             /* current fundamental (MIDI) */
 float drone_hold_sec(void);               /* seconds the current chord has been held */

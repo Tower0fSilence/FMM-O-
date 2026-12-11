@@ -61,10 +61,10 @@ coarse steps (×5).
 ### FX page — solo timbre editor
 
 Every knob edits the **current solo instrument**; edits are stored per
-instrument (15 panels): SELECT LP · ALGO DRIVE · PRESET DETUNE ·
+instrument (12 panels): SELECT LP · ALGO DRIVE · PRESET DETUNE ·
 K1 VIBRATO · K2 AM · K3 NOISE · K4 FORMANT. Instruments ship with clean
-factory bases (a few — GROWL, SCREAM, BAR.SAX, BASSOON, FUZZ DOOM,
-MDB CLEAN — ship voiced).
+factory bases (a few — SCREAM, BAR.SAX, FUZZ DOOM, MDB CLEAN — ship
+voiced).
 
 ### Chord page
 
@@ -92,7 +92,7 @@ K3 spread · K4 damp.
 | SEL | solo instrument +1 (pitch-continuous switching) |
 | ENV | sub-bass oscillator f/2 ↔ f/4 |
 | LFO | solo octave cycle 0→1→2→0 (K2/OCT± set it directly) |
-| GLO | growl vowel cycle AH→EH→EE→OH→OO (also advances on each new GROWL key) |
+| GLO | (retired — the GROWL vowel shaper was removed) |
 | EDIT | chord-section cabinet IR (6 IRs) |
 | SEQ | solo-section cabinet IR (6 IRs, independent) |
 | ARP | chord reverb preset OFF→SUBTLE→MORE→BIG |
@@ -108,13 +108,13 @@ only in the duo/slide senses above; the last note always drones on.
 ## Instruments
 
 **Chord timbres** (PRESET knob; guitar/bass/pad families only):
-E.GUITAR, E.BASS, PAD, SUNN GTR, FUZZ GTR, SHO PAD, ORG PAD, BLACK ONE,
-LIFE METAL. A sine sub-bass oscillator always tracks the fundamental at
+E.GUITAR, E.BASS, PAD, FUZZ GTR, ORG PAD, BLACK ONE, LIFE METAL (SUNN GTR
+and SHO PAD removed). A sine sub-bass oscillator always tracks the fundamental at
 f/2 or f/4 (ENV), independent of timbre.
 
 **Solo instruments** (SEL/K4; each in its own register, switching keeps
-the sounding pitch): E.GUITAR, E.BASS, CELLO, BAR.SAX, GROWL, BASSOON,
-SUNN BOW, TREM PICK, FUZZ DOOM, ORGAN, SITAR, SCREAM, ANGEL CHOIR,
+the sounding pitch): E.GUITAR, CELLO, BAR.SAX, SUNN BOW, TREM PICK,
+FUZZ DOOM, ORGAN, SITAR, SCREAM, ANGEL CHOIR,
 ETHEREAL, MDB CLEAN (My Dying Bride-reference clean guitar: fingerpicked
 attack, modulated chorus, long ring, patch delay/reverb — see
 `docs/SOUND_PROFILES.md` §2c).
