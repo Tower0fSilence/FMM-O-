@@ -38,7 +38,7 @@ typedef struct {
     uint8_t rev;                         /* granular reverb level: 0 off, 1 subtle (default), 2 more, 3 big */
     uint8_t ch_pan, so_pan, dly_time, dly_lvl;   /* space page: pans (64 = center) + solo delay */
     uint8_t glide_mode, duo_on;   /* space page: 0=hit/1=slide legato; duophonic second voice */
-    int8_t struct_idx;                   /* engaged chord structure (voicing) 0..35 */
+    int8_t struct_idx;                   /* staged chord structure 0..35 (ALGO selects, chord key engages) */
 } settings_t;
 static settings_t set;
 static uint8_t set_dirty, backup_held;   /* backup_held: a USB backup is streaming; SAVE waits (app_backup_hold) */
@@ -82,6 +82,7 @@ static int32_t clampi(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : 
 /* ------------------------------------------------------------------ drone --- */
 /* removed instruments stay in the engine tables (indices stable for saved
  * panels) but are skipped by cycling and normalised away on load */
+static int applied_struct = -1;   /* structure actually sounding (set.struct_idx is the staged selection) */
 static int chord_inst_hidden(int i) { return i == 3 || i == 5; }          /* SUNN GTR, SHO PAD */
 static int solo_inst_hidden(int i) { return i == 1 || i == 4 || i == 5; } /* E.BASS, GROWL, BASSOON */
 static uint8_t chord_inst_allowed(int i) { while (chord_inst_hidden(i)) i = (i + 1) % DRONE_NCHORD_INST; return (uint8_t)i; }
@@ -137,7 +138,8 @@ static void apply_panel(void)
     drone_set_solo_inst(set.solo_inst);
     drone_set_solo_params(set.ipar[set.solo_inst]);
     drone_set_sub_div(set.sub_down);
-    drone_set_structure(set.struct_idx);
+    if (applied_struct < 0) applied_struct = set.struct_idx;   /* boot: sounding = restored selection */
+    drone_set_structure((uint8_t)applied_struct);   /* staged changes do NOT apply here (panel turns must not engage them) */
     drone_set_cab(set.cab);
     drone_set_cab_solo(set.cab_solo);
 }
@@ -351,6 +353,10 @@ static void pick_fundamental(int32_t idx)   /* left keys: fundamental only, stru
         app_say("CHORD", "OFF");
         return;
     }
+    if (applied_struct != set.struct_idx) {   /* chord key trigger engages the staged structure */
+        applied_struct = set.struct_idx;
+        drone_set_structure((uint8_t)applied_struct);
+    }
     set.fund = (uint8_t)f;
     chord_muted = 0;
     drone_set_chord_mute(0);
@@ -437,12 +443,12 @@ static void cycle_cab_solo(int32_t d)
     text_cat(n, drone_cab_name[set.cab_solo]);
     app_say("SOLO CAB", n);
 }
-static void cycle_structure(int32_t d)   /* ALGO knob: voicing only; fundamental and solo untouched */
+static void cycle_structure(int32_t d)   /* ALGO knob: STAGES the voicing only; engages on next chord key trigger (fundamental and solo untouched) */
 {
     char n[24];
     set.struct_idx = (int8_t)(((set.struct_idx + d) % DRONE_NSTRUCT + DRONE_NSTRUCT) % DRONE_NSTRUCT);
     set_dirty = 1;
-    drone_set_structure(set.struct_idx);
+    /* no drone_set_structure here: staged until pick_fundamental */
     anim_l_t = plat_ms();
     chord_text(n);
     app_say("STRUCTURE", n);
@@ -613,7 +619,11 @@ static void input(void)
             toggle_sub_div();
         else if (k == B_LFO)
             cycle_solo_oct();
-        else if (k == B_GLO) {   /* vowel shaper removed with GROWL: button retired */
+        else if (k == B_GLO) {   /* duophonic solo on/off */
+            set.duo_on = (uint8_t)!set.duo_on;
+            set_dirty = 1;
+            drone_set_duo(set.duo_on);
+            app_say("DUO", set.duo_on ? "ON" : "OFF");
         }
         else if (k == B_EDIT)
             cycle_cab(1);
@@ -659,6 +669,7 @@ static void input(void)
             } else {
                 set.struct_idx = 0;
                 set_dirty = 1;
+                applied_struct = 0;
                 drone_set_structure(0);
                 set.fund = 0;
                 chord_muted = 0;

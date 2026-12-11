@@ -92,7 +92,7 @@ K3 spread · K4 damp.
 | SEL | solo instrument +1 (pitch-continuous switching) |
 | ENV | sub-bass oscillator f/2 ↔ f/4 |
 | LFO | solo octave cycle 0→1→2→0 (K2/OCT± set it directly) |
-| GLO | (retired — the GROWL vowel shaper was removed) |
+| GLO | duophonic solo on/off |
 | EDIT | chord-section cabinet IR (6 IRs) |
 | SEQ | solo-section cabinet IR (6 IRs, independent) |
 | ARP | chord reverb preset OFF→SUBTLE→MORE→BIG |
