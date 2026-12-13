@@ -1,0 +1,11 @@
+{
+  "what": "Drone/doom instrument for the FM-1: a sustained chord stack on the left keys and a sustaining solo on the right, sampled attacks, real cabinet IRs, and generative drift that evolves held chords for minutes.",
+  "displayname": "FMM-O)))",
+  "author": "Tower0fSilence",
+  "kinds": ["synth", "chords"],
+  "play": "https://tower0fsilence.github.io/FMM-O-/emu/",
+  "cheat": "https://tower0fsilence.github.io/FMM-O-/manual/",
+  "image": "docs/img/screen.png",
+  "color": "#FF8A1F",
+  "sounds": "CC0: EBow guitar loop (Freesound 545877 by spurioustransients) and Jester Dyne Brutal Pack cabinet IRs; public domain: cluesurf/wavebase guitar/bass attacks; CC0: VSCO 2 CE cello, clarinet, bassoon and harp attacks"
+}
