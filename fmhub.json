@@ -1,5 +1,5 @@
 {
-  "what": "Drone/doom instrument for the FM-1: a sustained chord stack on the left keys and a sustaining solo on the right, sampled attacks, real cabinet IRs, and generative drift that evolves held chords for minutes.",
+  "what": "An always-on drone instrument for the FM-1 in the doom-metal tradition: a chord stack that sustains until you change it, a separate sustaining solo, real recorded attacks, measured cabinet impulses, and slow generative drift so a held chord never sits still.",
   "displayname": "FMM-O)))",
   "author": "Tower0fSilence",
   "kinds": ["synth", "chords"],
